@@ -10,3 +10,17 @@ int dlclose(void *h) { return -1; }
 char *dlerror(void) { return (char *)"no dynamic loading on Switch"; }
 struct passwd *getpwnam(const char *n) { return NULL; }
 struct passwd *getpwuid(unsigned int u) { return NULL; }
+
+#ifndef __SWITCH2__
+// libnx's newlib, on the original Switch, lacks these two (libounce has them).
+#include <errno.h>
+#include <malloc.h>
+unsigned int getuid(void) { return 0; }
+int posix_memalign(void **memptr, size_t alignment, size_t size)
+{
+	void *p = memalign(alignment, size);
+	if (!p) return ENOMEM;
+	*memptr = p;
+	return 0;
+}
+#endif
