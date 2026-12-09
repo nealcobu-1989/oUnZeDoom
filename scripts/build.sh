@@ -44,7 +44,9 @@ else
     # libEGL.a (switch-mesa 20.1, which needs libdrm_nouveau) for a plain -lEGL.
     SDKL=""
     for l in EGL GL glapi mesa_util_c11 blake3 mesa_util mesa_util_simd vulkan; do SDKL="$SDKL $MESA_SDK/lib/lib$l.a"; done
-    GROUP="-Wl,--start-group$SDKL -lexpat -lelf -lzstd -lz -lstdc++ -lm -lnx -Wl,--end-group"
+    # libEGL.a carries Zink and with it a copy of Mesa's Vulkan runtime, which libvulkan.a has too (the same code from
+    # the same build): the linker keeps the first copy, as GZDoom-NX-Modern does.
+    GROUP="-Wl,--allow-multiple-definition -Wl,--start-group$SDKL -lexpat -lelf -lzstd -lz -lstdc++ -lm -lnx -Wl,--end-group"
     GROUP="$GROUP -Wl,-u,vk_icdGetInstanceProcAddr -Wl,-u,vk_icdNegotiateLoaderICDInterfaceVersion"
     # The SDK's EGL/GL headers come before the older ones of devkitPro's switch-mesa in portlibs/switch.
     GFX=(-DHAVE_VULKAN=ON -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$(echo $GROUP | tr ' ' ';')" "-DNX_EXTRA_INCLUDE=$MESA_SDK/include")
