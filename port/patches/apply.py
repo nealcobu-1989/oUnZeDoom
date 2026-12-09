@@ -318,5 +318,10 @@ rep('src/common/rendering/gles/glad/include/EGL/eglplatform.h', '#elif defined(_
     'typedef khronos_uint8_t *EGLNativePixmapType;\n'
     'typedef void            *EGLNativeWindowType;\n\n'
     '#elif defined(__unix__) || defined(__APPLE__)\n\n/* X11 (tentative)  */\n', 'NX2PORT egl-switch')
+rep('src/common/rendering/gles/glad/include/EGL/eglplatform.h', 'typedef void            *EGLNativeWindowType;\n\n#elif defined(__unix__) || defined(__APPLE__)\n',
+    'typedef void            *EGLNativeWindowType;\n\n'
+    '#ifndef EGL_CAST /* NX2PORT egl-cast: Mesa\'s egl.h expects the newer header\'s EGL_CAST */\n'
+    '#if defined(__cplusplus)\n#define EGL_CAST(type, value) (static_cast<type>(value))\n#else\n#define EGL_CAST(type, value) ((type) (value))\n#endif\n#endif\n\n'
+    '#elif defined(__unix__) || defined(__APPLE__)\n', 'NX2PORT egl-cast')
 
 print('ALL_OK' if ok else 'SOME_FAILED')
