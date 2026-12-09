@@ -40,8 +40,11 @@ else
     # Linked as it comes (as RDoom NX / UZDoom NX2 patch 0015 do): no objcopy, since its libEGL calls the vk*
     # functions of libvulkan.a directly (Zink); volk's own names get a prefix instead (apply.py, s1vk-volkprefix).
     # The archives depend on each other and on libnx, hence the group. Library list from the SDK's .pc files.
-    GROUP="-L$MESA_SDK/lib -L$PORTLIBS/lib -Wl,--start-group -lEGL -lGL -lglapi -lmesa_util_c11 -lblake3 -lmesa_util"
-    GROUP="$GROUP -lmesa_util_simd -lvulkan -lexpat -lelf -lzstd -lz -lstdc++ -lm -lnx -Wl,--end-group"
+    # Full paths: the toolchain's -L portlibs/switch comes first on the link line and would pick devkitPro's older
+    # libEGL.a (switch-mesa 20.1, which needs libdrm_nouveau) for a plain -lEGL.
+    SDKL=""
+    for l in EGL GL glapi mesa_util_c11 blake3 mesa_util mesa_util_simd vulkan; do SDKL="$SDKL $MESA_SDK/lib/lib$l.a"; done
+    GROUP="-Wl,--start-group$SDKL -lexpat -lelf -lzstd -lz -lstdc++ -lm -lnx -Wl,--end-group"
     GROUP="$GROUP -Wl,-u,vk_icdGetInstanceProcAddr -Wl,-u,vk_icdNegotiateLoaderICDInterfaceVersion"
     # The SDK's EGL/GL headers come before the older ones of devkitPro's switch-mesa in portlibs/switch.
     GFX=(-DHAVE_VULKAN=ON -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$(echo $GROUP | tr ' ' ';')" "-DNX_EXTRA_INCLUDE=$MESA_SDK/include")
