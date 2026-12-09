@@ -194,6 +194,7 @@ private:
 DFrameBuffer *NXVideo::CreateFrameBuffer()
 {
 	SystemBaseFrameBuffer *fb = nullptr;
+	nxhal_window_prepare();
 	nxhal_set_video_mode(nx_tv_res, nx_fps);
 
 #ifdef HAVE_VULKAN

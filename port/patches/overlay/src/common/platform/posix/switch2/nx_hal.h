@@ -70,6 +70,7 @@ int nxhal_read_keyboard(uint8_t *keys, int max, uint32_t *modifiers);
 
 // Video
 void *nxhal_window(void);                        // NWindow* of the default window
+void nxhal_window_prepare(void);                // before the renderer takes the window
 void nxhal_set_video_mode(int docked_mode, int fps_mode);
 void nxhal_window_size(int *w, int *h);
 

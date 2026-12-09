@@ -429,10 +429,9 @@ void nxhal_set_video_mode(int docked_mode, int fps_mode)
 {
 	NWindow *w = nwindowGetDefault();
 #ifndef __SWITCH2__
-	bool docked = nxhal_docked();
-	nwindowSetDimensions(w, docked ? 1920 : 1280, docked ? 1080 : 720);
+	// The size is set once, in nxhal_window_prepare; here only the frame rate (also changed in game).
 	nwindowSetSwapInterval(w, fps_mode == 2 ? 2 : 1);
-	nxhal_log("Video: %s, fps mode %d\n", docked ? "1080p (TV)" : "720p (handheld)", fps_mode);
+	nxhal_log("Video: fps mode %d\n", fps_mode);
 	(void)docked_mode;
 #else
 	u32 dw = 0, dh = 0;
@@ -443,6 +442,22 @@ void nxhal_set_video_mode(int docked_mode, int fps_mode)
 	else if (fps_mode == 2) nwindowSetFrameRates(w, 40, 30, true);
 	else nwindowSetFrameRates(w, 60, 60, true);
 	nxhal_log("Video: TV mode %d, fps mode %d, docked %d\n", docked_mode, fps_mode, nxhal_docked());
+#endif
+}
+
+// Before the game's renderer takes the window. On the original Switch the launcher's framebufferClose leaves the
+// window disconnected with format 0, and the compositor would never show the Vulkan or EGL image; reset it and size it
+// for handheld (720p) or TV (1080p). (Found by RDoom NX / UZDoom NX2.) Switch 2 needs nothing here.
+void nxhal_window_prepare(void)
+{
+#ifndef __SWITCH2__
+	NWindow *w = nwindowGetDefault();
+	bool docked = nxhal_docked();
+	nwindowReleaseBuffers(w);
+	w->format = ~0u;
+	w->usage = 0;
+	Result rc = nwindowSetDimensions(w, docked ? 1920 : 1280, docked ? 1080 : 720);
+	nxhal_log("Video: window %s (rc 0x%x)\n", docked ? "1080p (TV)" : "720p (handheld)", rc);
 #endif
 }
 
