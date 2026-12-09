@@ -30,7 +30,8 @@ if [ -n "$FREEDOOM_ZIP" ]; then
   python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$FREEDOOM_ZIP" "$STAGE/fdx"
   FD=$(ls -d "$STAGE"/fdx/freedoom-*/ | head -1)
   cp "$FD/freedoom1.wad" "$FD/freedoom2.wad" "$G/"
-  mkdir -p "$G/freedoom-license" && cp "$FD/COPYING.txt" "$FD/CREDITS.txt" "$FD/CREDITS-MUSIC.txt" "$G/freedoom-license/"
+  L=$STAGE/fd/switch/uzdoom/licenses/freedoom   # beside the other licenses: games/ holds only game files
+  mkdir -p "$L" && cp "$FD/COPYING.txt" "$FD/CREDITS.txt" "$FD/CREDITS-MUSIC.txt" "$L/"
   zipit "$STAGE/fd" "$DIST/$NAME-freedoom.zip"
 fi
 (cd "$DIST" && sha256sum *.zip | tee SHA256SUMS.txt)

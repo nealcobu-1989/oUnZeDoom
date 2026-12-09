@@ -25,8 +25,8 @@ License texts are in [`licenses/`](licenses).
 
 The `-freedoom` release zip also contains Freedoom 0.13.0 (`freedoom1.wad`, `freedoom2.wad`), unchanged
 from <https://github.com/freedoom/freedoom/releases/tag/v0.13.0>, by the Freedoom project, under the
-BSD 3-Clause license (`licenses/freedoom-BSD-3-Clause.txt`, copied next to the WADs as `COPYING.txt`
-together with Freedoom's `CREDITS.txt`). Freedoom is not part of this repository's source.
+BSD 3-Clause license (`licenses/freedoom-BSD-3-Clause.txt`; in the zip, Freedoom's `COPYING.txt`,
+`CREDITS.txt` and `CREDITS-MUSIC.txt` are in `switch/uzdoom/licenses/freedoom/`). Freedoom is not part of this repository's source.
 
 ## Used only to build
 
