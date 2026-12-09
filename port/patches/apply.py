@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Patches for the UZDoom Switch 2 port. Idempotent: each patch is applied once.
+import sys, os, re
+if len(sys.argv) < 2: sys.exit('usage: apply.py <uzdoom source tree>')
+ROOT = sys.argv[1]
+ok = True
+def P(path): return os.path.join(ROOT, path)
+def rd(f):
+    with open(P(f), 'r', encoding='utf-8', newline='') as h: return h.read()
+def wr(f, s):
+    with open(P(f), 'w', encoding='utf-8', newline='') as h: h.write(s)
+def nl(s, ref):  # keep the file's own line endings
+    return s.replace('\n', '\r\n') if '\r\n' in ref else s
+def rep(f, old, new, tag):
+    global ok
+    s = rd(f)
+    if tag in s: return
+    o = nl(old, s); n = nl(new, s)
+    if s.count(o) != 1:
+        print(f'FAILED {f}: {tag} ({s.count(o)} matches)'); ok = False; return
+    wr(f, s.replace(o, n)); print(f'ok {f}: {tag}')
+
+# 1. Optional libvpx (VP8/VP9 movies are not needed for Doom)
+rep('src/CMakeLists.txt', '	message( SEND_ERROR "Could not find libvpx" )',
+    '	message( STATUS "NX2PORT: libvpx not found, VPX movies disabled" )', 'NX2PORT: libvpx')
+mp = 'src/common/cutscenes/movieplayer.cpp'
+rep(mp, '#include <vpx/vpx_decoder.h>\n#include <vpx/vp8dx.h>\n',
+    '#ifdef USE_LIBVPX // NX2PORT vpx-inc\n#include <vpx/vpx_decoder.h>\n#include <vpx/vp8dx.h>\n#endif\n', 'NX2PORT vpx-inc')
+s = rd(mp)
+if 'NX2PORT vpx-class' not in s:
+    a = s.index('class VpxPlayer : public MoviePlayer')
+    b = s.index('struct AudioData')
+    e = s.rindex('};', a, b) + 2
+    stub = ('\n#else // NX2PORT vpx-class\n'
+            'class VpxPlayer : public MoviePlayer\n{\npublic:\n\tint soundtrack = -1;\n'
+            '\tVpxPlayer(FileReader&, TArray<int>&, int, int, FString& error) { error = "VPX video is not supported in this build"; }\n'
+            '\tbool isvalid() { return false; }\n\tbool Frame(uint64_t) override { return false; }\n'
+            '\tFTextureID GetTexture() override { return FTextureID(); }\n};\n#endif\n')
+    s = s[:a] + nl('#ifdef USE_LIBVPX\n', s) + s[a:e] + nl(stub, s) + s[e:]
+    wr(mp, s); print('ok', mp, 'NX2PORT vpx-class')
+
+# 2. Global settings for Switch (devkitPro's newlib)
+rep('CMakeLists.txt', 'project(UZDoom)\n',
+    'project(UZDoom)\n\nif(NINTENDO_SWITCH) # NX2PORT global\n\tadd_compile_definitions(_GNU_SOURCE)\n'
+    '\tset(VULKAN_USE_XLIB OFF CACHE BOOL "" FORCE)\n\tinclude_directories(SYSTEM "${DEVKITPRO}/portlibs/switch/include")\nendif()\n',
+    'NX2PORT global')
+rep('libraries/lzma/C/CpuArch.c', '#include <sys/auxv.h>\n\n#define USE_HWCAP\n',
+    '#ifndef __SWITCH__ // NX2PORT auxv\n#include <sys/auxv.h>\n#define USE_HWCAP\n#endif\n', 'NX2PORT auxv')
+rep('libraries/abseil/absl/base/internal/sysinfo.cc', '  return static_cast<pid_t>(pthread_self());\n',
+    '  return static_cast<pid_t>(reinterpret_cast<uintptr_t>(pthread_self())); // NX2PORT tid\n', 'NX2PORT tid')
+rep('libraries/abseil/absl/base/internal/thread_identity.cc',
+    '  sigset_t all_signals;\n  sigset_t curr_signals;\n  sigfillset(&all_signals);\n  pthread_sigmask(SIG_SETMASK, &all_signals, &curr_signals);\n  pthread_setspecific(thread_identity_pthread_key,\n                      reinterpret_cast<void*>(identity));\n  pthread_sigmask(SIG_SETMASK, &curr_signals, nullptr);\n',
+    '#ifdef __SWITCH__ // NX2PORT sigmask\n  pthread_setspecific(thread_identity_pthread_key,\n                      reinterpret_cast<void*>(identity));\n#else\n  sigset_t all_signals;\n  sigset_t curr_signals;\n  sigfillset(&all_signals);\n  pthread_sigmask(SIG_SETMASK, &all_signals, &curr_signals);\n  pthread_setspecific(thread_identity_pthread_key,\n                      reinterpret_cast<void*>(identity));\n  pthread_sigmask(SIG_SETMASK, &curr_signals, nullptr);\n#endif\n',
+    'NX2PORT sigmask')
+rep('libraries/ZMusic/thirdparty/fluidsynth/src/utils/fluid_sys.c',
+    '        if(pthread_setschedparam(pthread_self(), SCHED_FIFO, &priority) == 0)\n',
+    '        if(0) // NX2PORT sched\n', 'NX2PORT sched')
+
+# 3. Vulkan: Nintendo VI surface and no dynamic loader
+rep('libraries/ZVulkan/src/volk/volk.c', '#if defined(VULKAN_USE_XLIB)\n',
+    '#if defined(__SWITCH__) // NX2PORT volk-plat\n#define VK_USE_PLATFORM_VI_NN\n#elif defined(VULKAN_USE_XLIB)\n', 'NX2PORT volk-plat')
+rep('libraries/ZVulkan/src/volk/volk.c', '#else\n#	include <dlfcn.h>\n#endif\n',
+    '#elif !defined(__SWITCH__) // NX2PORT volk-dl\n#	include <dlfcn.h>\n#endif\n', 'NX2PORT volk-dl')
+rep('libraries/ZVulkan/src/volk/volk.c',
+    '#else\n	void* module = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);\n',
+    '#elif defined(__SWITCH__) // NX2PORT volk-init\n	extern PFN_vkVoidFunction VKAPI_CALL ounce_vkGetInstanceProcAddr(VkInstance, const char*);\n'
+    '	void* module = NULL;\n	vkGetInstanceProcAddr = ounce_vkGetInstanceProcAddr;\n'
+    '#else\n	void* module = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);\n', 'NX2PORT volk-init')
+rep('libraries/ZVulkan/src/volk/volk.c',
+    '		dlclose(loadedModule);\n', '#ifndef __SWITCH__ // NX2PORT volk-close\n		dlclose(loadedModule);\n#endif\n', 'NX2PORT volk-close')
+rep('libraries/ZVulkan/include/zvulkan/vulkaninstance.h',
+    '#elif defined(__APPLE__)\n#define VK_USE_PLATFORM_MACOS_MVK\n#define VK_USE_PLATFORM_METAL_EXT\n#endif\n',
+    '#elif defined(__APPLE__)\n#define VK_USE_PLATFORM_MACOS_MVK\n#define VK_USE_PLATFORM_METAL_EXT\n#elif defined(__SWITCH__) // NX2PORT vkinst\n#define VK_USE_PLATFORM_VI_NN\n#endif\n',
+    'NX2PORT vkinst')
+
+# 4. abseil: no in-memory ELF and no tm_gmtoff fields in newlib
+rep('libraries/abseil/absl/debugging/internal/elf_mem_image.h',
+    '#if defined(__ELF__) && !defined(__OpenBSD__) && !defined(__QNX__) &&    \\\n',
+    '#if defined(__ELF__) && !defined(__SWITCH__) /* NX2PORT elf */ && !defined(__OpenBSD__) && !defined(__QNX__) &&    \\\n',
+    'NX2PORT elf')
+rep('libraries/abseil/absl/time/internal/cctz/src/time_zone_libc.cc',
+    '#elif defined(__VXWORKS__)\n',
+    '#elif defined(__SWITCH__) // NX2PORT tz\n'
+    'auto tm_gmtoff(const std::tm& tm) -> long {\n  const bool is_dst = tm.tm_isdst > 0;\n  return -(_timezone - (is_dst ? 60 * 60 : 0));\n}\n'
+    'auto tm_zone(const std::tm& tm) -> const char* {\n  const bool is_dst = tm.tm_isdst > 0;\n  return _tzname[is_dst];\n}\n'
+    '#elif defined(__VXWORKS__)\n', 'NX2PORT tz')
+
+# 5. Switch 2 platform: our own files in common/platform/posix/switch2
+import shutil
+ov = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'overlay')
+for base, dirs, files in os.walk(ov):
+    for fn in files:
+        src = os.path.join(base, fn)
+        dst = os.path.join(ROOT, os.path.relpath(src, ov))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if not os.path.exists(dst) or open(src, 'rb').read() != open(dst, 'rb').read():
+            shutil.copyfile(src, dst); print('overlay', os.path.relpath(src, ov))
+rep('src/CMakeLists.txt', '	if( NOT APPLE OR NOT OSX_COCOA_BACKEND )\n		find_package( SDL2 CONFIG REQUIRED )\n',
+    '	if( NINTENDO_SWITCH ) # NX2PORT nosdl\n		list( APPEND PROJECT_LIBRARIES "${DEVKITPRO}/portlibs/switch/lib/libSDL2.a" )\n'
+    '	elseif( NOT APPLE OR NOT OSX_COCOA_BACKEND )\n		find_package( SDL2 CONFIG REQUIRED )\n', 'NX2PORT nosdl')
+rep('src/CMakeLists.txt', 'if( HAVE_MMX )\n\tadd_definitions( -DHAVE_MMX=1 )\n',
+    'if( NINTENDO_SWITCH ) # NX2PORT plat\n'
+    '	set( SYSTEM_SOURCES_DIR common/platform/posix common/platform/posix/switch2 )\n'
+    '	set( PLAT_NX2_SOURCES\n'
+    '		common/platform/posix/switch2/nx_hal.c\n'
+    '		common/platform/posix/switch2/nx_egl_stubs.c\n'
+    '		common/platform/posix/switch2/nx_launcher.cpp\n'
+    '		common/platform/posix/switch2/nx_input.cpp\n'
+    '		common/platform/posix/switch2/hardware.cpp\n'
+    '		common/platform/posix/switch2/i_gui.cpp\n'
+    '		common/platform/posix/switch2/i_main.cpp\n'
+    '		common/platform/posix/switch2/i_system.cpp\n'
+    '		common/platform/posix/switch2/i_specialpaths.cpp\n'
+    '		common/platform/posix/switch2/st_start.cpp\n'
+    '		common/platform/posix/switch2/switchvideo.cpp )\n'
+    '	set( SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_NX2_SOURCES} )\n'
+    '	set( OTHER_SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_SDL_SOURCES} ${PLAT_UNIX_SOURCES} )\n'
+    'endif()\n\nif( HAVE_MMX )\n\tadd_definitions( -DHAVE_MMX=1 )\n', 'NX2PORT plat')
+rep('src/CMakeLists.txt',
+    'target_link_libraries( zdoom ${PROJECT_LIBRARIES} lzma ${ZMUSIC_LIBRARIES} absl::base absl::flat_hash_map absl::strings absl::hash )\n',
+    'target_link_libraries( zdoom ${PROJECT_LIBRARIES} lzma ${ZMUSIC_LIBRARIES} absl::base absl::flat_hash_map absl::strings absl::hash )\n'
+    'if( NINTENDO_SWITCH ) # NX2PORT link2\n'
+    '	target_compile_definitions( zdoom PRIVATE __unix__=1 )\n'
+    '	target_link_directories( zdoom PRIVATE "${CMAKE_BINARY_DIR}/nx2libs" )\n'
+    '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" -lnx -lm )\n'
+    'endif()\n', 'NX2PORT link2')
+# Graphical launcher: nx_ui (software renderer, FreeType + stb_image)
+rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_launcher.cpp\n',
+    '		common/platform/posix/switch2/nx_launcher.cpp\n'
+    '		common/platform/posix/switch2/nx_ui.cpp # NX2PORT ui\n', 'NX2PORT ui')
+rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_ui.cpp # NX2PORT ui\n',
+    '		common/platform/posix/switch2/nx_ui.cpp # NX2PORT ui\n'
+    '		common/platform/posix/switch2/nx_wadinfo.cpp # NX2PORT wadinfo\n', 'NX2PORT wadinfo')
+rep('src/CMakeLists.txt',
+    '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" -lnx -lm )\n',
+    '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" freetype -lnx -lm ) # NX2PORT ft\n', 'NX2PORT ft')
+# NX2PORT threads: nx_threads.c keeps a list of every thread (libnx's threadCreate/threadExit and pthread_create are
+# wrapped at link time), so the exit can log which threads are still running before going back to the loader.
+rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_hal.c\n',
+    '		common/platform/posix/switch2/nx_hal.c\n'
+    '		common/platform/posix/switch2/nx_threads.c # NX2PORT threads-src\n', 'NX2PORT threads-src')
+rep('src/CMakeLists.txt',
+    '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" freetype -lnx -lm ) # NX2PORT ft\n',
+    '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" freetype -lnx -lm ) # NX2PORT ft\n'
+    '	target_link_options( zdoom PRIVATE -Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create ) # NX2PORT threads-wrap\n',
+    'NX2PORT threads-wrap')
+# gl_load: no desktop OpenGL on Switch
+rep('src/common/rendering/gl_load/gl_load.c', '#if defined(__sgi) || defined (__sun) || defined(__unix__)\n',
+    '#if (defined(__sgi) || defined (__sun) || defined(__unix__)) && !defined(__SWITCH__) // NX2PORT glload\n', 'NX2PORT glload')
+# animtexture: sin libvpx
+
+# 6. "Switch 2" menu under Options (gyro, buttons, video)
+md = 'wadsrc/static/menudef.txt'
+t = rd(md)
+if 'NX2PORT menu-en' not in t:
+    menu = """
+
+// NX2PORT menu-en: options of the Switch 2 port
+OptionValue "NXGyroModes" { 0, "Off" 1, "Always" 2, "While holding ZL" }
+OptionValue "NXTurnAxis" { 0, "Turn the controller (yaw)" 1, "Tilt like a wheel (roll)" 2, "Both" }
+OptionValue "NXFps" { 0, "60" 1, "120 on the console screen" 2, "40/30 (battery saver)" }
+OptionValue "NXTvRes" { 0, "TV native (up to 4K)" 1, "1440p" 2, "1080p" }
+OptionValue "NXAbxy" { 0, "By label (A confirms)" 1, "By position (Xbox style)" }
+
+OptionMenu "NXSwitch2Options"
+{
+	Title "SWITCH 2"
+	StaticText "Gyro", 1
+	Option "Gyro aiming", "nx_gyro", "NXGyroModes"
+	Slider "Horizontal sensitivity", "nx_gyro_sens_x", 0.1, 5.0, 0.1, 1
+	Slider "Vertical sensitivity", "nx_gyro_sens_y", 0.1, 5.0, 0.1, 1
+	Option "Turn axis", "nx_gyro_turn_axis", "NXTurnAxis"
+	Option "Invert horizontal", "nx_gyro_invert_x", "YesNo"
+	Option "Invert vertical", "nx_gyro_invert_y", "YesNo"
+	Slider "Dead zone (degrees/s)", "nx_gyro_deadzone", 0.0, 10.0, 0.5, 1
+	StaticText " "
+	StaticText "Buttons and video", 1
+	Option "A B X Y buttons", "nx_abxy", "NXAbxy"
+	Option "Frame rate", "nx_fps", "NXFps"
+	Option "TV resolution (after restart)", "nx_tv_res", "NXTvRes"
+}
+
+AddOptionMenu "OptionsMenu"
+{
+	StaticText " "
+	Submenu "Switch 2", "NXSwitch2Options"
+}
+"""
+    wr(md, t + nl(menu, t)); print('ok', md, 'NX2PORT menu')
+
+# 7. No SDL at all on Switch 2: OpenAL-soft has its own audout backend now
+rep('src/CMakeLists.txt',
+    '		list( APPEND PROJECT_LIBRARIES "${DEVKITPRO}/portlibs/switch/lib/libSDL2.a" )\n',
+    '		# NX2PORT nosdl2: no SDL, OpenAL-soft talks to audout directly\n', 'NX2PORT nosdl2')
+rep('libraries/ZWidget/CMakeLists.txt', 'set(ZWIDGET_SOURCES\n	src/core/canvas.cpp\n',
+    'if(NINTENDO_SWITCH) # NX2PORT zwsdl\n	set(SDL2_FOUND FALSE)\nendif()\n\nset(ZWIDGET_SOURCES\n	src/core/canvas.cpp\n', 'NX2PORT zwsdl')
+rep('src/common/rendering/gl_load/gl_load.c',
+    '			void* SDL_GL_GetProcAddress(const char* proc);\n			#define IntGetProcAddress(name) SDL_GL_GetProcAddress((const char*)name)\n',
+    '			#ifdef __SWITCH__ // NX2PORT glproc\n			#define IntGetProcAddress(name) ((void*)0)\n			#else\n'
+    '			void* SDL_GL_GetProcAddress(const char* proc);\n			#define IntGetProcAddress(name) SDL_GL_GetProcAddress((const char*)name)\n			#endif\n', 'NX2PORT glproc')
+
+# NX2PORT nozwidget: GameMain wants a ZWidget display (Win32 or SDL2) for the PC launcher and error windows. The
+# Switch port has its own launcher and error screen and builds ZWidget without SDL2, so none is needed there.
+rep('src/d_main.cpp',
+    '\tif (!zwidget)\n\t{\n\t\tfprintf(stderr, "Unable to create init zwidget\\n");\n\t\treturn -1;\n\t}\n\tDisplayBackend::Set(std::move(zwidget));\n',
+    '#ifndef __SWITCH__ // NX2PORT nozwidget\n\tif (!zwidget)\n\t{\n\t\tfprintf(stderr, "Unable to create init zwidget\\n");\n\t\treturn -1;\n\t}\n#endif\n\tif (zwidget) DisplayBackend::Set(std::move(zwidget));\n',
+    'NX2PORT nozwidget')
+
+# NX2PORT devpath: on the console a full path starts with a device ("sdmc:/switch/..."), not with "/". UZDoom took
+# "-iwad sdmc:/..." for a name to look up in its search paths, and never found it.
+rep('src/d_iwad.cpp',
+    "\t\t\tbool isAbsolute = (custwad[0] == '/');\n",
+    "\t\t\tbool isAbsolute = (custwad[0] == '/');\n#ifdef __SWITCH__ // NX2PORT devpath\n\t\t\tisAbsolute |= custwad.IndexOf(\":/\") > 0;\n#endif\n",
+    'NX2PORT devpath')
+rep('src/common/utility/cmdlib.cpp',
+    "\tif (IsSeperator(name[0])) return true;\n",
+    "\tif (IsSeperator(name[0])) return true;\n#ifdef __SWITCH__ // NX2PORT devpath-abs: \"sdmc:/...\"\n\t{\n\t\tconst char *c = strchr(name, ':'), *s = strchr(name, '/');\n\t\tif (c && c[1] == '/' && (!s || c < s)) return true;\n\t}\n#endif\n",
+    'NX2PORT devpath-abs')
+
+# NX2PORT vklog: the first swapchains, acquires and presents go to uzdoom.log, so a picture that never shows can be
+# traced (a swapchain the driver refuses is otherwise retried every frame without a word).
+VS = 'libraries/ZVulkan/src/vulkanswapchain.cpp'
+rep(VS, '#include "vulkanbuilders.h"\n',
+    '#include "vulkanbuilders.h"\n\n#ifdef __SWITCH__ // NX2PORT vklog\nextern "C" void nxhal_log(const char *fmt, ...);\n'
+    'static int nx_vklog = 0;\n#define NXVK(...) do { if (nx_vklog < 60) { nx_vklog++; nxhal_log(__VA_ARGS__); } } while (0)\n'
+    '#else\n#define NXVK(...) do {} while (0)\n#endif\n', 'NX2PORT vklog')
+rep(VS, '\tVkResult result = vkCreateSwapchainKHR(device->device, &swapChainCreateInfo, nullptr, &swapchain);\n',
+    '\tVkResult result = vkCreateSwapchainKHR(device->device, &swapChainCreateInfo, nullptr, &swapchain);\n'
+    '\tNXVK("Vulkan swapchain: asked %dx%d, made %ux%u (surface %ux%u..%ux%u, now %ux%u), %d images, mode %d, format %d: result %d\\n",\n'
+    '\t\twidth, height, actualExtent.width, actualExtent.height, caps.Capabilites.minImageExtent.width, caps.Capabilites.minImageExtent.height,\n'
+    '\t\tcaps.Capabilites.maxImageExtent.width, caps.Capabilites.maxImageExtent.height, caps.Capabilites.currentExtent.width,\n'
+    '\t\tcaps.Capabilites.currentExtent.height, imageCount, (int)presentMode, (int)format.format, (int)result); // NX2PORT vklog-create\n',
+    'NX2PORT vklog-create')
+rep(VS, '\tVkResult result = vkAcquireNextImageKHR(device->device, swapchain, 1\'000\'000\'000, semaphore ? semaphore->semaphore : VK_NULL_HANDLE, fence ? fence->fence : VK_NULL_HANDLE, &imageIndex);\n',
+    '\tVkResult result = vkAcquireNextImageKHR(device->device, swapchain, 1\'000\'000\'000, semaphore ? semaphore->semaphore : VK_NULL_HANDLE, fence ? fence->fence : VK_NULL_HANDLE, &imageIndex);\n'
+    '#ifdef __SWITCH__ // NX2PORT vklog-acquire\n\t{ static int n = 0; if (++n <= 3 || result != VK_SUCCESS) NXVK("Vulkan acquire %d: result %d, image %u\\n", n, (int)result, imageIndex); }\n#endif\n',
+    'NX2PORT vklog-acquire')
+rep(VS, '\tVkResult result = vkQueuePresentKHR(device->PresentQueue, &presentInfo);\n',
+    '\tVkResult result = vkQueuePresentKHR(device->PresentQueue, &presentInfo);\n'
+    '#ifdef __SWITCH__ // NX2PORT vklog-present\n\t{ static int n = 0; ++n; if (n <= 3 || n == 60 || n == 600 || result != VK_SUCCESS) NXVK("Vulkan present %d: result %d\\n", n, (int)result); }\n#endif\n',
+    'NX2PORT vklog-present')
+
+# NX2PORT drdecoder: ZMusic loads libsndfile and libmpg123 at run time, which the console can't do, so Ogg, FLAC and
+# MP3 music and sounds (Brutal Doom, IDKFA) were silent. A built-in decoder (overlay nx_drdecoder.cpp) goes first.
+rep('libraries/ZMusic/source/CMakeLists.txt', '\tdecoder/mpg123_decoder.cpp\n',
+    '\tdecoder/mpg123_decoder.cpp\n\tdecoder/nx_drdecoder.cpp # NX2PORT drdecoder\n', 'NX2PORT drdecoder')
+rep('libraries/ZMusic/source/decoder/sounddecoder.cpp', '#include "mpg123_decoder.h"\n',
+    '#include "mpg123_decoder.h"\n#ifdef __SWITCH__ // NX2PORT drdecoder-inc\n#include "nx_drdecoder.h"\n#endif\n', 'NX2PORT drdecoder-inc')
+rep('libraries/ZMusic/source/decoder/sounddecoder.cpp', '    SoundDecoder *decoder = NULL;\n    auto pos = reader->tell();\n',
+    '    SoundDecoder *decoder = NULL;\n    auto pos = reader->tell();\n\n#ifdef __SWITCH__ // NX2PORT drdecoder-first\n'
+    '\tdecoder = NX_CreateDrDecoder(reader);\n\tif (decoder)\n\t\treturn decoder;\n\treader->seek(pos, SEEK_SET);\n#endif\n',
+    'NX2PORT drdecoder-first')
+
+# NX2PORT exitlog: steps of the engine's shutdown in uzdoom.log, to find where leaving the game goes wrong.
+rep('src/d_main.cpp',
+    '\t// Unless something really bad happened, the game should only exit through this single point in the code.\n\t// No more \'exit\', please.\n\tD_Cleanup();\n',
+    '\t// Unless something really bad happened, the game should only exit through this single point in the code.\n\t// No more \'exit\', please.\n'
+    '#ifdef __SWITCH__ // NX2PORT exitlog\n\tnxhal_log("Exit: cleanup (code %d)\\n", ret);\n#endif\n\tD_Cleanup();\n', 'NX2PORT exitlog')
+rep('src/d_main.cpp', '\tR_Shutdown();\n\tI_ShutdownGraphics();\n',
+    '\tR_Shutdown();\n#ifdef __SWITCH__ // NX2PORT exitlog-gfx\n\tnxhal_log("Exit: closing video\\n");\n#endif\n\tI_ShutdownGraphics();\n'
+    '#ifdef __SWITCH__\n\tnxhal_log("Exit: video closed\\n");\n#endif\n', 'NX2PORT exitlog-gfx')
+rep('src/d_main.cpp', 'int GameMain()\n{\n',
+    '#ifdef __SWITCH__ // NX2PORT exitlog-decl\nextern "C" void nxhal_log(const char *fmt, ...);\n#endif\nint GameMain()\n{\n', 'NX2PORT exitlog-decl')
+
+# MIDI: the soundfont list is split at ':' on POSIX, which cuts 'romfs:/soundfonts/uzdoom.sf2' in two
+# ("Could not find patch set romfs"). On Switch paths carry a device prefix, so split at ';' as on Windows.
+rep('libraries/ZMusic/source/mididevices/music_fluidsynth_mididevice.cpp',
+    '#ifdef _WIN32\n\tconst char* const delim = ";";\n#else\n\tconst char* const delim = ":";\n#endif\n',
+    '#if defined(_WIN32) || defined(__SWITCH__) // NX2PORT sf2-delim\n\tconst char* const delim = ";";\n#else\n\tconst char* const delim = ":";\n#endif\n', 'NX2PORT sf2-delim')
+
+print('ALL_OK' if ok else 'SOME_FAILED')

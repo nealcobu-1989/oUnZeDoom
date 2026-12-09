@@ -1,0 +1,6 @@
+/work/
+/out/
+/release-assets/
+*.nro
+*.elf
+*.nacp

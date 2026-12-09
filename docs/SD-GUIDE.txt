@@ -1,0 +1,129 @@
+oUnZeDoom (UZDoom for Switch 2) - SD card layout
+================================================
+
+Copy uzdoom.nro (from the release zip, or out/switch/uzdoom/ after a build) to:
+  sdmc:/switch/uzdoom/uzdoom.nro
+
+On first launch it creates these folders in sdmc:/switch/uzdoom/
+
+  games/        Base games (IWADs), one file each:
+                DOOM.WAD, DOOM2.WAD, PLUTONIA.WAD, TNT.WAD, HERETIC.WAD,
+                HEXEN.WAD, STRIFE1.WAD, freedoom1.wad, freedoom2.wad...
+                Free standalone games are recognized too: Freedoom, FreeDM,
+                Harmony, HACX (1.2 and 2.0), Blasphemer, Action Doom 2,
+                Rise of the Wool Ball, Delaweare, The Adventures of Square,
+                and Strife: Veteran Edition.
+                Strife's voices.wad goes here too, beside STRIFE1.WAD.
+                So do extras.wad and id24res.wad from the 2024 re-release of
+                DOOM + DOOM II: its games load them from beside themselves.
+                (iwads/ from earlier versions still works.)
+
+  levels/       Campaigns: megawads, episodes, single maps, total conversions.
+                SIGIL.wad, eviternity.wad, myhouse.pk3, Ancient Aliens...
+
+  mods/         Gameplay mods: Brutal Doom, weapon packs, HUDs, music...
+
+                In levels/ and mods/, one file or one folder is one item.
+                A folder loads every loadable file inside, alphabetically;
+                if the order matters, add load_order.txt with one file name
+                per line. Example: levels/SIGIL/SIGIL.wad + SIGIL_SHREDS.wad
+
+  profiles/     The combinations you played (RECENT), one .txt each, and
+                the launcher's own files: _launcher.txt (options),
+                _stats.txt (play time), _scan.txt and _thumbs/ (what each
+                file is and its title picture, rebuilt when a file changes).
+                A combination can also be written by hand:
+                  iwad=DOOM.WAD
+                  campaign=SIGIL
+                  mod=brutalv22.pk3
+                  favorite=1
+                  skill=4          (1-5 = ITYTD .. Nightmare, 0 = game default)
+                  map=E5M1         (start map, same as +map)
+                  fast=1           (also respawn=1, nomonsters=1)
+                  args=+sv_cheats 1 -nomusic   (any engine arguments)
+
+  saves/        Saved games, one folder per combination: "SIGIL" and
+                "SIGIL + brutalv22" never mix saves.
+  config/       uzdoom.ini and autoexec.cfg.
+  screenshots/  Screenshots.
+  uzdoom.log    Log of the last session (useful for reporting problems).
+  uzdoom-err.log  Errors and warnings, including the audio driver.
+  logs/         The three previous sessions (uzdoom.1.log is the newest),
+                so a crash is still there after you open the game again.
+  uzdoom-crash.log  Only when logging is off and the game stops with an error.
+  logs/crash.txt    One line each time UZDoom was closed on purpose: a CPU fault,
+                or the game frozen for 3 minutes. The console goes back to the
+                homebrew menu instead of staying stuck.
+
+Launcher (before the game starts)
+  L/R switch between the three tabs, - exits.
+  Quitting a game from its menu is meant to bring you back here (UZDoom
+  starts again, fresh). In 0.9 it closes the program instead: start it again
+  from the homebrew menu. To close UZDoom, press - in the launcher.
+
+  RECENT     Everything you played, favorites first. Each card shows the
+             campaign's title picture, the mods and the play time.
+             A play, X favorite (asks for a name; its saves follow the new
+             name), Y launch options (skill, start map, fast monsters,
+             respawn, no monsters, extra arguments typed with the keyboard;
+             B saves them), ZR change the mods.
+
+  PLAY       1. Pick a campaign. Base games come first, then their level
+                packs, grouped by game. Each one shows its title picture,
+                how many levels it has, and how you played it last time.
+                + plays it right away with the last setup.
+             2. A opens the gameplay step. The base game is already chosen
+                (the one you used with this campaign, or the original game);
+                left/right on "Base game" changes it. A ticks a mod, Y moves
+                it up, ZL shows only the mods for this game (or all), ZR
+                launch options, X saves it as a favorite, + plays, B goes back.
+             Load order: base game, campaign, then the gameplay mods.
+
+  OPTIONS    video and gyro: From the launcher (default: the three settings
+             below apply at every start; a change in the game's menu lasts
+             until you quit) or From the game (the game's own menu keeps
+             them and the launcher leaves them alone),
+             frame rate (60, 120 on the console screen, 40/30 battery),
+             TV resolution when docked (native up to 4K, 1440p, 1080p),
+             gyro aiming (off, always, while holding ZL),
+             logging: Off (writes nothing), Normal (default), or Verbose
+             for bug reports (audio driver details every 10 seconds and the
+             engine's developer messages). Turning it off applies the next
+             time you open UZDoom.
+
+Automatic detection
+  The launcher reads every file once and works out:
+  - which base game each IWAD really is, shown as
+    "Doom II: Hell on Earth (DOOM2.WAD)", whatever the file is called;
+  - which game each campaign or mod is made for, from its levels (E1M1 or
+    MAP01), its GAMEINFO and the monsters it replaces. Tags and colours:
+      DOOM (bone)       gameplay mods for any Doom: Brutal Doom
+      DOOM 1 (orange)   episodes 1-3      ULT. DOOM (orange)  needs episode 4+: SIGIL
+      DOOM II (blue)    MAP01 levels: MyHouse, Ancient Aliens
+      HERETIC (green)   HEXEN (magenta)   STRIFE (teal)   CHEX (pink)
+      ? (grey)          could not tell, never warns
+  - how many levels a campaign has, and whether it is a total conversion
+    (its own weapons and monsters: gameplay mods may break it);
+  - its title picture (TITLEPIC, or INTERPIC if there is none);
+  - files in the wrong folder: it offers to move them. B leaves them where
+    they are and it won't ask about those files again.
+  Something made for another game is marked with "!" in red. You can still
+  play it: press Play a second time.
+
+In game
+  Options > Switch 2: gyro aiming (always, off, or only while holding ZL),
+  sensitivity, turn axis, buttons by label or by position, 60/120/40 fps,
+  TV resolution. They stay after you quit when the launcher's
+  OPTIONS > Video and gyro is set to From the game.
+
+Credits
+  UZDoom by the UZDoom Team (GPLv3+). UZDoom logo and branding by Carlos
+  "Cardboard Marty" Sanchez, (c) UZDoom Team, CC BY-SA 4.0; the icon and
+  launcher art of this port are derived from it and share that license.
+  Launcher fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code, all under the
+  SIL Open Font License 1.1 (license texts in romfs:/launcher/).
+  Switch 2 port built with devkitPro, libounce and OunceVK; sound through
+  OpenAL Soft (LGPL) with a native audout backend.
+  Ogg, FLAC, MP3 and WAV decoding: stb_vorbis (Sean Barrett) and dr_flac,
+  dr_mp3, dr_wav (David Reid), public domain or MIT-0.
+  Developed with Claude (Anthropic). Full list: CREDITS.md and THIRD_PARTY.md.
