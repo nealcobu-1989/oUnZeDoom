@@ -32,7 +32,7 @@ if [ ! -f "$BUILD/build.ninja" ] || [[ " $* " == *" configure "* ]]; then
   cmake -S "$SRC" -B "$BUILD" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/libounce/cmake/Switch2.cmake" \
     -DCMAKE_BUILD_TYPE=Release -DFORCE_CROSSCOMPILE=ON \
-    -DIMPORT_EXECUTABLES="$(winpath "$HOST/ImportExecutables.cmake")" \
+    -DIMPORT_EXECUTABLES="$HOST/ImportExecutables.cmake" \
     -DHAVE_VULKAN=ON -DHAVE_GLES2=OFF -DDYN_OPENAL=OFF -DNO_OPENAL=OFF -DUSE_PCH=OFF \
     -DOPENAL_INCLUDE_DIR="$OPENAL_PREFIX/include/AL" -DOPENAL_LIBRARY="$OPENAL_PREFIX/lib/libopenal.a" \
     -DSEND_ANON_STATS=OFF -DPK3_QUIET_ZIPDIR=ON "${LAUNCHER[@]}" || exit 2

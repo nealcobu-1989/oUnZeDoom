@@ -21,5 +21,5 @@ LOGS=$WORK/logs
 PORT_VERSION=$(cat "$REPO/VERSION")
 mkdir -p "$WORK" "$LOGS"
 
-# On Windows (devkitPro's MSYS2) CMake wants C:/style paths; elsewhere paths stay as they are.
+# Paths written into files that Windows programs read (ImportExecutables.cmake) need the C:/ style on Windows.
 winpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
