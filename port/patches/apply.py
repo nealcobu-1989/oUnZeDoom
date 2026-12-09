@@ -304,5 +304,11 @@ rep('wadsrc/static/menudef.txt', '	Option "TV resolution (after restart)", "nx_t
     '	Option "TV resolution (after restart)", "nx_tv_res", "NXTvRes"\n'
     '	Option "Renderer on Switch 1 (after restart)", "vid_preferbackend", "NXBackend" // NX2PORT menu-backend\n', 'NX2PORT menu-backend')
 rep('wadsrc/static/menudef.txt', 'OptionValue "NXAbxy" {', 'OptionValue "NXBackend" { 0, "OpenGL" 1, "Vulkan" } // NX2PORT menu-backendval\nOptionValue "NXAbxy" {', 'NX2PORT menu-backendval')
+# libnx has no dlfcn.h (libounce does): the original Switch gets a stub header, for ZMusic's loader.
+rep('CMakeLists.txt', '\tset(VULKAN_USE_XLIB OFF CACHE BOOL "" FORCE)\n',
+    '\tset(VULKAN_USE_XLIB OFF CACHE BOOL "" FORCE)\n'
+    '\tif(NOT NINTENDO_SWITCH2) # NX2PORT compat-inc\n'
+    '\t\tinclude_directories(BEFORE SYSTEM "${CMAKE_SOURCE_DIR}/src/common/platform/posix/switch2/compat")\n'
+    '\tendif()\n', 'NX2PORT compat-inc')
 
 print('ALL_OK' if ok else 'SOME_FAILED')
