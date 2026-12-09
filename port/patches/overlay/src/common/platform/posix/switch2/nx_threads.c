@@ -13,7 +13,26 @@
 #include <unwind.h>
 #include <stdint.h>
 #include <pthread.h>
+#include <stdlib.h>
 #include "nx_hal.h"
+
+// TPIDR_EL0 bridge, original Switch only (from RDoom NX patch 0014, via UZDoom NX2; GPLv3).
+// libnx is built with -mtp=soft: thread-local data is found through __aarch64_read_tp(), and TPIDR_EL0 stays 0.
+// Mesa's NVK for Switch links Rust code (NAK, its shader compiler) built for aarch64-linux, which reads TPIDR_EL0
+// directly, so its first thread-local access would fault. Both agree on the TLS layout once TPIDR_EL0 holds the
+// value __aarch64_read_tp() returns, and the kernel saves the register per thread: it is set once on the main thread
+// (constructor below) and at the start of every thread (thread_trampoline). Switch 2's libounce handles this itself.
+#if defined(__SWITCH__) && !defined(__SWITCH2__)
+extern void *__aarch64_read_tp(void);
+static inline void tls_bridge(void)
+{
+	void *tp = __aarch64_read_tp();
+	__asm__ volatile("msr tpidr_el0, %0" : : "r"(tp) : "memory");
+}
+__attribute__((constructor(101))) static void tls_bridge_main(void) { tls_bridge(); }
+#else
+static inline void tls_bridge(void) {}
+#endif
 
 #define NX_MAX_THREADS 128
 #define NX_FRAMES 6
@@ -72,10 +91,20 @@ int __wrap_pthread_create(pthread_t *th, const pthread_attr_t *attr, void *(*sta
 
 static void thread_trampoline(void *p)
 {
+	tls_bridge();
 	nx_thread_rec *r = (nx_thread_rec *)p;
 	s_self = r;
 	r->entry(r->arg);
 	r->state = 2;
+}
+
+typedef struct { ThreadFunc entry; void *arg; } untracked_entry;
+static void untracked_trampoline(void *p)
+{
+	untracked_entry u = *(untracked_entry *)p;
+	free(p);
+	tls_bridge();
+	u.entry(u.arg);
 }
 
 Result __wrap_threadCreate(Thread *t, ThreadFunc entry, void *arg, void *stack_mem, size_t stack_sz, int prio, int cpuid)
@@ -97,7 +126,20 @@ Result __wrap_threadCreate(Thread *t, ThreadFunc entry, void *arg, void *stack_m
 		}
 	}
 	mutexUnlock(&s_lock);
-	if (!r) return __real_threadCreate(t, entry, arg, stack_mem, stack_sz, prio, cpuid);   // list full: untracked
+	if (!r)   // list full: untracked, but the new thread still needs the TLS bridge on the original Switch
+	{
+#if defined(__SWITCH__) && !defined(__SWITCH2__)
+		untracked_entry *u = (untracked_entry *)malloc(sizeof *u);
+		if (u)
+		{
+			u->entry = entry; u->arg = arg;
+			Result urc = __real_threadCreate(t, untracked_trampoline, u, stack_mem, stack_sz, prio, cpuid);
+			if (R_FAILED(urc)) free(u);
+			return urc;
+		}
+#endif
+		return __real_threadCreate(t, entry, arg, stack_mem, stack_sz, prio, cpuid);
+	}
 
 	bt_state s = { r->frames, 0, 1 };
 	_Unwind_Backtrace(bt_step, &s);

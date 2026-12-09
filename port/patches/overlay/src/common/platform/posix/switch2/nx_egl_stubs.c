@@ -24,3 +24,15 @@ int posix_memalign(void **memptr, size_t alignment, size_t size)
 	return 0;
 }
 #endif
+
+#if defined(__SWITCH__) && !defined(__SWITCH2__) && defined(HAVE_VULKAN)
+// Original Switch with Mesa's NVK: UZDoom's Vulkan loader (volk, patched to take its entry point from
+// ounce_vkGetInstanceProcAddr, as on Switch 2) gets the driver's own vkGetInstanceProcAddr. This file does not include
+// volk.h, whose symbols are renamed on this console so that they do not collide with the driver's vk* functions.
+typedef void (*nx_vk_void_fn)(void);
+extern nx_vk_void_fn vkGetInstanceProcAddr(void *instance, const char *name);
+nx_vk_void_fn ounce_vkGetInstanceProcAddr(void *instance, const char *name)
+{
+	return vkGetInstanceProcAddr(instance, name);
+}
+#endif

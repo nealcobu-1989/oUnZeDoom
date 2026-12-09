@@ -109,6 +109,11 @@ static void guard_stop(void)
 // UZDoom on the spot), so nx_threads.c keeps its own list of every thread UZDoom started.
 void nxhal_yield(void) { svcSleepThread(0); }
 
+#ifndef __SWITCH2__
+// Original Switch, Vulkan: the GPU does not snoop the CPU's data cache (see the s1vk-dcache patch).
+void nxvk_DCacheClean(void *addr, size_t size) { armDCacheClean(addr, size); }
+#endif
+
 int nxhal_exit_report(void)
 {
 	nxhal_log("Exit: shutdown steps done\n");

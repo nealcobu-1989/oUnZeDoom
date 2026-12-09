@@ -331,4 +331,146 @@ rep('src/rendering/hwrenderer/scene/hw_bsp.cpp', '			_mm_pause();\n#endif // ARC
 rep('src/rendering/hwrenderer/scene/hw_bsp.cpp', 'static RenderJobQueue jobQueue;',
     '#ifdef __SWITCH__ // NX2PORT bsp-yield-decl\nextern "C" void nxhal_yield(void);\n#endif\nstatic RenderJobQueue jobQueue;', 'NX2PORT bsp-yield-decl')
 
+# ---------------------------------------------------------------- Switch 1: Vulkan through Mesa's NVK
+# Workarounds learned on hardware by RDoom NX (Renan, Aeon) and kept in UZDoom NX2 (DidierSardine), both GPLv3; the
+# patch numbers refer to UZDoom NX2's series. All of them apply only to the original Switch
+# (__SWITCH__ without __SWITCH2__); the Switch 2 build is unchanged.
+
+# volk defines a global pointer for every vk* function, and the Mesa SDK's static libvulkan.a defines the same names
+# as functions (its libEGL calls them directly, for Zink). On the original Switch volk's names get a prefix, so both
+# can be linked; volk still loads everything through the driver's vkGetInstanceProcAddr (nx_egl_stubs.c).
+vh = 'libraries/ZVulkan/include/zvulkan/volk/volk.h'
+t = rd(vh)
+if 'NX2PORT s1vk-volkprefix' not in t:
+    names = sorted(set(re.findall(r'^extern PFN_(\w+) (\w+);', t, re.M)))
+    names = sorted(set(n for pfn, n in names if pfn == n))
+    block = ('#if defined(__SWITCH__) && !defined(__SWITCH2__) /* NX2PORT s1vk-volkprefix */\n' +
+             ''.join('#define %s nxvolk_%s\n' % (n, n) for n in names) + '#endif\n')
+    a = '#ifndef VOLK_H_\n#define VOLK_H_\n'
+    if t.count(nl(a, t)) != 1 or len(names) < 300:
+        print('FAILED', vh, 'NX2PORT s1vk-volkprefix'); ok = False
+    else:
+        wr(vh, t.replace(nl(a, t), nl(a + block, t))); print('ok', vh, 'NX2PORT s1vk-volkprefix (%d names)' % len(names))
+
+# Triangle fans hung the GM20B on the first 3D draw (0025/0026): draw them as indexed triangle lists, with the render
+# state UZDoom already has for MoltenVK.
+rep('src/common/rendering/vulkan/system/vk_renderdevice.cpp',
+    '#ifdef __APPLE__\n	mRenderState.reset(new VkRenderStateMolten(this));\n',
+    '#if defined(__APPLE__) || (defined(__SWITCH__) && !defined(__SWITCH2__)) // NX2PORT s1vk-fans\n	mRenderState.reset(new VkRenderStateMolten(this));\n',
+    'NX2PORT s1vk-fans')
+
+# ZCULL on depth buffers hung the GM20B on the first draw that used the scene depth (0024). NVK turns ZCULL on only for
+# depth images with sampled/transfer usage, so on the original Switch they are attachment-only (transient); SSAO, the
+# only reader, is off there. nx_vk_zcull 1 brings the normal usage back, for testing.
+rep('src/common/rendering/vulkan/textures/vk_renderbuffers.cpp', '#include "hw_cvars.h"\n',
+    '#include "hw_cvars.h"\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-zcull\n'
+    'CVAR(Bool, nx_vk_zcull, false, 0)\n'
+    'bool nxvk_depth_not_sampled = false;\n'
+    'VkImageUsageFlags nxvk_DepthUsage(VkImageUsageFlags usage)\n'
+    '{\n'
+    '	if (nx_vk_zcull) return usage;\n'
+    '	nxvk_depth_not_sampled = true;\n'
+    '	return (usage & ~(VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;\n'
+    '}\n'
+    '#define NXVK_DEPTH(u) nxvk_DepthUsage(u)\n'
+    '#else\n'
+    '#define NXVK_DEPTH(u) (u)\n'
+    '#endif\n', 'NX2PORT s1vk-zcull')
+rep('src/common/rendering/vulkan/textures/vk_renderbuffers.cpp',
+    '	builder.Format(PipelineDepthStencilFormat);\n	builder.Usage(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);\n',
+    '	builder.Format(PipelineDepthStencilFormat);\n	builder.Usage(NXVK_DEPTH(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)); // NX2PORT s1vk-zcull-pipe\n',
+    'NX2PORT s1vk-zcull-pipe')
+rep('src/common/rendering/vulkan/textures/vk_renderbuffers.cpp',
+    '	builder.Format(SceneDepthStencilFormat);\n	builder.Usage(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);\n',
+    '	builder.Format(SceneDepthStencilFormat);\n	builder.Usage(NXVK_DEPTH(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)); // NX2PORT s1vk-zcull-scene\n',
+    'NX2PORT s1vk-zcull-scene')
+rep('src/common/rendering/vulkan/textures/vk_hwtexture.cpp',
+    '			.Format(format)\n			.Usage(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)\n			.DebugName("VkHardwareTexture.DepthStencil")\n',
+    '			.Format(format)\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-zcull-tex\n'
+    '			.Usage(nxvk_DepthUsage(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))\n'
+    '#else\n'
+    '			.Usage(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)\n'
+    '#endif\n'
+    '			.DebugName("VkHardwareTexture.DepthStencil")\n', 'NX2PORT s1vk-zcull-tex')
+rep('src/common/rendering/vulkan/textures/vk_hwtexture.cpp', '#include "vk_hwtexture.h"\n',
+    '#include "vk_hwtexture.h"\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-zcull-texdecl\n'
+    'VkImageUsageFlags nxvk_DepthUsage(VkImageUsageFlags usage);\n'
+    '#endif\n', 'NX2PORT s1vk-zcull-texdecl')
+rep('src/rendering/hwrenderer/hw_entrypoint.cpp', '			bool useSSAO = (gl_ssao != 0);\n',
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) && defined(HAVE_VULKAN) // NX2PORT s1vk-ssao\n'
+    '			extern bool nxvk_depth_not_sampled;   // Vulkan depth buffers without ZCULL cannot be sampled\n'
+    '			bool useSSAO = (gl_ssao != 0) && !nxvk_depth_not_sampled;\n'
+    '#else\n'
+    '			bool useSSAO = (gl_ssao != 0);\n'
+    '#endif\n', 'NX2PORT s1vk-ssao')
+
+# Depth bias hung the GM20B too, on the first decal (0026). It is emulated by moving the viewport's depth range for
+# biased draws: toward the camera by a small epsilon when the bias pulls closer, away when it pushes farther.
+# nx_vk_depthbias 1 uses the native depth bias again.
+rs = 'src/common/rendering/vulkan/renderer/vk_renderstate.cpp'
+rep(rs, 'CVAR(Int, vk_submit_size, 1000, 0);\n',
+    'CVAR(Int, vk_submit_size, 1000, 0);\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-bias\n'
+    'CVAR(Bool, nx_vk_depthbias, false, 0)\n'
+    'CVAR(Float, nx_vk_depthbias_eps, 1.0f / 8192.0f, 0)\n'
+    '#endif\n', 'NX2PORT s1vk-bias')
+rep(rs, 'void VkRenderState::ApplyDepthBias()\n{\n',
+    'void VkRenderState::ApplyDepthBias()\n{\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-bias-apply\n'
+    '	if (!nx_vk_depthbias)\n	{\n		mBias.mChanged = false;   // emulated in ApplyViewport\n		return;\n	}\n'
+    '#endif\n', 'NX2PORT s1vk-bias-apply')
+rep(rs, '	pipelineKey.DepthBias = !(mBias.mFactor == 0 && mBias.mUnits == 0);\n',
+    '	pipelineKey.DepthBias = !(mBias.mFactor == 0 && mBias.mUnits == 0);\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-bias-key\n'
+    '	if (!nx_vk_depthbias) pipelineKey.DepthBias = 0;\n'
+    '#endif\n', 'NX2PORT s1vk-bias-key')
+rep(rs, 'void VkRenderState::ApplyViewport()\n{\n	if (mViewportChanged)\n',
+    'void VkRenderState::ApplyViewport()\n{\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-bias-vp\n'
+    '	{\n'
+    '		int sign = 0;\n'
+    '		if (!nx_vk_depthbias && !(mBias.mFactor == 0 && mBias.mUnits == 0))\n'
+    '			sign = (mBias.mUnits < 0 || (mBias.mUnits == 0 && mBias.mFactor < 0)) ? -1 : 1;\n'
+    '		if (sign != mEmuBiasSign)\n		{\n			mEmuBiasSign = sign;\n			mViewportChanged = true;\n		}\n'
+    '	}\n'
+    '#endif\n'
+    '	if (mViewportChanged)\n', 'NX2PORT s1vk-bias-vp')
+rep(rs, '		viewport.minDepth = mViewportDepthMin;\n		viewport.maxDepth = mViewportDepthMax;\n',
+    '		viewport.minDepth = mViewportDepthMin;\n		viewport.maxDepth = mViewportDepthMax;\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-bias-range\n'
+    '		if (mEmuBiasSign)\n		{\n'
+    '			float e = (float)nx_vk_depthbias_eps;\n'
+    '			e = e < 0.0f ? 0.0f : (e > 0.01f ? 0.01f : e);\n'
+    '			e *= mViewportDepthMax - mViewportDepthMin;\n'
+    '			if (mEmuBiasSign < 0) viewport.maxDepth -= e;   // pulled toward the camera (decals, wall sprites)\n'
+    '			else viewport.minDepth += e;                     // pushed away from it\n'
+    '		}\n'
+    '#endif\n', 'NX2PORT s1vk-bias-range')
+rep('src/common/rendering/vulkan/renderer/vk_renderstate.h', '	bool mViewportChanged = true;\n',
+    '	bool mViewportChanged = true;\n	int mEmuBiasSign = 0;   // NX2PORT s1vk-bias-member: Switch 1, depth bias through the viewport range\n',
+    'NX2PORT s1vk-bias-member')
+
+# The Tegra X1 does not snoop the CPU's data cache. NVK on Horizon maps HOST_COHERENT memory uncached, which needs
+# nothing; memory that is HOST_CACHED is cleaned when it is unmapped (0013, made conditional in 0020).
+rep('libraries/ZVulkan/include/zvulkan/vulkanobjects.h', 'inline void VulkanBuffer::Unmap()\n{\n',
+    'inline void VulkanBuffer::Unmap()\n{\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-dcache\n'
+    '	{\n'
+    '		VkMemoryPropertyFlags flags = 0;\n'
+    '		vmaGetAllocationMemoryProperties(device->allocator, allocation, &flags);\n'
+    '		VmaAllocationInfo info;\n'
+    '		vmaGetAllocationInfo(device->allocator, allocation, &info);\n'
+    '		if ((flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) && info.pMappedData)\n'
+    '			nxvk_DCacheClean(info.pMappedData, (size_t)info.size);\n'
+    '	}\n'
+    '#endif\n', 'NX2PORT s1vk-dcache')
+rep('libraries/ZVulkan/include/zvulkan/vulkanobjects.h', '#include "vulkandevice.h"\n',
+    '#include "vulkandevice.h"\n'
+    '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-dcache-decl\n'
+    'extern "C" void nxvk_DCacheClean(void *addr, size_t size);   // armDCacheClean, in nx_hal.c\n'
+    '#endif\n', 'NX2PORT s1vk-dcache-decl')
+
 print('ALL_OK' if ok else 'SOME_FAILED')

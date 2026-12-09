@@ -36,10 +36,14 @@ else
     { echo "Mesa (EGL/OpenGL) for Switch is missing: install switch-mesa, see BUILDING.md"; exit 3; }
   VK_LIB="$DEVKITPRO/portlibs/switch/lib/libvulkan.a"
   if [ -f "$VK_LIB" ] && [ "${NX_VULKAN:-auto}" != off ]; then
-    vk_copy "$VK_LIB" || exit 3
-    VK_DEPS=$("$PKGC" --libs --static vulkan 2>/dev/null | sed 's/-lvulkan//')
-    GFX=(-DHAVE_VULKAN=ON -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$BUILD/nx2libs/libvulkan_nx.a;$(echo $GL_LIBS $VK_DEPS | tr ' ' ';')")
-    echo "== Switch: OpenGL and Vulkan (Mesa NVK)"
+    # Mesa's SDK, linked as it comes (as RDoom NX / UZDoom NX2 patch 0015 do): no objcopy here, since its libEGL calls
+    # the vk* functions of libvulkan.a directly (Zink); volk's own names get a prefix instead (apply.py, s1vk-volkprefix).
+    # The libraries depend on each other and on libnx, hence the group.
+    VK_LIBS=$("$PKGC" --libs --static vulkan 2>/dev/null || echo "-lvulkan -lexpat -lzstd -lz")
+    GROUP="-Wl,--start-group $GL_LIBS $VK_LIBS -lnx -Wl,--end-group"
+    GROUP="$GROUP -Wl,-u,vk_icdGetInstanceProcAddr -Wl,-u,vk_icdNegotiateLoaderICDInterfaceVersion"
+    GFX=(-DHAVE_VULKAN=ON -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$(echo $GROUP | tr ' ' ';')")
+    echo "== Switch: OpenGL and Vulkan (Mesa NVK): $GROUP"
   else
     GFX=(-DHAVE_VULKAN=OFF -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$(echo $GL_LIBS | tr ' ' ';')")
     echo "== Switch: OpenGL (no Mesa NVK SDK found at $VK_LIB)"
