@@ -472,5 +472,11 @@ rep('libraries/ZVulkan/include/zvulkan/vulkanobjects.h', '#include "vulkandevice
     '#if defined(__SWITCH__) && !defined(__SWITCH2__) // NX2PORT s1vk-dcache-decl\n'
     'extern "C" void nxvk_DCacheClean(void *addr, size_t size);   // armDCacheClean, in nx_hal.c\n'
     '#endif\n', 'NX2PORT s1vk-dcache-decl')
+# Switch 1 with the Mesa SDK: its headers (newer EGL/GL) come before devkitPro's switch-mesa in portlibs/switch.
+rep('src/CMakeLists.txt', '	if( NX_HAVE_EGL ) # NX2PORT egl\n',
+    '	if( NX_EXTRA_INCLUDE ) # NX2PORT extra-inc\n'
+    '		include_directories( BEFORE SYSTEM "${NX_EXTRA_INCLUDE}" )\n'
+    '	endif()\n'
+    '	if( NX_HAVE_EGL ) # NX2PORT egl\n', 'NX2PORT extra-inc')
 
 print('ALL_OK' if ok else 'SOME_FAILED')

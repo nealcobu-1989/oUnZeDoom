@@ -31,22 +31,27 @@ if [ "$TARGET" = switch2 ]; then
   vk_copy "$DEVKITPRO/portlibs/switch2/lib/libouncevk.a" || exit 3
   GFX=(-DHAVE_VULKAN=ON)
 else
-  PKGC="$DEVKITPRO/portlibs/switch/bin/aarch64-none-elf-pkg-config"
-  GL_LIBS=$("$PKGC" --libs --static egl gl 2>/dev/null || "$PKGC" --libs --static egl) ||
-    { echo "Mesa (EGL/OpenGL) for Switch is missing: install switch-mesa, see BUILDING.md"; exit 3; }
-  VK_LIB="$DEVKITPRO/portlibs/switch/lib/libvulkan.a"
-  if [ -f "$VK_LIB" ] && [ "${NX_VULKAN:-auto}" != off ]; then
-    # Mesa's SDK, linked as it comes (as RDoom NX / UZDoom NX2 patch 0015 do): no objcopy here, since its libEGL calls
-    # the vk* functions of libvulkan.a directly (Zink); volk's own names get a prefix instead (apply.py, s1vk-volkprefix).
-    # The libraries depend on each other and on libnx, hence the group.
-    VK_LIBS=$("$PKGC" --libs --static vulkan 2>/dev/null || echo "-lvulkan -lexpat -lzstd -lz")
-    GROUP="-Wl,--start-group $GL_LIBS $VK_LIBS -lnx -Wl,--end-group"
+  # Mesa for the original Switch. With the Mesa Switch SDK (danfromtico/mesa-switch, built by the CI workflow on the
+  # ci-mesa-sdk branch) unzipped into its own prefix, OpenGL and Vulkan (NVK) both come from it. Without it, OpenGL
+  # comes from devkitPro's switch-mesa. NX_VULKAN=off forces the latter.
+  MESA_SDK=${MESA_SDK:-$DEVKITPRO/portlibs/switch-mesa-sdk}
+  PORTLIBS=$DEVKITPRO/portlibs/switch
+  if [ -f "$MESA_SDK/lib/libvulkan.a" ] && [ "${NX_VULKAN:-auto}" != off ]; then
+    # Linked as it comes (as RDoom NX / UZDoom NX2 patch 0015 do): no objcopy, since its libEGL calls the vk*
+    # functions of libvulkan.a directly (Zink); volk's own names get a prefix instead (apply.py, s1vk-volkprefix).
+    # The archives depend on each other and on libnx, hence the group. Library list from the SDK's .pc files.
+    GROUP="-L$MESA_SDK/lib -L$PORTLIBS/lib -Wl,--start-group -lEGL -lGL -lglapi -lmesa_util_c11 -lblake3 -lmesa_util"
+    GROUP="$GROUP -lmesa_util_simd -lvulkan -lexpat -lelf -lzstd -lz -lstdc++ -lm -lnx -Wl,--end-group"
     GROUP="$GROUP -Wl,-u,vk_icdGetInstanceProcAddr -Wl,-u,vk_icdNegotiateLoaderICDInterfaceVersion"
-    GFX=(-DHAVE_VULKAN=ON -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$(echo $GROUP | tr ' ' ';')")
-    echo "== Switch: OpenGL and Vulkan (Mesa NVK): $GROUP"
+    # The SDK's EGL/GL headers come before the older ones of devkitPro's switch-mesa in portlibs/switch.
+    GFX=(-DHAVE_VULKAN=ON -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$(echo $GROUP | tr ' ' ';')" "-DNX_EXTRA_INCLUDE=$MESA_SDK/include")
+    echo "== Switch: OpenGL and Vulkan from the Mesa SDK at $MESA_SDK"
   else
+    PKGC="$PORTLIBS/bin/aarch64-none-elf-pkg-config"
+    GL_LIBS=$("$PKGC" --libs --static egl gl 2>/dev/null || "$PKGC" --libs --static egl) ||
+      { echo "Mesa (EGL/OpenGL) for Switch is missing: install switch-mesa, see BUILDING.md"; exit 3; }
     GFX=(-DHAVE_VULKAN=OFF -DNX_HAVE_EGL=ON "-DNX_GFX_LIBS=$(echo $GL_LIBS | tr ' ' ';')")
-    echo "== Switch: OpenGL (no Mesa NVK SDK found at $VK_LIB)"
+    echo "== Switch: OpenGL from devkitPro's switch-mesa (no Mesa SDK at $MESA_SDK)"
   fi
 fi
 
