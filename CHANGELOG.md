@@ -12,5 +12,11 @@ First public release, as oUnZeDoom.
 - OpenAL Soft with a native audout backend; FluidSynth MIDI with UZDoom's soundfont; built-in Ogg,
   FLAC, MP3 and WAV decoding.
 - Crash and freeze handling, session logs.
+- Eleven languages for the launcher, the in-game Switch menu and the error screen (English, Spanish,
+  French, Portuguese (Brazil), German, Italian, Russian, Japanese, Simplified Chinese, Korean, Dutch),
+  chosen from the console's language or in OPTIONS › Language. UZDoom's own menus follow the same
+  language unless one is picked in the game. Letters missing from the launcher fonts (Cyrillic in the
+  title fonts, Chinese, Japanese, Korean) come from Noto Sans or the console's shared fonts, and long
+  texts shrink or wrap to fit.
 - Known issue: quitting a game closes the program instead of returning to the launcher.
 - The exit now logs every thread still running, to track that issue down.

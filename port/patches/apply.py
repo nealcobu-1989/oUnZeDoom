@@ -688,4 +688,46 @@ rep('src/common/rendering/vulkan/system/vk_renderdevice.cpp',
     '	vkDeviceWaitIdle(device->device); // make sure the GPU is no longer using any objects before RAII tears them down\n',
     'NX2PORT stab-lostwaitidle')
 
+# ---------------------------------------------------------------- i18n (own block, appended for easy merging)
+# Our own screens are translated in nx_i18n.cpp. The in-game "Switch" menu uses UZDoom's LANGUAGE mechanism:
+# overlay wadsrc/static/language.nx2port.csv (its short lump name is LANGUAGE) holds the $NXMNU_/$NXVAL_ strings.
+rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_launcher.cpp\n',
+    '		common/platform/posix/switch2/nx_launcher.cpp\n'
+    '		common/platform/posix/switch2/nx_i18n.cpp # NX2PORT i18n-src\n', 'NX2PORT i18n-src')
+t = rd(md)
+if 'NX2PORT i18n-menu' not in t:
+    pairs = [
+        ('StaticText "Gyro", 1', 'StaticText "$NXMNU_GYRO", 1'),
+        ('Option "Gyro aiming", "nx_gyro"', 'Option "$NXMNU_GYRO_AIM", "nx_gyro"'),
+        ('Slider "Horizontal sensitivity", "nx_gyro_sens_x"', 'Slider "$NXMNU_SENS_X", "nx_gyro_sens_x"'),
+        ('Slider "Vertical sensitivity", "nx_gyro_sens_y"', 'Slider "$NXMNU_SENS_Y", "nx_gyro_sens_y"'),
+        ('Option "Turn axis", "nx_gyro_turn_axis"', 'Option "$NXMNU_TURN_AXIS", "nx_gyro_turn_axis"'),
+        ('Option "Invert horizontal", "nx_gyro_invert_x"', 'Option "$NXMNU_INVERT_X", "nx_gyro_invert_x"'),
+        ('Option "Invert vertical", "nx_gyro_invert_y"', 'Option "$NXMNU_INVERT_Y", "nx_gyro_invert_y"'),
+        ('Slider "Dead zone (degrees/s)", "nx_gyro_deadzone"', 'Slider "$NXMNU_DEADZONE", "nx_gyro_deadzone"'),
+        ('StaticText "Buttons and video", 1', 'StaticText "$NXMNU_BUTTONS_VIDEO", 1'),
+        ('Option "A B X Y buttons", "nx_abxy"', 'Option "$NXMNU_ABXY", "nx_abxy"'),
+        ('Option "Frame rate", "nx_fps"', 'Option "$NXMNU_FPS", "nx_fps"'),
+        ('Option "TV resolution (after restart)", "nx_tv_res"', 'Option "$NXMNU_TVRES", "nx_tv_res"'),
+        ('Option "Renderer on Switch 1 (after restart)", "vid_preferbackend"', 'Option "$NXMNU_BACKEND", "vid_preferbackend"'),
+        ('OptionValue "NXGyroModes" { 0, "Off" 1, "Always" 2, "While holding ZL" }',
+         'OptionValue "NXGyroModes" { 0, "$NXVAL_OFF" 1, "$NXVAL_ALWAYS" 2, "$NXVAL_HOLD_ZL" }'),
+        ('OptionValue "NXTurnAxis" { 0, "Turn the controller (yaw)" 1, "Tilt like a wheel (roll)" 2, "Both" }',
+         'OptionValue "NXTurnAxis" { 0, "$NXVAL_YAW" 1, "$NXVAL_ROLL" 2, "$NXVAL_BOTH" }'),
+        ('OptionValue "NXFps" { 0, "60" 1, "120 on the console screen" 2, "40/30 (battery saver)" }',
+         'OptionValue "NXFps" { 0, "60" 1, "$NXVAL_FPS120" 2, "$NXVAL_FPS4030" }'),
+        ('OptionValue "NXTvRes" { 0, "TV native (up to 4K)" 1, "1440p" 2, "1080p" }',
+         'OptionValue "NXTvRes" { 0, "$NXVAL_TVNATIVE" 1, "1440p" 2, "1080p" }'),
+        ('OptionValue "NXAbxy" { 0, "By label (A confirms)" 1, "By position (Xbox style)" }',
+         'OptionValue "NXAbxy" { 0, "$NXVAL_BY_LABEL" 1, "$NXVAL_BY_POS" }'),
+    ]
+    bad = [a for a, b in pairs if t.count(nl(a, t)) != 1]
+    if bad:
+        for a in bad: print('FAILED', md, 'NX2PORT i18n-menu:', a)
+        ok = False
+    else:
+        for a, b in pairs: t = t.replace(nl(a, t), nl(b, t))
+        t = t.replace(nl('OptionMenu "NXSwitch2Options"\n', t), nl('// NX2PORT i18n-menu: labels from language.nx2port.csv\nOptionMenu "NXSwitch2Options"\n', t), 1)
+        wr(md, t); print('ok', md, 'NX2PORT i18n-menu')
+
 print('ALL_OK' if ok else 'SOME_FAILED')

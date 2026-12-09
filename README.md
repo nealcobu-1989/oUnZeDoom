@@ -35,6 +35,11 @@ The name joins **Ounce** (libounce and OunceVK, the Switch 2 homebrew libraries 
 - **A graphical launcher** that organises the SD card into base games, campaigns and gameplay mods,
   recognises what each file is (which game, how many levels, title picture, total conversion or not),
   remembers every combination you played with its own saves, and offers favourites and launch options.
+- **In eleven languages**: the launcher, the in-game Switch menu and the error screen speak English,
+  Spanish, French, Portuguese (Brazil), German, Italian, Russian, Japanese, Simplified Chinese, Korean
+  and Dutch. The language follows the console's; OPTIONS › Language picks another one, and UZDoom's own
+  menus follow it too unless you choose a language inside the game. Chinese, Japanese and Korean letters
+  come from the console's built-in fonts.
 - **Sound and music**: OpenAL Soft with a native audio backend, FluidSynth MIDI with UZDoom's soundfont,
   OPL/OPN emulation, and Ogg, FLAC, MP3 and WAV music and sounds.
 - **Sturdy on a console**: a CPU fault or a
@@ -122,7 +127,8 @@ Carlos "Cardboard Marty" Sanchez.
 
 The port stands on **devkitPro** and the **libnx** authors (switchbrew), **libounce** and **OunceVK**
 by ouncebrew (OunceVK is built on Mesa's NVK), **OpenAL Soft** by Chris Robinson, **FreeType**,
-**HarfBuzz**, **stb** by Sean Barrett and **dr_libs** by David Reid. Freedoom is by the Freedoom project.
+**HarfBuzz**, **stb** by Sean Barrett and **dr_libs** by David Reid. The way the launcher's
+translations are keyed by their English text comes from Didier's UZDoom NX2 launcher. Freedoom is by the Freedoom project.
 The full list, with licenses, is in [CREDITS.md](CREDITS.md) and [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ### Made with Claude
