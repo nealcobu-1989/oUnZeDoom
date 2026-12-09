@@ -432,8 +432,7 @@ void nxhal_set_video_mode(int docked_mode, int fps_mode)
 	nwindowSetSwapInterval(w, fps_mode == 2 ? 2 : 1);
 	nxhal_log("Video: %s, fps mode %d\n", docked ? "1080p (TV)" : "720p (handheld)", fps_mode);
 	(void)docked_mode;
-	return;
-#endif
+#else
 	u32 dw = 0, dh = 0;
 	if (docked_mode == 1) { dw = 2560; dh = 1440; }
 	else if (docked_mode == 2) { dw = 1920; dh = 1080; }
@@ -442,6 +441,7 @@ void nxhal_set_video_mode(int docked_mode, int fps_mode)
 	else if (fps_mode == 2) nwindowSetFrameRates(w, 40, 30, true);
 	else nwindowSetFrameRates(w, 60, 60, true);
 	nxhal_log("Video: TV mode %d, fps mode %d, docked %d\n", docked_mode, fps_mode, nxhal_docked());
+#endif
 }
 
 void nxhal_window_size(int *w, int *h)

@@ -310,5 +310,13 @@ rep('CMakeLists.txt', '\tset(VULKAN_USE_XLIB OFF CACHE BOOL "" FORCE)\n',
     '\tif(NOT NINTENDO_SWITCH2) # NX2PORT compat-inc\n'
     '\t\tinclude_directories(BEFORE SYSTEM "${CMAKE_SOURCE_DIR}/src/common/platform/posix/switch2/compat")\n'
     '\tendif()\n', 'NX2PORT compat-inc')
+# UZDoom's own EGL platform header comes before Mesa's and only knows X11 for __unix__: add the Switch types
+# (the same as Mesa's eglplatform.h for __SWITCH__).
+rep('src/common/rendering/gles/glad/include/EGL/eglplatform.h', '#elif defined(__unix__) || defined(__APPLE__)\n\n/* X11 (tentative)  */\n',
+    '#elif defined(__SWITCH__) /* NX2PORT egl-switch */\n\n'
+    'typedef void            *EGLNativeDisplayType;\n'
+    'typedef khronos_uint8_t *EGLNativePixmapType;\n'
+    'typedef void            *EGLNativeWindowType;\n\n'
+    '#elif defined(__unix__) || defined(__APPLE__)\n\n/* X11 (tentative)  */\n', 'NX2PORT egl-switch')
 
 print('ALL_OK' if ok else 'SOME_FAILED')
