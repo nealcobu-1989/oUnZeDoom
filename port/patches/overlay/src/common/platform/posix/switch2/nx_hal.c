@@ -13,6 +13,7 @@
 #include <stdalign.h>
 #include <unistd.h>
 #include "nx_hal.h"
+#include "nx_i18n.h"
 
 static PadState s_pad;
 static bool s_input_ready;
@@ -283,7 +284,7 @@ void nxhal_show_error(const char *text)
 	}
 	ErrorApplicationConfig c;
 	char shortmsg[256];
-	snprintf(shortmsg, sizeof shortmsg, "UZDoom stopped. Details are in %s%s", NX_ROOT, s_log_open ? "uzdoom.log" : "uzdoom-crash.log");
+	snprintf(shortmsg, sizeof shortmsg, nxi18n_tr("UZDoom stopped. Details are in %s%s"), NX_ROOT, s_log_open ? "uzdoom.log" : "uzdoom-crash.log");
 	if (R_SUCCEEDED(errorApplicationCreate(&c, shortmsg, text)))
 		errorApplicationShow(&c);
 }

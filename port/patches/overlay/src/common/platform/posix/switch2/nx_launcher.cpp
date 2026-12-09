@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include "nx_hal.h"
+#include "nx_i18n.h"
 #include "nx_ui.h"
 #include "nx_launcher.h"
 #include "nx_wadinfo.h"
@@ -31,6 +32,9 @@
 using std::string;
 using std::vector;
 using namespace nxui;
+using nxi18n::T;
+using nxi18n::F;
+using nxi18n::N;
 
 namespace {
 
@@ -75,7 +79,7 @@ struct Combo
 
 struct Stats { long seconds = 0; long last = 0; };
 // source: 0 = the launcher applies frame rate, TV resolution and gyro at every start; 1 = the game's own menu keeps them.
-struct Global { int fps = 0, tvres = 0, gyro = 1, log = 1, source = 0; };
+struct Global { int fps = 0, tvres = 0, gyro = 1, log = 1, source = 0, lang = NXL_AUTO; };
 struct Move { string name, fromDir; Where to; };
 
 vector<Item> g_games, g_levels, g_mods;
@@ -163,6 +167,12 @@ void load_kv(const string &file, std::map<string, string> &kv, vector<string> *m
 }
 
 
+void apply_cjk_style()
+{
+	int l = nxi18n_lang();
+	SetCjkStyle(l == NXL_JA ? CJK_JA : l == NXL_ZH ? CJK_ZH : l == NXL_KO ? CJK_KO : CJK_NONE);
+}
+
 void load_global()
 {
 	std::map<string, string> kv;
@@ -183,6 +193,9 @@ void load_global()
 	if (kv.count("gyro")) g_global.gyro = atoi(kv["gyro"].c_str());
 	g_global.source = kv.count("settings") && kv["settings"] == "game" ? 1 : 0;
 	g_global.log = nxhal_log_level();
+	g_global.lang = nxi18n_from_code(kv.count("lang") ? kv["lang"].c_str() : "auto");
+	nxi18n_set(g_global.lang);
+	apply_cjk_style();
 	g_lastGame = kv["iwad"];
 }
 void save_global()
@@ -191,8 +204,10 @@ void save_global()
 	{
 		fprintf(f, "# oUnZeDoom launcher settings\n# log: 0 off, 1 normal, 2 verbose\n"
 			"# settings: launcher (fps, tvres and gyro below apply at every start) or game (the game's menu keeps them)\n"
-			"settings=%s\nfps=%d\ntvres=%d\ngyro=%d\nlog=%d\n",
-			g_global.source ? "game" : "launcher", g_global.fps, g_global.tvres, g_global.gyro, g_global.log);
+			"# lang: auto (the console's language), en, es, fr, pt, de, it, ru, ja or zh\n"
+			"settings=%s\nfps=%d\ntvres=%d\ngyro=%d\nlog=%d\nlang=%s\n",
+			g_global.source ? "game" : "launcher", g_global.fps, g_global.tvres, g_global.gyro, g_global.log,
+			nxi18n_code(g_global.lang));
 		if (!g_lastGame.empty()) fprintf(f, "iwad=%s\n", g_lastGame.c_str());
 		fprintf(f, "# files the launcher will not offer to move again\n");
 		for (auto &k : g_keep) fprintf(f, "keep=%s\n", k.c_str());
@@ -296,7 +311,7 @@ void scan_library()
 	nxwad::SaveCache(ROOT + "profiles/_scan.txt");
 }
 
-string move_files()
+string move_files(bool *err)
 {
 	int moved = 0;
 	string failed;
@@ -306,12 +321,15 @@ string move_files()
 		if (exists(to) || rename(from.c_str(), to.c_str()) != 0) failed += m.name + "  ";
 		else moved++;
 	}
-	if (!failed.empty()) return "Could not move (a file with that name exists?): " + failed;
-	return "Moved " + std::to_string(moved) + (moved == 1 ? " file" : " files");
+	*err = !failed.empty();
+	if (!failed.empty()) return F("Could not move (a file with that name exists?): {0}", { failed });
+	return N("Moved {0} file|Moved {0} files", moved);
 }
 
 // ----------------------------------------------------------------- names and compatibility
 
+// The game something needs, by name ("Doom" for one made for any Doom game).
+string need_name(nxwad::Game g) { return g == nxwad::G_DOOM_ANY ? "Doom" : nxwad::Needs(g); }
 string game_short(const Item &g) { return g.info.title.empty() ? strip_ext(g.name) : g.info.title; }
 string game_full(const Item &g) { return g.info.title.empty() ? g.name : g.info.title + " (" + g.name + ")"; }
 string level_title(const Item &l) { return strip_ext(l.name); }
@@ -334,12 +352,15 @@ string mismatch_text(const Combo &c)
 	for (auto &m : c.mods) parts.push_back({ strip_ext(m), game_of_mod(m) });
 	string first;
 	int count = 0;
+	nxwad::Game need = nxwad::G_UNKNOWN;
 	for (auto &p : parts)
-		if (mismatch(p.second, c.iwad) && !count++) first = p.first + " is made for " + nxwad::Needs(p.second);
+		if (mismatch(p.second, c.iwad) && !count++) { first = p.first; need = p.second; }
 	if (!count) return "";
-	if (count > 1) first += " (and " + std::to_string(count - 1) + " more)";
 	Item *g = find_game(c.iwad);
-	return first + ", not for " + (g ? game_short(*g) : c.iwad);
+	string game = g ? game_short(*g) : c.iwad;
+	if (count == 1) return F("{0} is made for {1}, not for {2}", { first, need_name(need), game });
+	return N("{1} and {0} other are made for {2}, not for {3}|{1} and {0} others are made for {2}, not for {3}", count - 1,
+		{ first, need_name(need), game });
 }
 
 // Total conversions bring their own weapons and monsters: gameplay mods tend to break them.
@@ -347,7 +368,7 @@ string tc_text(const Combo &c)
 {
 	Item *l = find_level(c.campaign);
 	if (!l || !l->info.tc || c.mods.empty()) return "";
-	return level_title(*l) + " has its own weapons and monsters: gameplay mods may break it";
+	return F("{0} has its own weapons and monsters: gameplay mods may break it", { level_title(*l) });
 }
 
 // Best base game for a level pack: the one used last with it, else the original game.
@@ -516,13 +537,13 @@ time_t g_sessionStart;
 string build_args(const Combo &c, vector<string> &args)
 {
 	Item *g = find_game(c.iwad);
-	if (!g) return "Missing base game: " + c.iwad;
+	if (!g) return F("Missing base game: {0}", { c.iwad });
 	Item *l = nullptr;
-	if (!c.campaign.empty() && !(l = find_level(c.campaign))) return "Missing levels: " + c.campaign;
+	if (!c.campaign.empty() && !(l = find_level(c.campaign))) return F("Missing levels: {0}", { c.campaign });
 	vector<Item *> mods;
 	string missing;
 	for (auto &m : c.mods) { Item *it = find_mod(m); if (it) mods.push_back(it); else missing += m + "  "; }
-	if (!missing.empty()) return "Missing mods: " + missing;
+	if (!missing.empty()) return F("Missing mods: {0}", { missing });
 
 	args.clear();
 	args.push_back("-iwad"); args.push_back(g->path);
@@ -569,8 +590,8 @@ bool ask_text(string &out, const char *header, const char *guide)
 	char buf[256] = {};
 	if (R_FAILED(swkbdCreate(&kbd, 0))) return false;
 	swkbdConfigMakePresetDefault(&kbd);
-	swkbdConfigSetHeaderText(&kbd, header);
-	swkbdConfigSetGuideText(&kbd, guide);
+	swkbdConfigSetHeaderText(&kbd, T(header));
+	swkbdConfigSetGuideText(&kbd, T(guide));
 	swkbdConfigSetInitialText(&kbd, out.c_str());
 	swkbdConfigSetStringLenMax(&kbd, 200);
 	Result rc = swkbdShow(&kbd, buf, sizeof buf);
@@ -582,10 +603,10 @@ bool ask_text(string &out, const char *header, const char *guide)
 
 string fmt_time(long s)
 {
-	if (s <= 0) return "never played";
+	if (s <= 0) return T("never played");
 	char b[32];
-	if (s < 3600) snprintf(b, sizeof b, "%ld min", (s + 59) / 60);
-	else snprintf(b, sizeof b, "%ld h %02ld min", s / 3600, (s % 3600) / 60);
+	if (s < 3600) snprintf(b, sizeof b, T("%ld min"), (s + 59) / 60);
+	else snprintf(b, sizeof b, T("%ld h %02ld min"), s / 3600, (s % 3600) / 60);
 	return b;
 }
 
@@ -623,38 +644,58 @@ const Color C_TITLE{255, 232, 200, 255}, C_TEXT{235, 225, 215, 255}, C_DIM{170, 
 const char *TABS[] = { "RECENT", "PLAY", "OPTIONS" };
 enum { TAB_RECENT, TAB_PLAY, TAB_OPTIONS };
 
+string g_status, g_mode;   // "HANDHELD  .  60 fps", set by draw_frame
+
 void draw_frame(int tab)
 {
 	Blit(art.bg, 0, 0);
 	Blit(art.sigil, 40, 10);
 	Blit(art.title, 170, 14);
-	Text(FONT_TITLE, 26, 190, 150, "F O R   S W I T C H   2", C_EMBER);
+	Text(FONT_TITLE, 26, 190, 150, T("F O R   S W I T C H   2"), C_EMBER);
 	int x = 1010;
 	Blit(art.btn["L"], x - 70, 72);
 	for (int i = 0; i < 3; i++)
 	{
 		Blit(i == tab ? art.tab_on : art.tab_off, x, 70);
-		int tw = TextWidth(FONT_TITLE, 26, TABS[i]);
-		Text(FONT_TITLE, 26, x + 115 - tw / 2, 80, TABS[i], i == tab ? Color{255, 235, 210, 255} : Color{150, 140, 135, 255});
+		const char *name = T(TABS[i]);
+		int size = FitSize(FONT_TITLE, 26, name, 214, 18);
+		int tw = TextWidth(FONT_TITLE, size, name);
+		Text(FONT_TITLE, size, x + 115 - tw / 2, 80 + (26 - size) / 2, name, i == tab ? Color{255, 235, 210, 255} : Color{150, 140, 135, 255});
 		x += 250;
 	}
 	Blit(art.btn["R"], x - 6, 72);
 	Line(70, 968, 1850, 968, 2, Color{90, 40, 24, 255});
-	const char *mode = nxhal_docked() ? "DOCKED" : "HANDHELD";
-	char status[96];
-	snprintf(status, sizeof status, "%s  .  %s", mode, g_global.source ? "video set in game" : FPS[g_global.fps]);
-	int sw = TextWidth(FONT_MONO, 22, status);
-	Text(FONT_MONO, 22, 1850 - sw, 996, status, Color{150, 120, 100, 255});
+	// The status goes at the right of the footer line; footer() draws it, as room allows.
+	g_mode = T(nxhal_docked() ? "DOCKED" : "HANDHELD");
+	g_status = g_mode + "  .  " + T(g_global.source ? "video set in game" : FPS[g_global.fps]);
 }
 
 void footer(const vector<std::pair<const char *, const char *>> &items)
 {
+	// Longer languages get a smaller font and tighter gaps, so that the hints stay on one line; when even that is not
+	// enough, the status at the right gets shorter (only the console mode), then goes.
+	auto width = [&](int size, int gap) {
+		int w = 70;
+		for (auto &it : items) w += art.btn[it.first].w + 12 + TextWidth(FONT_BODY, size, T(it.second)) + gap;
+		return w - gap;
+	};
+	int size = 28, gap = 50;
+	string status;
+	const string *tries[] = { &g_status, &g_mode, nullptr };
+	for (const string *st : tries)
+	{
+		int room = st ? 1850 - TextWidth(FONT_MONO, 22, *st) - 40 : 1850;
+		for (size = 28, gap = 50; width(size, gap) > room && size > 20; size -= 2) gap = gap > 30 ? gap - 10 : gap;
+		if (width(size, gap) <= room || !st) { status = st ? *st : ""; break; }
+	}
+	if (!status.empty())
+		Text(FONT_MONO, 22, 1850 - TextWidth(FONT_MONO, 22, status), 996, status, Color{150, 120, 100, 255});
 	int x = 70;
 	for (auto &it : items)
 	{
 		Blit(art.btn[it.first], x, 986);
 		x += art.btn[it.first].w + 12;
-		x += Text(FONT_BODY, 28, x, 990, it.second, C_TEXT) + 50;
+		x += Text(FONT_BODY, size, x, 990 + (28 - size) / 2, T(it.second), C_TEXT) + gap;
 	}
 }
 
@@ -669,7 +710,7 @@ Color game_color(nxwad::Game g, int dim = 0)
 // Game tag such as "DOOM II", right-aligned at xr. A mod made for another game gets "!" and a red frame.
 void tag_chip(int xr, int y, nxwad::Game g, bool warn)
 {
-	string t = string(warn ? "! " : "") + nxwad::Tag(g);
+	string t = string(warn ? "! " : "") + T(nxwad::Tag(g));
 	int w = TextWidth(FONT_TITLE, 18, t) + 24, x = xr - w;
 	Color c = warn ? C_ERR : game_color(g);
 	FillRect(x, y, w, 32, Color{24, 16, 14, 235});
@@ -768,7 +809,7 @@ void draw_thumb(Item *it, int x, int y, bool big)
 	else
 	{
 		FillRect(x, y, w, h, Color{18, 12, 10, 255});
-		const char *t = nxwad::Tag(g);
+		const char *t = T(nxwad::Tag(g));
 		int size = big ? 40 : 22;
 		Text(FONT_TITLE, size, x + (w - TextWidth(FONT_TITLE, size, t)) / 2, y + h / 2 - size * 2 / 3, t, c);
 	}
@@ -778,7 +819,7 @@ void draw_thumb(Item *it, int x, int y, bool big)
 int chips(int x, int y, const string &iwad, const vector<string> &mods, bool sel, int maxx)
 {
 	if (mods.empty())
-		return Text(FONT_BODY, 22, x, y + 4, "no mods", C_DIM);
+		return Text(FONT_BODY, 22, x, y + 4, T("no mods"), C_DIM);
 	int x0 = x;
 	for (size_t i = 0; i < mods.size(); i++)
 	{
@@ -810,32 +851,67 @@ void card_back(int y, bool sel)
 void play_slab(int px, int py, const char *label)
 {
 	Blit(art.play_sel, px, py + 540);
-	Text(FONT_TITLE, 44, px + 345 - TextWidth(FONT_TITLE, 44, label) / 2, py + 592, label, Color{255, 240, 220, 255});
+	label = T(label);
+	int size = FitSize(FONT_TITLE, 44, label, 620, 28);
+	Text(FONT_TITLE, size, px + 345 - TextWidth(FONT_TITLE, size, label) / 2, py + 592 + (44 - size) / 2, label, Color{255, 240, 220, 255});
 }
 
-void wrap_text(FontId f, int size, int x, int y, int maxw, int lineh, const string &text, Color c, int maxLines = 4)
+// Lines break at spaces, and between any two Chinese or Japanese letters (they have no spaces), but not before the
+// punctuation that must stay with the letter before it. Returns how many lines the text needs; draw = false only counts.
+int wrap_text(FontId f, int size, int x, int y, int maxw, int lineh, const string &text, Color c, int maxLines = 4, bool draw = true)
 {
-	vector<string> words; string w;
-	for (char ch : text) { if (ch == ' ') { words.push_back(w); w.clear(); } else w += ch; }
-	words.push_back(w);
+	struct Word { string s; bool space; };   // space: a space comes before it
+	vector<Word> words;
+	auto closing = [](uint32_t cp) {   // 、。，．！？：；）」』ー
+		return cp == 0x3001 || cp == 0x3002 || cp == 0xFF0C || cp == 0xFF0E || cp == 0xFF01 || cp == 0xFF1F ||
+			cp == 0xFF1A || cp == 0xFF1B || cp == 0xFF09 || cp == 0x300D || cp == 0x300F || cp == 0x30FC;
+	};
+	bool space = false, prevCjk = false;
+	for (size_t i = 0; i < text.size();)
+	{
+		size_t start = i;
+		unsigned char b = text[i];
+		int len = b < 0x80 ? 1 : b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : 2;
+		if (i + len > text.size()) len = int(text.size() - i);
+		uint32_t cp = len == 1 ? b : b & (0x3F >> (len - 1));
+		for (int j = 1; j < len; j++) cp = (cp << 6) | (text[i + j] & 0x3F);
+		i += len;
+		if (b == ' ') { space = true; continue; }
+		bool cjk = cp >= 0x2E80 && !closing(cp);
+		bool brk = words.empty() || space || (closing(cp) ? false : cjk || prevCjk);
+		if (brk) words.push_back({ "", space });
+		words.back().s.append(text, start, len);
+		prevCjk = cjk || closing(cp);
+		space = false;
+	}
 	string cur;
 	int lines = 0;
 	for (auto &wd : words)
 	{
-		string t = cur.empty() ? wd : cur + " " + wd;
+		string t = cur.empty() ? wd.s : cur + (wd.space ? " " : "") + wd.s;
 		if (TextWidth(f, size, t) > maxw && !cur.empty())
 		{
-			if (++lines > maxLines) return;
-			Text(f, size, x, y, cur, c); y += lineh; cur = wd;
+			if (++lines >= maxLines) { if (draw) Text(f, size, x, y, Ellipsize(f, size, cur + (wd.space ? " " : "") + wd.s, maxw), c); return lines + 1; }
+			if (draw) Text(f, size, x, y, cur, c);
+			y += lineh; cur = wd.s;
 		}
 		else cur = t;
 	}
-	if (!cur.empty() && lines < maxLines) Text(f, size, x, y, cur, c);
+	if (!cur.empty()) { if (draw) Text(f, size, x, y, cur, c); lines++; }
+	return lines;
+}
+
+// The help texts: the biggest size at which the whole text fits in maxh.
+void wrap_fit(FontId f, int size, int x, int y, int maxw, int maxh, const string &text, Color c)
+{
+	for (; size > 20; size -= 2)
+		if (wrap_text(f, size, x, y, maxw, size * 10 / 7, text, c, 99, false) * (size * 10 / 7) <= maxh) break;
+	wrap_text(f, size, x, y, maxw, size * 10 / 7, text, c, std::max(1, maxh / (size * 10 / 7)));
 }
 
 void panel_options(int px, int py, const LaunchOptions &o, int edit_row)
 {
-	auto label = [&](int y, const char *t) { Text(FONT_TITLE, 20, px + 44, y, t, C_LABEL); };
+	auto label = [&](int y, const char *t) { Text(FONT_TITLE, 20, px + 44, y, T(t), C_LABEL); };
 	label(py, "LAUNCH OPTIONS");
 	struct Row { const char *k; string v; };
 	string flags;
@@ -843,30 +919,30 @@ void panel_options(int px, int py, const LaunchOptions &o, int edit_row)
 	if (o.respawn) flags += "-respawn ";
 	if (o.nomonsters) flags += "-nomonsters ";
 	vector<Row> rows = {
-		{ "Skill", SKILLS[o.skill] },
-		{ "Start map", o.map.empty() ? string("first map") : o.map },
-		{ "Fast monsters", o.fast ? "On" : "Off" },
-		{ "Respawn", o.respawn ? "On" : "Off" },
-		{ "No monsters", o.nomonsters ? "On" : "Off" },
-		{ "Extra arguments", o.extra.empty() ? string("none") : o.extra },
+		{ T("Skill"), T(SKILLS[o.skill]) },
+		{ T("Start map"), o.map.empty() ? string(T("first map")) : o.map },
+		{ T("Fast monsters"), T(o.fast ? "On" : "Off") },
+		{ T("Respawn"), T(o.respawn ? "On" : "Off") },
+		{ T("No monsters"), T(o.nomonsters ? "On" : "Off") },
+		{ T("Extra arguments"), o.extra.empty() ? string(T("none")) : o.extra },
 	};
 	if (edit_row < 0)
 	{
 		// compact summary
-		Text(FONT_BODY, 26, px + 44, py + 30, "Skill", C_DIM);
-		Text(FONT_MONO, 26, px + 260, py + 30, SKILLS[o.skill], C_VALUE);
-		Text(FONT_BODY, 26, px + 44, py + 68, "Start map", C_DIM);
-		Text(FONT_MONO, 26, px + 260, py + 68, rows[1].v, C_VALUE);
-		Text(FONT_BODY, 26, px + 44, py + 106, "Extra", C_DIM);
+		Text(FONT_BODY, FitSize(FONT_BODY, 26, rows[0].k, 206, 20), px + 44, py + 30, rows[0].k, C_DIM);
+		Text(FONT_MONO, 26, px + 260, py + 30, Ellipsize(FONT_MONO, 26, rows[0].v, 380), C_VALUE);
+		Text(FONT_BODY, FitSize(FONT_BODY, 26, rows[1].k, 206, 20), px + 44, py + 68, rows[1].k, C_DIM);
+		Text(FONT_MONO, 26, px + 260, py + 68, Ellipsize(FONT_MONO, 26, rows[1].v, 380), C_VALUE);
+		Text(FONT_BODY, FitSize(FONT_BODY, 26, T("Extra"), 206, 20), px + 44, py + 106, T("Extra"), C_DIM);
 		string ex = trim(flags + o.extra);
-		Text(FONT_MONO, 26, px + 260, py + 106, Ellipsize(FONT_MONO, 26, ex.empty() ? "none" : ex, 380), C_VALUE);
+		Text(FONT_MONO, 26, px + 260, py + 106, Ellipsize(FONT_MONO, 26, ex.empty() ? T("none") : ex, 380), C_VALUE);
 		return;
 	}
 	for (int i = 0; i < int(rows.size()); i++)
 	{
 		int y = py + 34 + i * 46;
 		if (i == edit_row) FillRect(px + 30, y - 4, 630, 42, Color{120, 40, 20, 160});
-		Text(FONT_BODY, 26, px + 44, y, rows[i].k, i == edit_row ? C_TITLE : C_DIM);
+		Text(FONT_BODY, FitSize(FONT_BODY, 26, rows[i].k, 226, 20), px + 44, y, rows[i].k, i == edit_row ? C_TITLE : C_DIM);
 		Text(FONT_MONO, 26, px + 280, y, Ellipsize(FONT_MONO, 26, rows[i].v, 370), C_VALUE);
 	}
 }
@@ -931,6 +1007,7 @@ struct State
 	int editing = -1;                              // combination being changed (RECENT, ZR)
 	int orow = 0;                                  // OPTIONS
 	string message;
+	bool msgErr = false;                           // message in red
 	bool armed = false;                            // warnings need a second press to play
 	bool askMove = false;
 } S;
@@ -1042,27 +1119,28 @@ Combo setup_combo()
 
 string check_combo(const Combo &c)
 {
-	if (!find_game(c.iwad)) return "Missing base game: " + c.iwad;
-	if (!c.campaign.empty() && !find_level(c.campaign)) return "Missing levels: " + c.campaign;
+	if (!find_game(c.iwad)) return F("Missing base game: {0}", { c.iwad });
+	if (!c.campaign.empty() && !find_level(c.campaign)) return F("Missing levels: {0}", { c.campaign });
 	string missing;
 	for (auto &m : c.mods) if (!find_mod(m)) missing += m + "  ";
-	return missing.empty() ? "" : "Missing mods: " + missing;
+	return missing.empty() ? "" : F("Missing mods: {0}", { missing });
 }
 
 // Plays a combination. A combination with warnings needs a second press.
 bool play(const Combo &want, int editing, vector<string> &args, const char *again)
 {
 	string err = check_combo(want);
-	if (!err.empty()) { S.message = err; return false; }
+	if (!err.empty()) { S.message = err; S.msgErr = true; return false; }
 	if (!mismatch_text(want).empty() && !S.armed)
 	{
 		S.armed = true;
-		S.message = string("Some parts are made for another game. Press ") + again + " again to play anyway.";
+		S.message = F("Some parts are made for another game. Press {0} again to play anyway.", { again });
+		S.msgErr = true;
 		return false;
 	}
 	Combo &c = remember(want, editing);
 	err = build_args(c, args);
-	if (!err.empty()) { S.message = err; return false; }
+	if (!err.empty()) { S.message = err; S.msgErr = true; return false; }
 	return true;
 }
 
@@ -1083,7 +1161,7 @@ void list_position(int cur, int n, int y)
 void screen_moves(uint32_t k)
 {
 	Blit(art.panel, 615, 190);
-	Text(FONT_GOTHIC, 46, 660, 222, "Let's tidy up your library", C_TITLE);
+	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 46, T("Let's tidy up your library"), 600, 30), 660, 222, T("Let's tidy up your library"), C_TITLE);
 	Line(660, 300, 1260, 300, 2, C_LINE);
 	static const char *why[] = { "is a base game: goes to games/", "has levels: goes to levels/", "is a gameplay mod: goes to mods/" };
 	int y = 320;
@@ -1091,16 +1169,16 @@ void screen_moves(uint32_t k)
 	{
 		const Move &m = g_moves[i];
 		Text(FONT_MONO, 24, 660, y, Ellipsize(FONT_MONO, 24, m.fromDir + m.name, 600), C_VALUE);
-		Text(FONT_BODY, 22, 680, y + 30, why[m.to], C_DIM);
+		Text(FONT_BODY, 22, 680, y + 30, Ellipsize(FONT_BODY, 22, T(why[m.to]), 580), C_DIM);
 		y += 62;
 	}
-	if (g_moves.size() > 8) Text(FONT_BODY, 22, 660, y, "+ " + std::to_string(g_moves.size() - 8) + " more", C_DIM);
-	Text(FONT_BODY, 22, 660, 806, "B keeps them where they are; it won't ask again.", C_DIM);
-	Text(FONT_BODY, 24, 660, 836, "A moves each one to its folder.", C_TEXT);
+	if (g_moves.size() > 8) Text(FONT_BODY, 22, 660, y, F("+ {0} more", { std::to_string(g_moves.size() - 8) }), C_DIM);
+	Text(FONT_BODY, 22, 660, 806, Ellipsize(FONT_BODY, 22, T("B keeps them where they are; it won't ask again."), 600), C_DIM);
+	Text(FONT_BODY, 24, 660, 836, Ellipsize(FONT_BODY, 24, T("A moves each one to its folder."), 600), C_TEXT);
 	footer({ { "A", "Move them" }, { "B", "Leave them" } });
 	if (k & NXB_A)
 	{
-		S.message = move_files();
+		S.message = move_files(&S.msgErr);
 		scan_library(); load_combos(); build_camps();
 		S.askMove = false; S.step = 0; S.pcur = S.ptop = 0;
 	}
@@ -1115,12 +1193,12 @@ void screen_moves(uint32_t k)
 void screen_no_games(uint32_t k)
 {
 	Blit(art.panel, 615, 220);
-	Text(FONT_GOTHIC, 54, 660, 256, "No base game found", C_TITLE);
+	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 54, T("No base game found"), 600, 34), 660, 256, T("No base game found"), C_TITLE);
 	int y = 350;
 	for (const char *l : { "Copy your base games (IWADs) to", "sdmc:/switch/uzdoom/games/", "",
 		"DOOM.WAD, DOOM2.WAD, PLUTONIA.WAD, TNT.WAD,", "HERETIC.WAD, HEXEN.WAD, freedoom1.wad...", "",
 		"Level packs go in levels/, gameplay mods in mods/." })
-	{ Text(FONT_BODY, 28, 660, y, l, C_TEXT); y += 40; }
+	{ Text(FONT_BODY, FitSize(FONT_BODY, 28, T(l), 600, 20), 660, y, T(l), C_TEXT); y += 40; }
 	footer({ { "Y", "Scan again" }, { "minus", "Exit" } });
 	if (k & NXB_Y) { scan_library(); load_combos(); build_camps(); S.askMove = !g_moves.empty(); }
 }
@@ -1132,9 +1210,9 @@ bool screen_recent(uint32_t k, vector<string> &args)
 	int n = int(g_combos.size());
 	if (n == 0)
 	{
-		Text(FONT_GOTHIC, 46, 110, 230, "Nothing played yet", C_TITLE);
-		Text(FONT_BODY, 28, 110, 300, "Press R to pick a campaign in PLAY.", C_TEXT);
-		Text(FONT_BODY, 26, 110, 345, "Everything you play shows up here, with its saves and play time.", C_DIM);
+		Text(FONT_GOTHIC, 46, 110, 230, T("Nothing played yet"), C_TITLE);
+		Text(FONT_BODY, 28, 110, 300, F("Press R to pick a campaign in {0}.", { T("PLAY") }), C_TEXT);
+		wrap_text(FONT_BODY, 26, 110, 345, 980, 36, T("Everything you play shows up here, with its saves and play time."), C_DIM, 2);
 		footer({ { "R", "Play" }, { "minus", "Exit" } });
 		return false;
 	}
@@ -1145,7 +1223,7 @@ bool screen_recent(uint32_t k, vector<string> &args)
 		if (k & NXB_UP) S.redit = (S.redit + 5) % 6;
 		if (k & NXB_DOWN) S.redit = (S.redit + 1) % 6;
 		edit_options(c.opt, S.redit, k);
-		if (k & NXB_B) { save_combo(c); S.redit = -1; S.message = "Launch options saved"; }
+		if (k & NXB_B) { save_combo(c); S.redit = -1; S.message = T("Launch options saved"); }
 	}
 	else
 	{
@@ -1155,16 +1233,16 @@ bool screen_recent(uint32_t k, vector<string> &args)
 		if (k & (NXB_A | NXB_PLUS)) { if (play(c, S.rcur, args, "A")) return true; }
 		if (k & NXB_X)
 		{
-			if (c.favorite) { c.favorite = false; save_combo(c); S.message = "Removed from favorites (it stays in RECENT)"; }
+			if (c.favorite) { c.favorite = false; save_combo(c); S.message = F("Removed from favorites (it stays in {0})", { T("RECENT") }); }
 			else
 			{
 				string name = c.name;
 				if (ask_text(name, "Favorite name", "Its saves keep working under the new name"))
 				{
-					if (trim(name) != c.name && !rename_combo(c, name)) S.message = "That name is taken";
+					if (trim(name) != c.name && !rename_combo(c, name)) S.message = T("That name is taken");
 					c.favorite = true;
 					save_combo(c);
-					if (S.message.empty()) S.message = "Added to favorites: " + c.name;
+					if (S.message.empty()) S.message = F("Added to favorites: {0}", { c.name });
 				}
 			}
 			string keep = c.name;
@@ -1197,7 +1275,7 @@ bool screen_recent(uint32_t k, vector<string> &args)
 		string t = fmt_time(play_time(q));
 		Text(FONT_MONO, 22, right - TextWidth(FONT_MONO, 22, t), y + 18, t, Color{150, 130, 115, 255});
 		int nameMax = 1060 - 280 - TextWidth(FONT_MONO, 22, t) - 20;
-		if (q.favorite) label_chip(right, y + 48, "FAVORITE", Color{240, 200, 90, 255});
+		if (q.favorite) label_chip(right, y + 48, T("FAVORITE"), Color{240, 200, 90, 255});
 		Text(FONT_GOTHIC, 42, 280, y + 12, Ellipsize(FONT_GOTHIC, 42, q.name, nameMax), sel ? C_TITLE : Color{220, 210, 200, 255});
 		nxwad::Game cg = thumb ? thumb->info.game : nxwad::G_UNKNOWN;
 		bool cw = !q.campaign.empty() && thumb && mismatch(cg, q.iwad);
@@ -1214,29 +1292,29 @@ bool screen_recent(uint32_t k, vector<string> &args)
 	if (S.redit < 0)
 	{
 		Item *g = find_game(c.iwad);
-		Text(FONT_TITLE, 20, PX + 44, PY + 128, "BASE GAME", C_LABEL);
-		Text(FONT_BODY, 26, PX + 44, PY + 152, Ellipsize(FONT_BODY, 26, g ? game_full(*g) : c.iwad + " (missing)", 600),
+		Text(FONT_TITLE, 20, PX + 44, PY + 128, T("BASE GAME"), C_LABEL);
+		Text(FONT_BODY, 26, PX + 44, PY + 152, Ellipsize(FONT_BODY, 26, g ? game_full(*g) : F("{0} (missing)", { c.iwad }), 600),
 			g ? game_color(g->info.game) : C_ERR);
-		Text(FONT_TITLE, 20, PX + 44, PY + 194, "LEVELS", C_LABEL);
-		if (c.campaign.empty()) Text(FONT_BODY, 26, PX + 44, PY + 218, "The base game's own", C_DIM);
+		Text(FONT_TITLE, 20, PX + 44, PY + 194, T("LEVELS"), C_LABEL);
+		if (c.campaign.empty()) Text(FONT_BODY, 26, PX + 44, PY + 218, T("The base game's own"), C_DIM);
 		else
 		{
 			Item *l = find_level(c.campaign);
-			string t = l ? level_title(*l) + (l->info.maps ? "  (" + std::to_string(l->info.maps) + " maps)" : "") : c.campaign + " (missing)";
+			string t = !l ? F("{0} (missing)", { c.campaign }) : l->info.maps ? N("{1}  ({0} map)|{1}  ({0} maps)", l->info.maps, { level_title(*l) }) : level_title(*l);
 			bool warn = !l || mismatch(l->info.game, c.iwad);
 			Text(FONT_BODY, 26, PX + 44, PY + 218, Ellipsize(FONT_BODY, 26, t, 600), warn ? C_ERR : game_color(l->info.game));
 		}
-		Text(FONT_TITLE, 20, PX + 44, PY + 260, "GAMEPLAY MODS", C_LABEL);
-		if (c.mods.empty()) Text(FONT_BODY, 26, PX + 44, PY + 286, "None: the game as it was made", C_DIM);
+		Text(FONT_TITLE, 20, PX + 44, PY + 260, T("GAMEPLAY MODS"), C_LABEL);
+		if (c.mods.empty()) Text(FONT_BODY, 26, PX + 44, PY + 286, Ellipsize(FONT_BODY, 26, T("None: the game as it was made"), 600), C_DIM);
 		for (int j = 0; j < int(c.mods.size()) && j < 3; j++)
 		{
 			bool warn = mismatch(game_of_mod(c.mods[j]), c.iwad) || !find_mod(c.mods[j]);
-			string t = (j == 2 && c.mods.size() > 3) ? "+ " + std::to_string(c.mods.size() - 2) + " more" : c.mods[j];
+			string t = (j == 2 && c.mods.size() > 3) ? F("+ {0} more", { std::to_string(c.mods.size() - 2) }) : c.mods[j];
 			Text(FONT_TITLE, 24, PX + 44, PY + 286 + j * 36, std::to_string(j + 1), warn ? C_ERR : game_color(game_of_mod(c.mods[j])));
 			Text(FONT_BODY, 26, PX + 80, PY + 286 + j * 36, Ellipsize(FONT_BODY, 26, t, 560), warn ? C_ERR : C_TEXT);
 		}
 		panel_options(PX, PY + 410, c.opt, -1);
-		char sv[64]; snprintf(sv, sizeof sv, "%d saved games", count_saves(c.name));
+		string sv = N("{0} saved game|{0} saved games", count_saves(c.name));
 		Text(FONT_BODY, 22, PX + 646 - TextWidth(FONT_BODY, 22, sv), PY + 410, sv, C_DIM);
 		play_slab(PX, PY, "PLAY");
 		footer({ { "A", "Play" }, { "X", c.favorite ? "Unfavorite" : "Favorite" }, { "Y", "Launch options" },
@@ -1246,8 +1324,8 @@ bool screen_recent(uint32_t k, vector<string> &args)
 	else
 	{
 		panel_options(PX, PY + 140, c.opt, S.redit);
-		Text(FONT_BODY, 24, PX + 44, PY + 470, "Left / right or A to change.", C_DIM);
-		Text(FONT_BODY, 24, PX + 44, PY + 504, "Y clears the start map or extra arguments.", C_DIM);
+		Text(FONT_BODY, 24, PX + 44, PY + 470, Ellipsize(FONT_BODY, 24, T("Left / right or A to change."), 600), C_DIM);
+		wrap_text(FONT_BODY, 24, PX + 44, PY + 504, 600, 32, T("Y clears the start map or extra arguments."), C_DIM, 2);
 		footer({ { "A", "Change" }, { "Y", "Clear" }, { "B", "Done" } });
 	}
 	return false;
@@ -1288,16 +1366,17 @@ bool screen_campaigns(uint32_t k, vector<string> &args)
 		draw_thumb(&it, 92, y + 8, false);
 		tag_chip(1060, y + 14, it.info.game, false);
 		Text(FONT_GOTHIC, 42, 280, y + 12, Ellipsize(FONT_GOTHIC, 42, camp_title(c), 600), sel ? C_TITLE : Color{220, 210, 200, 255});
-		string line = c.base ? "Base game" : string("for ") + (it.info.game == nxwad::G_UNKNOWN ? "any game" : nxwad::Needs(it.info.game));
-		if (it.info.maps) line += "  \xC2\xB7  " + std::to_string(it.info.maps) + (it.info.maps == 1 ? " map" : " maps");
-		if (it.info.tc) line += "  \xC2\xB7  total conversion";
+		string line = c.base ? T("Base game") : it.info.game == nxwad::G_UNKNOWN ? T("For any game") : F("For {0}", { need_name(it.info.game) });
+		if (it.info.maps) line += "  \xC2\xB7  " + N("{0} map|{0} maps", it.info.maps);
+		if (it.info.tc) line += string("  \xC2\xB7  ") + T("total conversion");
 		Text(FONT_BODY, 24, 282, y + 66, Ellipsize(FONT_BODY, 24, line, 770), game_color(it.info.game, !sel));
 		const Combo *last = last_combo(c);
-		string l2 = "Not played yet";
+		string l2 = T("Not played yet");
 		if (last)
 		{
-			l2 = "Last time: " + (last->mods.empty() ? string("no mods") : "with " + strip_ext(last->mods[0]) +
-				(last->mods.size() > 1 ? " and " + std::to_string(last->mods.size() - 1) + " more" : ""));
+			if (last->mods.empty()) l2 = T("Last time: no mods");
+			else if (last->mods.size() == 1) l2 = F("Last time: with {0}", { strip_ext(last->mods[0]) });
+			else l2 = N("Last time: with {1} and {0} more|Last time: with {1} and {0} more", long(last->mods.size() - 1), { strip_ext(last->mods[0]) });
 			if (play_time(*last) > 0) l2 += "  \xC2\xB7  " + fmt_time(play_time(*last));
 		}
 		Text(FONT_BODY, 22, 282, y + 100, Ellipsize(FONT_BODY, 22, l2, 770), C_DIM);
@@ -1312,13 +1391,13 @@ bool screen_campaigns(uint32_t k, vector<string> &args)
 	Text(FONT_GOTHIC, 50, PX + 44, PY + 30, Ellipsize(FONT_GOTHIC, 50, camp_title(cc), 600), C_TITLE);
 	Line(PX + 44, PY + 104, PX + 646, PY + 104, 2, C_LINE);
 	draw_thumb(&it, PX + 145, PY + 124, true);
-	if (cc.base) Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, "Base game: " + it.name, 600), game_color(it.info.game));
-	else if (found) Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, "Runs on " + game_full(g_games[gi]), 600), game_color(g_games[gi].info.game));
-	else Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, string("Needs ") + nxwad::Needs(it.info.game) + ": copy it to games/", 600), C_ERR);
+	if (cc.base) Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, F("Base game: {0}", { it.name }), 600), game_color(it.info.game));
+	else if (found) Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, F("Runs on {0}", { game_full(g_games[gi]) }), 600), game_color(g_games[gi].info.game));
+	else Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, F("Needs {0}: copy it to games/", { need_name(it.info.game) }), 600), C_ERR);
 	if (it.info.tc)
-		wrap_text(FONT_BODY, 22, PX + 44, PY + 476, 600, 28, "Has its own weapons and monsters: gameplay mods may break it.", C_VALUE, 2);
+		wrap_text(FONT_BODY, 22, PX + 44, PY + 476, 600, 28, T("Has its own weapons and monsters: gameplay mods may break it."), C_VALUE, 2);
 	else if (const Combo *last = last_combo(cc); last && play_time(*last) > 0)
-		Text(FONT_BODY, 22, PX + 44, PY + 476, "Played " + fmt_time(play_time(*last)) + " with the last setup", C_DIM);
+		Text(FONT_BODY, 22, PX + 44, PY + 476, Ellipsize(FONT_BODY, 22, F("Played {0} with the last setup", { fmt_time(play_time(*last)) }), 600), C_DIM);
 	play_slab(PX, PY, "CHOOSE MODS");
 	footer({ { "A", "Choose mods" }, { "plus", "Play now" }, { "minus", "Exit" } });
 	return false;
@@ -1377,7 +1456,7 @@ bool screen_setup(uint32_t k, vector<string> &args)
 				if (c.name.empty() || exists(ROOT + "profiles/" + c.name + ".txt")) c.name = auto_name(want);
 				c.favorite = true;
 				save_combo(c);
-				S.message = "Added to favorites: " + c.name;
+				S.message = F("Added to favorites: {0}", { c.name });
 			}
 			else
 			{
@@ -1385,7 +1464,7 @@ bool screen_setup(uint32_t k, vector<string> &args)
 				if (trim(name) != existing->name) rename_combo(*existing, name);
 				existing->favorite = true;
 				save_combo(*existing);
-				S.message = "Added to favorites: " + existing->name;
+				S.message = F("Added to favorites: {0}", { existing->name });
 			}
 			load_combos();
 			S.editing = -1;
@@ -1400,19 +1479,19 @@ bool screen_setup(uint32_t k, vector<string> &args)
 	Item *lvl = S.camp.base ? nullptr : &g_levels[S.camp.idx];
 
 	{
-		char pos[48];
-		snprintf(pos, sizeof pos, S.filter ? "%d of %d mods" : "%d mods", int(vis.size()), int(g_mods.size()));
+		string pos = S.filter ? N("{1} of {0} mod|{1} of {0} mods", long(g_mods.size()), { std::to_string(vis.size()) })
+			: N("{0} mod|{0} mods", long(vis.size()));
 		Text(FONT_MONO, 22, 1080 - TextWidth(FONT_MONO, 22, pos), 150, pos, C_DIM);
 	}
 	int y = 196;
 	if (S.scur == 0) Blit(art.row_sel, 30, y - 40); else Blit(art.row, 70, y);
 	FillRect(72, y + 2, 6, 58, game_color(ig));
-	Text(FONT_TITLE, 24, 100, y + 16, "BASE GAME", C_LABEL);
+	Text(FONT_TITLE, FitSize(FONT_TITLE, 24, T("BASE GAME"), 190, 16), 100, y + 16, T("BASE GAME"), C_LABEL);
 	Text(FONT_GOTHIC, 34, 300, y + 10, Ellipsize(FONT_GOTHIC, 34, "< " + game_full(g) + " >", 620), S.scur == 0 ? C_TITLE : C_TEXT);
 	tag_chip(1080, y + 15, ig, lvl && mismatch(lvl->info.game, g.name));
 	y += 82;
-	if (g_mods.empty()) Text(FONT_BODY, 28, 110, y + 10, "No gameplay mods in sdmc:/switch/uzdoom/mods/", C_DIM);
-	else if (vis.empty()) Text(FONT_BODY, 28, 110, y + 10, "No mods for this game. ZL shows all of them.", C_DIM);
+	if (g_mods.empty()) Text(FONT_BODY, 28, 110, y + 10, Ellipsize(FONT_BODY, 28, F("No gameplay mods in {0}", { "sdmc:/switch/uzdoom/mods/" }), 960), C_DIM);
+	else if (vis.empty()) Text(FONT_BODY, 28, 110, y + 10, Ellipsize(FONT_BODY, 28, T("No mods for this game. ZL shows all of them."), 960), C_DIM);
 	int shown = 0;
 	for (int i = std::max(S.stop, 1); i < n && shown < ROWS; i++, shown++)
 	{
@@ -1423,7 +1502,7 @@ bool screen_setup(uint32_t k, vector<string> &args)
 		FillRect(72, y + 2, 6, 58, warn ? C_ERR : game_color(m.info.game, !sel));
 		Blit(m.on ? art.check1 : art.check0, 96, y + 11);
 		Text(FONT_BODY, 30, 156, y + 10, Ellipsize(FONT_BODY, 30, m.name, 600), warn && !sel ? C_DIM : sel ? C_TITLE : C_TEXT);
-		if (m.folder) Text(FONT_MONO, 20, 770, y + 18, "folder", C_DIM);
+		if (m.folder) Text(FONT_MONO, 20, 770, y + 18, T("folder"), C_DIM);
 		tag_chip(1080, y + 15, m.info.game, warn);
 		y += 68;
 	}
@@ -1433,11 +1512,11 @@ bool screen_setup(uint32_t k, vector<string> &args)
 	Line(PX + 44, PY + 112, PX + 646, PY + 112, 2, C_LINE);
 	if (S.sedit < 0)
 	{
-		Text(FONT_TITLE, 20, PX + 44, PY + 132, "LOAD ORDER", C_LABEL);
+		Text(FONT_TITLE, 20, PX + 44, PY + 132, T("LOAD ORDER"), C_LABEL);
 		struct Row { string num, text; Color c; };
 		vector<Row> rows;
 		rows.push_back({ "", game_full(g), game_color(ig) });
-		if (lvl) rows.push_back({ "", level_title(*lvl) + (lvl->info.maps ? "  (" + std::to_string(lvl->info.maps) + " maps)" : ""),
+		if (lvl) rows.push_back({ "", lvl->info.maps ? N("{1}  ({0} map)|{1}  ({0} maps)", lvl->info.maps, { level_title(*lvl) }) : level_title(*lvl),
 			mismatch(lvl->info.game, g.name) ? C_ERR : game_color(lvl->info.game) });
 		int num = 1;
 		for (auto &m : g_mods)
@@ -1445,7 +1524,7 @@ bool screen_setup(uint32_t k, vector<string> &args)
 		for (int j = 0; j < int(rows.size()) && j < 7; j++)
 		{
 			int yy = PY + 160 + j * 34;
-			if (j == 6 && rows.size() > 7) { Text(FONT_BODY, 24, PX + 84, yy, "+ " + std::to_string(rows.size() - 6) + " more", C_DIM); break; }
+			if (j == 6 && rows.size() > 7) { Text(FONT_BODY, 24, PX + 84, yy, F("+ {0} more", { std::to_string(rows.size() - 6) }), C_DIM); break; }
 			if (!rows[j].num.empty()) Text(FONT_TITLE, 24, PX + 44, yy, rows[j].num, C_EMBER);
 			Text(FONT_BODY, 26, rows[j].num.empty() ? PX + 44 : PX + 84, yy, Ellipsize(FONT_BODY, 26, rows[j].text, 560), rows[j].c);
 		}
@@ -1468,53 +1547,68 @@ bool screen_setup(uint32_t k, vector<string> &args)
 
 void screen_options(uint32_t k)
 {
-	const int N = 5;
+	const int N = 6, SHOWN = 5;
 	if (k & NXB_UP) S.orow = (S.orow + N - 1) % N;
 	if (k & NXB_DOWN) S.orow = (S.orow + 1) % N;
 	int d = (k & (NXB_RIGHT | NXB_A)) ? 1 : (k & NXB_LEFT) ? -1 : 0;
 	const bool fromGame = g_global.source == 1;
 	if (d)
 	{
-		if (S.orow == 0) g_global.source = 1 - g_global.source;
-		if (S.orow == 1 && !fromGame) g_global.fps = (g_global.fps + 3 + d) % 3;
-		if (S.orow == 2 && !fromGame) g_global.tvres = (g_global.tvres + 3 + d) % 3;
-		if (S.orow == 3 && !fromGame) g_global.gyro = (g_global.gyro + 3 + d) % 3;
-		if (S.orow == 4) { g_global.log = (g_global.log + 3 + d) % 3; nxhal_log_setup(g_global.log); }
+		if (S.orow == 0)
+		{
+			// Auto, then each language: the screens change at once, the game follows at its next start.
+			g_global.lang = (g_global.lang + 1 + NXL_COUNT + 1 + d) % (NXL_COUNT + 1) - 1;
+			nxi18n_set(g_global.lang);
+			apply_cjk_style();
+		}
+		if (S.orow == 1) g_global.source = 1 - g_global.source;
+		if (S.orow == 2 && !fromGame) g_global.fps = (g_global.fps + 3 + d) % 3;
+		if (S.orow == 3 && !fromGame) g_global.tvres = (g_global.tvres + 3 + d) % 3;
+		if (S.orow == 4 && !fromGame) g_global.gyro = (g_global.gyro + 3 + d) % 3;
+		if (S.orow == 5) { g_global.log = (g_global.log + 3 + d) % 3; nxhal_log_setup(g_global.log); }
 		save_global();
 	}
 	const bool game = g_global.source == 1;
-	const char *IN_GAME = "Set in the game";
-	struct Opt { const char *name; const char *value; const char *help; bool off; };
+	const char *IN_GAME = T("Set in the game");
+	string lang = g_global.lang == NXL_AUTO ? F("Auto ({0})", { nxi18n_name(nxi18n_console()) }) : string(nxi18n_name(g_global.lang));
+	struct Opt { string name; string value; string help; bool off; };
 	Opt opts[N] = {
-		{ "Video and gyro", SOURCES[g_global.source], game
+		// "Language" also in English, so that someone who picked a language they can't read finds the way back.
+		{ nxi18n_lang() == NXL_EN ? string("Language") : string(T("Language")) + " / Language", lang,
+			T("Auto follows the console's language. The game's own menus follow it too, unless you pick a language in the game's menu (Options > Miscellaneous > Language)."), false },
+		{ T("Video and gyro"), T(SOURCES[g_global.source]), T(game
 			? "The game keeps its own frame rate, TV resolution and gyro: change them in the game's menu (Options > Switch) and they stay. The launcher leaves them alone."
-			: "The launcher sets the frame rate, TV resolution and gyro below at every start. A change in the game's menu lasts until you quit.", false },
-		{ "Frame rate", game ? IN_GAME : FPS[g_global.fps], "120 fps uses the console screen's 120 Hz with VRR. 40/30 saves battery.", game },
-		{ "TV resolution", game ? IN_GAME : TVRES[g_global.tvres], "Used when docked. 4K looks sharpest; 1440p or 1080p leaves room for heavy mods.", game },
-		{ "Gyro aiming", game ? IN_GAME : GYRO[g_global.gyro], "Fine tune sensitivity in game: Options > Switch.", game },
-		{ "Logging", LOGS[g_global.log], "Normal keeps uzdoom.log and uzdoom-err.log, plus the last three sessions in logs/. Verbose adds audio and engine detail for bug reports. Off writes nothing except a crash report, and takes effect the next time you open UZDoom.", false },
+			: "The launcher sets the frame rate, TV resolution and gyro below at every start. A change in the game's menu lasts until you quit."), false },
+		{ T("Frame rate"), game ? IN_GAME : T(FPS[g_global.fps]), T("120 fps uses the console screen's 120 Hz with VRR. 40/30 saves battery."), game },
+		{ T("TV resolution"), game ? IN_GAME : T(TVRES[g_global.tvres]), T("Used when docked. 4K looks sharpest; 1440p or 1080p leaves room for heavy mods."), game },
+		{ T("Gyro aiming"), game ? IN_GAME : T(GYRO[g_global.gyro]), T("Fine tune sensitivity in game: Options > Switch."), game },
+		{ T("Logging"), T(LOGS[g_global.log]), T("Normal keeps uzdoom.log and uzdoom-err.log, plus the last three sessions in logs/. Verbose adds audio and engine detail for bug reports. Off writes nothing except a crash report, and takes effect the next time you open UZDoom."), false },
 	};
+	static int top = 0;
+	if (S.orow < top) top = S.orow;
+	if (S.orow >= top + SHOWN) top = S.orow - SHOWN + 1;
 	int y = 190;
-	for (int i = 0; i < N; i++)
+	for (int i = top; i < N && i < top + SHOWN; i++)
 	{
 		bool sel = i == S.orow;
 		card_back(y, sel);
-		Text(FONT_GOTHIC, 44, 110, y + 16, opts[i].name, opts[i].off ? C_DIM : sel ? C_TITLE : C_TEXT);
-		string v = opts[i].off ? string(opts[i].value) : string("< ") + opts[i].value + " >";
-		Text(FONT_MONO, 26, 110, y + 84, v, opts[i].off ? C_DIM : sel ? C_EMBER : C_VALUE);
+		Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 44, opts[i].name, 920, 30), 110, y + 16, opts[i].name, opts[i].off ? C_DIM : sel ? C_TITLE : C_TEXT);
+		string v = opts[i].off ? opts[i].value : "< " + opts[i].value + " >";
+		Text(FONT_MONO, 26, 110, y + 84, Ellipsize(FONT_MONO, 26, v, 920), opts[i].off ? C_DIM : sel ? C_EMBER : C_VALUE);
 		y += 152;
 	}
+	list_position(S.orow, N, 150);
 	Blit(art.panel, PX, PY);
-	Text(FONT_GOTHIC, 54, PX + 44, PY + 30, opts[S.orow].name, C_TITLE);
+	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 54, opts[S.orow].name, 600, 30), PX + 44, PY + 30, opts[S.orow].name, C_TITLE);
 	Line(PX + 44, PY + 112, PX + 646, PY + 112, 2, C_LINE);
-	const char *help = opts[S.orow].off
-		? "Change it in the game's menu: Options > Switch. To set it here, turn Video and gyro to From the launcher."
+	string help = opts[S.orow].off
+		? T("Change it in the game's menu: Options > Switch. To set it here, turn Video and gyro to From the launcher.")
 		: opts[S.orow].help;
-	wrap_text(FONT_BODY, 28, PX + 44, PY + 140, 600, 40, help, C_TEXT, 8);
-	Text(FONT_TITLE, 20, PX + 44, PY + 470, "CREDITS", C_LABEL);
-	Text(FONT_BODY, 22, PX + 44, PY + 500, "UZDoom by the UZDoom Team (GPLv3). Logo CC BY-SA 4.0.", C_DIM);
-	Text(FONT_BODY, 22, PX + 44, PY + 530, "Fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (OFL).", C_DIM);
-	Text(FONT_BODY, 22, PX + 44, PY + 560, NX_SYSTEM_NAME " port built on " NX_PORT_LIBS ".", C_DIM);
+	wrap_fit(FONT_BODY, 28, PX + 44, PY + 140, 600, 320, help, C_TEXT);
+	Text(FONT_TITLE, 20, PX + 44, PY + 470, T("CREDITS"), C_LABEL);
+	Text(FONT_BODY, 22, PX + 44, PY + 500, Ellipsize(FONT_BODY, 22, T("UZDoom by the UZDoom Team (GPLv3). Logo CC BY-SA 4.0."), 600), C_DIM);
+	Text(FONT_BODY, 22, PX + 44, PY + 530, Ellipsize(FONT_BODY, 22, T("Fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (OFL)."), 600), C_DIM);
+	Text(FONT_BODY, 22, PX + 44, PY + 560, Ellipsize(FONT_BODY, 22, F("{0} port built on {1}.", { NX_SYSTEM_NAME, T(NX_PORT_LIBS) }), 600), C_DIM);
 	if (opts[S.orow].off) footer({ { "L", "Tabs" }, { "minus", "Exit" } });
 	else footer({ { "A", "Change" }, { "L", "Tabs" }, { "minus", "Exit" } });
 }
@@ -1549,10 +1643,11 @@ bool NX_RunLauncher(vector<string> &args)
 		return build_args(c, args).empty();
 	}
 	load_art();
+	load_global();   // the language first
 	// The first look at big files can take a moment; later starts use the cache.
 	BeginFrame();
 	draw_frame(TAB_PLAY);
-	Text(FONT_GOTHIC, 46, 110, 230, "Reading your games, levels and mods...", C_TITLE);
+	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 46, T("Reading your games, levels and mods..."), 1700, 30), 110, 230, T("Reading your games, levels and mods..."), C_TITLE);
 	EndFrame();
 	S = State{};
 	load_global();
@@ -1570,7 +1665,7 @@ bool NX_RunLauncher(vector<string> &args)
 		draw_frame(S.tab);
 		if (k & (NXB_UP | NXB_DOWN | NXB_LEFT | NXB_RIGHT | NXB_L | NXB_R | NXB_X | NXB_Y | NXB_B | NXB_ZL | NXB_ZR))
 			S.armed = false;
-		if (k) S.message.clear();
+		if (k) { S.message.clear(); S.msgErr = false; }
 
 		if (S.askMove) { screen_moves(k); EndFrame(); continue; }
 		if (g_games.empty())
@@ -1590,8 +1685,7 @@ bool NX_RunLauncher(vector<string> &args)
 		else screen_options(k);
 
 		if (!S.message.empty())
-			Text(FONT_BODY, 26, 110, 900, Ellipsize(FONT_BODY, 26, S.message, 960),
-				S.message.rfind("Missing", 0) == 0 || S.message.rfind("Could not", 0) == 0 || S.message.rfind("Some parts", 0) == 0 ? C_ERR : C_EMBER);
+			Text(FONT_BODY, 26, 110, 900, Ellipsize(FONT_BODY, 26, S.message, 960), S.msgErr ? C_ERR : C_EMBER);
 		EndFrame();
 		if (go) { result = true; break; }
 	}
