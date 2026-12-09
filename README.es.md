@@ -92,7 +92,7 @@ botones, los fps y la resolución en TV.
 ## Problemas conocidos
 
 - **Salir de un juego cierra el programa** en vez de volver al launcher (ver arriba). Se vuelve a abrir
-  desde el menú homebrew. En arreglo para la 1.0.
+  desde el menú homebrew. Es el único error conocido por ahora, y se está arreglando para la 1.0.
 - Si falla algo más, `sdmc:/switch/uzdoom/uzdoom.log`, `logs/` y `logs/crash.txt` dicen qué ocurrió:
   adjúntalos en un issue.
 - No soporta videos VP8/VP9 (ningún juego de Doom los necesita).

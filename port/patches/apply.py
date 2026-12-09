@@ -135,6 +135,10 @@ rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_ui.cpp # NX2PORT u
 rep('src/CMakeLists.txt',
     '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" -lnx -lm )\n',
     '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" freetype -lnx -lm ) # NX2PORT ft\n', 'NX2PORT ft')
+# NX2PORT no-link-make: the Linux post-build step links "uzdoom" next to the build; the console's executable is
+# uzdoom.elf, so that step fails and stops the build. The NRO is packaged by scripts/build.sh instead.
+rep('src/CMakeLists.txt', 'if (WIN32)\n\t# nothing\nelseif (APPLE)',
+    'if (WIN32 OR NINTENDO_SWITCH) # NX2PORT no-link-make\n\t# nothing\nelseif (APPLE)', 'NX2PORT no-link-make')
 # NX2PORT threads: nx_threads.c keeps a list of every thread (libnx's threadCreate/threadExit and pthread_create are
 # wrapped at link time), so the exit can log which threads are still running before going back to the loader.
 rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_hal.c\n',

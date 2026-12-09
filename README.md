@@ -93,7 +93,8 @@ aiming, sensitivity, button layout, frame rate and TV resolution.
 ## Known issues
 
 - **Quitting a game closes the program** instead of returning to the launcher (see above). Start it
-  again from the homebrew menu. Being worked on for 1.0.
+  again from the homebrew menu. This is the only known bug at the moment, and it is being worked on
+  for 1.0.
 - If something else goes wrong, `sdmc:/switch/uzdoom/uzdoom.log`, `logs/` and `logs/crash.txt` say what
   happened: please attach them to an issue.
 - VP8/VP9 cutscene movies are not supported (no Doom game needs them).
