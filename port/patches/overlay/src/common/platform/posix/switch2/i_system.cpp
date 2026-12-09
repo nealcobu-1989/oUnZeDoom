@@ -47,12 +47,28 @@ bool SDL_I_CheckForRestart(void)
 	return false;
 }
 
+void I_ShutdownGraphics();
+
 void I_ShowFatalError(const char *message)
 {
 	if (CVMAbortException::stacktrace.IsNotEmpty())
 	{
 		Printf("%s", CVMAbortException::stacktrace.GetChars());
 	}
+#ifdef __SWITCH2__
+	// Only one producer can present to the display layer at a time, and the Vulkan swapchain still
+	// holds it: the error screen stayed invisible behind a black or frozen picture. Release Vulkan
+	// first (a lost or hung device is torn down without waiting for it). The engine's own shutdown
+	// calls I_ShutdownGraphics again later, which then has nothing left to do.
+	// From UZDoom NX2 (DidierSardine) / RDoom NX (Renan, Aeon), patch 0070.
+	try
+	{
+		I_ShutdownGraphics();
+	}
+	catch (...)
+	{
+	}
+#endif
 	nxhal_show_error(message);
 }
 

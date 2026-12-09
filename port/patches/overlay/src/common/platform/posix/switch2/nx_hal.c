@@ -171,6 +171,11 @@ void nxhal_init(void)
 	mk(NX_ROOT "saves");
 	mk(NX_ROOT "screenshots");
 	mk(NX_ROOT "logs");
+	// Shader cache of the Vulkan/GL drivers (OunceVK on Switch 2, Mesa on Switch 1). OunceVK's default,
+	// sdmc:/config/ouncevk, is outside the program's folder; keep it here, so it can be cleared with the
+	// rest of the port. From UZDoom NX2 (DidierSardine) / RDoom NX (Renan, Aeon), patch 0070.
+	mk(NX_ROOT "cache");
+	setenv("MESA_SHADER_CACHE_DIR", NX_ROOT "cache", 1);
 	nxhal_log_setup(nxhal_read_log_setting());
 	atexit(exit_last_step);   // registered first, so it runs last of all the cleanup at exit
 	guard_init();

@@ -120,6 +120,28 @@ hanging, so the port is defensive about leaving:
   previous sessions. The launcher's OPTIONS tab sets logging to off, normal or verbose (audio driver
   details and the engine's developer messages).
 
+## Performance and stability
+
+Ported from UZDoom NX2 (DidierSardine) / RDoom NX (Renan, Aeon), tagged `NX2PORT perf-*` and
+`NX2PORT stab-*` in `apply.py`. Both consoles unless noted. All of them are console variables, so they
+can be changed from the console and are kept in the config.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `r_ticstability` | off | No busy wait on frames without a new tic. Older configs are migrated once (`nx_cfgrev`). |
+| `vk_submit_size` | 300 | Vulkan: the frame goes to the GPU in blocks of 300 draws (UZDoom: 1000). |
+| `rd_vk_earlysubmit` | on | Vulkan: the 3D scene is submitted before post-processing, so it does not wait for the display. |
+| `nx_dynlight_max` | 0 (no limit) | Only the N dynamic lights nearest to the camera are used; the others fade out. |
+| `nx_dynlight_dist` | 0 (no limit) | Lights further than this (map units) fade out. |
+| `nx_stabilizer` | 30 on Switch 1, 0 (off) on Switch 2 | Target FPS. While frames miss it, fewer lights, shorter sprite shadows and, at the higher levels, no dynamic light on sprites; detail comes back slowly. `nx_stabilizer_debug 1` prints the changes. |
+
+Identical light data uploaded twice in a row reuses the first copy in the light buffer.
+
+Stability: waits for the GPU are bounded (4 x 5 seconds, then a fatal error "GPU hang" instead of a
+frozen console, and Vulkan is torn down without waiting for a hung device). On Switch 2 the fatal error
+handler releases Vulkan first, because the swapchain holds the display layer and the error screen would
+stay hidden. The drivers' shader cache (`MESA_SHADER_CACHE_DIR`) is `sdmc:/switch/uzdoom/cache/`.
+
 ## Smaller adjustments
 
 Other patches in `apply.py` make VP8/VP9 movie support optional (no libvpx), adapt abseil to newlib

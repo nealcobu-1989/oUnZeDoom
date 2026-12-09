@@ -479,4 +479,213 @@ rep('src/CMakeLists.txt', '	if( NX_HAVE_EGL ) # NX2PORT egl\n',
     '	endif()\n'
     '	if( NX_HAVE_EGL ) # NX2PORT egl\n', 'NX2PORT extra-inc')
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Performance and stability, ported from UZDoom NX2 (DidierSardine) / RDoom NX (Renan, Aeon). Both consoles unless noted.
+
+# NX2PORT perf-ticstab (0055): r_ticstability busy-waits every frame without a new tic to keep the play simulation's
+# timing even. On the console that wait burns a CPU core the renderer needs, so it is off by default. Configs saved
+# before this change still say "true": they are migrated once (nx_cfgrev 1) right after the global config is read.
+rep('src/d_net.cpp', 'CVAR(Bool, r_ticstability, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)\n',
+    '#ifdef __SWITCH__ // NX2PORT perf-ticstab\n'
+    'CVAR(Bool, r_ticstability, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)   // UZDoom NX2 0055: no busy wait on the console\n'
+    '#else\n'
+    'CVAR(Bool, r_ticstability, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)\n'
+    '#endif\n', 'NX2PORT perf-ticstab')
+rep('src/m_misc.cpp', 'void M_LoadDefaults ()\n{\n	GameConfig = new FGameConfigFile;\n	GameConfig->DoGlobalSetup ();\n}\n',
+    '#ifdef __SWITCH__ // NX2PORT perf-cfgrev\n'
+    '// Port defaults that changed after a config was saved are applied once per revision.\n'
+    'CVAR(Int, nx_cfgrev, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)\n'
+    'EXTERN_CVAR(Bool, r_ticstability)\n'
+    '#endif\n'
+    'void M_LoadDefaults ()\n{\n	GameConfig = new FGameConfigFile;\n	GameConfig->DoGlobalSetup ();\n'
+    '#ifdef __SWITCH__\n'
+    '	if (nx_cfgrev < 1) r_ticstability = false;   // 1: no tic stability busy wait (UZDoom NX2 0055)\n'
+    '	nx_cfgrev = 1;\n'
+    '#endif\n'
+    '}\n', 'NX2PORT perf-cfgrev')
+
+# NX2PORT perf-submit (0032): the frame went to the GPU in very large blocks, so the GPU sat idle while the CPU
+# recorded. Blocks of 300 draws on the console instead of 1000.
+rep('src/common/rendering/vulkan/renderer/vk_renderstate.cpp', 'CVAR(Int, vk_submit_size, 1000, 0);\n',
+    '#ifdef __SWITCH__ // NX2PORT perf-submit\n'
+    'CVAR(Int, vk_submit_size, 300, 0);   // UZDoom NX2 0032: smaller blocks keep the GPU busy while the CPU records\n'
+    '#else\n'
+    'CVAR(Int, vk_submit_size, 1000, 0);\n'
+    '#endif\n', 'NX2PORT perf-submit')
+# NX2PORT perf-earlysubmit (0032): hand the finished 3D scene to the GPU before post-processing. Only the end-of-frame
+# submit waits for a free swapchain image; with the whole frame in it, the scene itself waited for the display.
+rep('src/common/rendering/vulkan/system/vk_renderdevice.cpp',
+    'void VulkanRenderDevice::PostProcessScene(bool swscene, int fixedcm, float flash, const std::function<void()> &afterBloomDrawEndScene2D)\n{\n',
+    '#ifdef __SWITCH__ // NX2PORT perf-earlysubmit\n'
+    'CVAR(Bool, rd_vk_earlysubmit, true, 0)   // UZDoom NX2 0032\n'
+    '#endif\n'
+    'void VulkanRenderDevice::PostProcessScene(bool swscene, int fixedcm, float flash, const std::function<void()> &afterBloomDrawEndScene2D)\n{\n'
+    '#ifdef __SWITCH__\n'
+    '	// Submit the 3D scene now, so it does not wait for the display with the rest of the frame.\n'
+    '	if (rd_vk_earlysubmit) mCommands->FlushCommands(false);\n'
+    '#endif\n', 'NX2PORT perf-earlysubmit')
+
+# NX2PORT perf-lights (0010, adapted): dynamic light budget (nx_dynlight_max / nx_dynlight_dist, off by default) and the
+# frame rate stabilizer (nx_stabilizer = target FPS; 30 on Switch 1, off on Switch 2). Code in switch2/nx_lights.cpp
+# and switch2/nx_governor.cpp; the hooks below only ask them which lights may be used and how bright.
+rep('src/CMakeLists.txt', '		common/platform/posix/switch2/switchvideo.cpp )\n',
+    '		common/platform/posix/switch2/nx_governor.cpp # NX2PORT perf-src\n'
+    '		common/platform/posix/switch2/nx_lights.cpp\n'
+    '		common/platform/posix/switch2/switchvideo.cpp )\n', 'NX2PORT perf-src')
+rep('src/playsim/a_dynlight.h', '	FDynamicLightTouchLists touchlists;\n',
+    '	FDynamicLightTouchLists touchlists;\n\n'
+    '	// NX2PORT perf-lightfields: dynamic light budget (nx_lights.cpp)\n'
+    '	int nxFrame = 0;		// frame in which the light may be drawn\n'
+    '	float nxFade = 0.f;		// brightness multiplier (fading in/out)\n'
+    '	bool nxCut = false;		// left out by the light count (fades back in)\n', 'NX2PORT perf-lightfields')
+rep('src/rendering/hwrenderer/hw_entrypoint.cpp', '#include "g_levellocals.h"\n#include "a_dynlight.h"\n',
+    '#include "g_levellocals.h"\n#include "a_dynlight.h"\n#include "nx_lights.h" // NX2PORT perf-inc-entry\n#include "nx_governor.h"\n', 'NX2PORT perf-inc-entry')
+rep('src/rendering/hwrenderer/hw_entrypoint.cpp', '	R_SetupFrame(mainvp, r_viewwindow, camera);\n',
+    '	R_SetupFrame(mainvp, r_viewwindow, camera);\n'
+    '	// NX2PORT perf-select: frame rate stabilizer, then the dynamic lights that may be drawn this frame\n'
+    '	if (mainview) NXGovernor_Frame();\n'
+    '	if (mainview && camera->Level->HasDynamicLights) NXLights_Select(camera->Level, mainvp.Pos);\n', 'NX2PORT perf-select')
+rep('src/rendering/hwrenderer/hw_dynlightdata.cpp', '	// Multiply intensity from GLDEFS\n	cs *= (float)light->GetLightDefIntensity();\n',
+    '	// Multiply intensity from GLDEFS (and the light budget fade, NX2PORT perf-fade-dld)\n'
+    '	cs *= (float)light->GetLightDefIntensity() * NXLightFade(light);\n', 'NX2PORT perf-fade-dld')
+rep('src/rendering/hwrenderer/hw_dynlightdata.cpp', '#include "hw_dynlightdata.h"\n',
+    '#include "hw_dynlightdata.h"\n#include "nx_lights.h" // NX2PORT perf-inc-dld\n', 'NX2PORT perf-inc-dld')
+for f in ('src/rendering/hwrenderer/scene/hw_walls.cpp', 'src/rendering/hwrenderer/scene/hw_flats.cpp',
+          'src/rendering/hwrenderer/scene/hw_spritelight.cpp'):
+    rep(f, '#include "hw_dynlightdata.h"\n',
+        '#include "hw_dynlightdata.h"\n#include "nx_lights.h" // NX2PORT perf-inc-scene\n', 'NX2PORT perf-inc-scene')
+hw = 'src/rendering/hwrenderer/scene/hw_walls.cpp'
+s2 = rd(hw)
+if 'NX2PORT perf-lights-wall' not in s2:   # both wall loops (top/bottom light lists)
+    o = nl('			if (lightsource->IsActive() && !lightsource->DontLightMap())\n', s2)
+    if s2.count(o) != 2: print('FAILED', hw, 'NX2PORT perf-lights-wall'); ok = False
+    else:
+        wr(hw, s2.replace(o, nl('			if (lightsource->IsActive() && !lightsource->DontLightMap() && NXLightAllowed(lightsource)) // NX2PORT perf-lights-wall\n', s2)))
+        print('ok', hw, 'NX2PORT perf-lights-wall')
+rep('src/rendering/hwrenderer/scene/hw_flats.cpp', '		if (!light->IsActive() || light->DontLightMap())\n',
+    '		if (!light->IsActive() || light->DontLightMap() || !NXLightAllowed(light)) // NX2PORT perf-lights-flat\n', 'NX2PORT perf-lights-flat')
+rep('src/rendering/hwrenderer/scene/hw_renderhacks.cpp', '#include "a_sharedglobal.h"\n#include "a_dynlight.h"\n',
+    '#include "a_sharedglobal.h"\n#include "a_dynlight.h"\n#include "nx_lights.h" // NX2PORT perf-inc-hacks\n', 'NX2PORT perf-inc-hacks')
+rep('src/rendering/hwrenderer/scene/hw_renderhacks.cpp', '			if (!light->IsActive())\n			{\n				continue;\n',
+    '			if (!light->IsActive() || !NXLightAllowed(light)) // NX2PORT perf-lights-plane\n			{\n				continue;\n', 'NX2PORT perf-lights-plane')
+sl = 'src/rendering/hwrenderer/scene/hw_spritelight.cpp'
+rep(sl, '	for(FDynamicLight * light : sec->dlist)\n	{\n		if (light->ShouldLightActor(self))\n',
+    '	for(FDynamicLight * light : sec->dlist)\n	{\n		if (light->ShouldLightActor(self) && NXLightAllowed(light)) // NX2PORT perf-allow-spr\n', 'NX2PORT perf-allow-spr')
+rep(sl, '					lr *= light->GetLightDefIntensity();\n					lg *= light->GetLightDefIntensity();\n					lb *= light->GetLightDefIntensity();\n',
+    '					// NX2PORT perf-fade-spr: GLDEFS intensity and the light budget fade\n'
+    '					const float nxint = float(light->GetLightDefIntensity()) * NXLightFade(light);\n'
+    '					lr *= nxint;\n					lg *= nxint;\n					lb *= nxint;\n', 'NX2PORT perf-fade-spr')
+rep(sl, '			for(FDynamicLight * light : sec->dlist)\n			{\n				if (light->ShouldLightActor(self))\n',
+    '			for(FDynamicLight * light : sec->dlist)\n			{\n				if (light->ShouldLightActor(self) && NXLightAllowed(light)) // NX2PORT perf-lights-modela\n', 'NX2PORT perf-lights-modela')
+rep(sl, '				for(FDynamicLight * light : subsector->section->dlist)\n				{\n					if (light->ShouldLightActor(self))\n',
+    '				for(FDynamicLight * light : subsector->section->dlist)\n				{\n					if (light->ShouldLightActor(self) && NXLightAllowed(light)) // NX2PORT perf-lights-modelb\n', 'NX2PORT perf-lights-modelb')
+rep('src/rendering/hwrenderer/scene/hw_sprites.cpp',
+    '				di->GetDynSpriteLight(gl_light_sprites ? actor : nullptr, gl_light_particles ? particle : nullptr, out);\n',
+    '				// NX2PORT perf-gov-sprlight: at its higher levels the stabilizer stops lighting sprites with dynamic lights\n'
+    '				const bool nxlit = NXGov_SpriteLights();\n'
+    '				di->GetDynSpriteLight((gl_light_sprites && nxlit) ? actor : nullptr, (gl_light_particles && nxlit) ? particle : nullptr, out);\n',
+    'NX2PORT perf-gov-sprlight')
+rep('src/rendering/hwrenderer/scene/hw_sprites.cpp', '#include "colorspace.h"\n',
+    '#include "colorspace.h"\n#include "nx_governor.h" // NX2PORT perf-inc-spr\n', 'NX2PORT perf-inc-spr')
+bsp = 'src/rendering/hwrenderer/scene/hw_bsp.cpp'
+rep(bsp, '#include "p_lnspec.h"\n', '#include "nx_governor.h" // NX2PORT perf-inc-bsp\n#include "p_lnspec.h"\n', 'NX2PORT perf-inc-bsp')
+rep(bsp, '				double check = r_actorspriteshadowdist;\n',
+    '				double check = NXGov_ShadowDist(r_actorspriteshadowdist); // NX2PORT perf-gov-shadowa\n', 'NX2PORT perf-gov-shadowa')
+rep(bsp, '			double check = r_actorspriteshadowdist;\n',
+    '			double check = NXGov_ShadowDist(r_actorspriteshadowdist); // NX2PORT perf-gov-shadowb\n', 'NX2PORT perf-gov-shadowb')
+# Waiting for the GPU, vsync or the frame limiter is idle time for the stabilizer.
+rep('src/common/rendering/vulkan/system/vk_commandbuffer.cpp', 'void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)\n{\n',
+    'void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)\n{\n'
+    '	NXGovWaitScope nxwait; // NX2PORT perf-gov-vkwait\n', 'NX2PORT perf-gov-vkwait')
+rep('src/common/rendering/vulkan/system/vk_commandbuffer.cpp', '#include "v_video.h"\n',
+    '#include "v_video.h"\n#include "nx_governor.h" // NX2PORT perf-inc-vkcb\n', 'NX2PORT perf-inc-vkcb')
+rep('src/common/rendering/gl/gl_framebuffer.cpp', 'void OpenGLFrameBuffer::Swap()\n{\n',
+    'void OpenGLFrameBuffer::Swap()\n{\n'
+    '	NXGovWaitScope nxwait; // NX2PORT perf-gov-glwait\n', 'NX2PORT perf-gov-glwait')
+rep('src/common/rendering/gl/gl_framebuffer.cpp', '#include "hw_cvars.h"\n',
+    '#include "hw_cvars.h"\n#include "nx_governor.h" // NX2PORT perf-inc-glfb\n', 'NX2PORT perf-inc-glfb')
+
+# NX2PORT perf-lightdedup (0010, adapted to the light buffer): walls and flats lit by the same lights upload the same
+# light data one after another. The previous upload's slot is reused when the data is identical (per thread, reset
+# whenever the buffer is cleared for a new frame), which saves writes to GPU-visible memory.
+lb = 'src/common/rendering/hwrenderer/data/hw_lightbuffer.cpp'
+rep(lb, 'static const int ELEMENT_SIZE = (4*sizeof(float));\n',
+    'static const int ELEMENT_SIZE = (4*sizeof(float));\n\n'
+    '#ifdef __SWITCH__ // NX2PORT perf-lightdedup\n'
+    '#include <vector>\n#include <cstring>\n'
+    'static std::atomic<unsigned> nxLightGen{ 0 };\n'
+    'struct NXLightLast\n{\n'
+    '	const void *owner = nullptr;\n	unsigned gen = 0;\n	int index = -1;\n	int size[3] = {};\n	std::vector<float> data[3];\n'
+    '	bool Same(const void *o, unsigned g, const int *sz, FDynLightData &d) const\n	{\n'
+    '		if (owner != o || gen != g || index < 0) return false;\n'
+    '		for (int i = 0; i < 3; i++)\n'
+    '			if (size[i] != sz[i] || (sz[i] && memcmp(data[i].data(), d.arrays[i].Data(), sz[i] * ELEMENT_SIZE))) return false;\n'
+    '		return true;\n	}\n'
+    '	void Keep(const void *o, unsigned g, int idx, const int *sz, FDynLightData &d)\n	{\n'
+    '		owner = o; gen = g; index = idx;\n'
+    '		for (int i = 0; i < 3; i++) { size[i] = sz[i]; data[i].assign(d.arrays[i].Data(), d.arrays[i].Data() + sz[i] * 4); }\n'
+    '	}\n};\n'
+    'static thread_local NXLightLast nxLightLast;\n'
+    '#endif\n', 'NX2PORT perf-lightdedup')
+rep(lb, '	mIndex = 0;\n\n	mPipelinePos++;\n',
+    '	mIndex = 0;\n#ifdef __SWITCH__\n	nxLightGen++;   // NX2PORT perf-ldd-clear\n#endif\n\n	mPipelinePos++;\n', 'NX2PORT perf-ldd-clear')
+rep(lb, '	if (totalsize <= 1) return -1;	// there are no lights\n\n	unsigned thisindex = mIndex.fetch_add(totalsize);\n',
+    '	if (totalsize <= 1) return -1;	// there are no lights\n\n'
+    '#ifdef __SWITCH__ // NX2PORT perf-ldd-use\n'
+    '	const int nxsz[3] = { size0, size1, size2 };\n'
+    '	const unsigned nxgen = nxLightGen.load(std::memory_order_relaxed);\n'
+    '	if (nxLightLast.Same(this, nxgen, nxsz, data)) return nxLightLast.index;\n'
+    '#endif\n'
+    '	unsigned thisindex = mIndex.fetch_add(totalsize);\n', 'NX2PORT perf-ldd-use')
+rep(lb, '		memcpy(&copyptr[4 + 4*(size0 + size1)], &data.arrays[2][0], size2 * ELEMENT_SIZE);\n		return thisindex;\n',
+    '		memcpy(&copyptr[4 + 4*(size0 + size1)], &data.arrays[2][0], size2 * ELEMENT_SIZE);\n'
+    '#ifdef __SWITCH__\n		nxLightLast.Keep(this, nxgen, (int)thisindex, nxsz, data);   // NX2PORT perf-ldd-keep\n#endif\n'
+    '		return thisindex;\n', 'NX2PORT perf-ldd-keep')
+
+# NX2PORT stab-fencewait (0071): a GPU that stops answering froze the console forever (infinite fence waits). Waits are
+# bounded now: 4 x 5 s, then a fatal error ("GPU hang") instead of a frozen screen. After a hang or a lost device the
+# remaining waits are skipped, so the error can still be shown and Vulkan torn down.
+cb = 'src/common/rendering/vulkan/system/vk_commandbuffer.cpp'
+rep(cb, 'void VkCommandBufferManager::FlushCommands(VulkanCommandBuffer** commands, size_t count, bool finish, bool lastsubmit)\n{\n',
+    '#ifdef __SWITCH__ // NX2PORT stab-fencewait\n'
+    'extern bool nxvk_device_lost;   // ZVulkan vulkandevice.cpp\n'
+    'static void NX_WaitFences(VkDevice device, uint32_t count, const VkFence *fences)\n{\n'
+    '	if (nxvk_device_lost || count == 0) return;\n'
+    '	for (int i = 0; i < 4; i++)\n	{\n'
+    '		const VkResult r = vkWaitForFences(device, count, fences, VK_TRUE, 5000000000ull);\n'
+    '		if (r == VK_SUCCESS) return;\n'
+    '		if (r != VK_TIMEOUT)\n		{\n'
+    '			nxvk_device_lost = true;\n'
+    '			VulkanError("The GPU stopped (device lost while waiting for a frame)");\n'
+    '		}\n	}\n'
+    '	nxvk_device_lost = true;\n'
+    '	VulkanError("The GPU did not finish a frame in 20 seconds (GPU hang)");\n'
+    '}\n'
+    '#endif\n\n'
+    'void VkCommandBufferManager::FlushCommands(VulkanCommandBuffer** commands, size_t count, bool finish, bool lastsubmit)\n{\n',
+    'NX2PORT stab-fencewait')
+rep(cb, '		vkWaitForFences(fb->device->device, 1, &mSubmitFence[currentIndex]->fence, VK_TRUE, std::numeric_limits<uint64_t>::max());\n',
+    '#ifdef __SWITCH__\n		NX_WaitFences(fb->device->device, 1, &mSubmitFence[currentIndex]->fence);   // NX2PORT stab-waitflush\n'
+    '#else\n		vkWaitForFences(fb->device->device, 1, &mSubmitFence[currentIndex]->fence, VK_TRUE, std::numeric_limits<uint64_t>::max());\n#endif\n',
+    'NX2PORT stab-waitflush')
+rep(cb, '		vkWaitForFences(fb->device->device, numWaitFences, mSubmitWaitFences, VK_TRUE, std::numeric_limits<uint64_t>::max());\n',
+    '#ifdef __SWITCH__\n		NX_WaitFences(fb->device->device, numWaitFences, mSubmitWaitFences);   // NX2PORT stab-waitframe\n'
+    '#else\n		vkWaitForFences(fb->device->device, numWaitFences, mSubmitWaitFences, VK_TRUE, std::numeric_limits<uint64_t>::max());\n#endif\n',
+    'NX2PORT stab-waitframe')
+rep('libraries/ZVulkan/src/vulkandevice.cpp', 'void VulkanDevice::ReleaseResources()\n{\n	if (device)\n		vkDeviceWaitIdle(device);\n',
+    '#ifdef __SWITCH__ // NX2PORT stab-devlost\n'
+    'bool nxvk_device_lost = false;   // set by the bounded fence waits (vk_commandbuffer.cpp): the GPU hung or was lost\n'
+    '#endif\n'
+    'void VulkanDevice::ReleaseResources()\n{\n'
+    '#ifdef __SWITCH__\n	if (device && !nxvk_device_lost)\n#else\n	if (device)\n#endif\n'
+    '		vkDeviceWaitIdle(device);\n', 'NX2PORT stab-devlost')
+rep('src/common/rendering/vulkan/system/vk_renderdevice.cpp',
+    '	vkDeviceWaitIdle(device->device); // make sure the GPU is no longer using any objects before RAII tears them down\n',
+    '#ifdef __SWITCH__ // NX2PORT stab-lostwaitidle: a hung GPU would never go idle\n'
+    '	extern bool nxvk_device_lost;\n'
+    '	if (!nxvk_device_lost)\n'
+    '#endif\n'
+    '	vkDeviceWaitIdle(device->device); // make sure the GPU is no longer using any objects before RAII tears them down\n',
+    'NX2PORT stab-lostwaitidle')
+
 print('ALL_OK' if ok else 'SOME_FAILED')
