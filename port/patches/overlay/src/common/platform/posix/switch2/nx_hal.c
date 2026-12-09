@@ -107,6 +107,8 @@ static void guard_stop(void)
 // Runs last on the way out: how many threads are left besides the main one. Any other keeps running after UZDoom has
 // gone back to the homebrew loader. svcGetThreadList is not allowed for programs started this way (calling it ended
 // UZDoom on the spot), so nx_threads.c keeps its own list of every thread UZDoom started.
+void nxhal_yield(void) { svcSleepThread(0); }
+
 int nxhal_exit_report(void)
 {
 	nxhal_log("Exit: shutdown steps done\n");

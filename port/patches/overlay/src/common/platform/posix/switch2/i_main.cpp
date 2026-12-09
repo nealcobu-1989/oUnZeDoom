@@ -23,12 +23,16 @@
 #include "printf.h"
 #include "version.h"
 #include "zstring.h"
+#include "ctpl.h"
 #include "nx_hal.h"
 #include "nx_launcher.h"
 
 extern const char * const BACKEND = "Switch2";
 
 int GameMain();
+// hw_bsp.cpp: UZDoom's render worker pool. Its thread starts before main and would otherwise live on until the
+// static destructors, after the program has handed control back to the homebrew loader.
+extern ctpl::thread_pool renderPool;
 void I_StartupJoysticks();
 void I_ShutdownInput();
 
@@ -82,6 +86,8 @@ int main(int argc, char **argv)
 	nxhal_log("Exit: GameMain returned %d\n", result);
 	NX_LauncherEndSession();
 	I_ShutdownInput();
+	renderPool.stop(true);   // finish queued work and join the worker thread
+	nxhal_log("Exit: render worker stopped\n");
 	// Quitting a game (not an error) goes back to the launcher; Minus in the launcher closes UZDoom.
 	if (result == 0 && nxhal_relaunch(argc > 0 ? argv[0] : nullptr))
 		nxhal_log("Exit: back to the launcher\n");

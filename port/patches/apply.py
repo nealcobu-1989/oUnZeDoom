@@ -323,5 +323,12 @@ rep('src/common/rendering/gles/glad/include/EGL/eglplatform.h', 'typedef void   
     '#ifndef EGL_CAST /* NX2PORT egl-cast: Mesa\'s egl.h expects the newer header\'s EGL_CAST */\n'
     '#if defined(__cplusplus)\n#define EGL_CAST(type, value) (static_cast<type>(value))\n#else\n#define EGL_CAST(type, value) ((type) (value))\n#endif\n#endif\n\n'
     '#elif defined(__unix__) || defined(__APPLE__)\n', 'NX2PORT egl-cast')
+# The gl_multithread worker spins on an empty queue; on x86 it pauses, on ARM it does nothing. Horizon does not
+# time-slice threads of equal priority, so the spin can keep the game thread off its core and freeze the first frame
+# of a level (found by UZDoom NX2 / RDoom NX, patch 0072). On Switch the worker gives the core away.
+rep('src/rendering/hwrenderer/scene/hw_bsp.cpp', '			_mm_pause();\n#endif // ARCH_IA32\n',
+    '			_mm_pause();\n#endif // ARCH_IA32\n#ifdef __SWITCH__ // NX2PORT bsp-yield\n			nxhal_yield();\n#endif\n', 'NX2PORT bsp-yield')
+rep('src/rendering/hwrenderer/scene/hw_bsp.cpp', 'static RenderJobQueue jobQueue;',
+    '#ifdef __SWITCH__ // NX2PORT bsp-yield-decl\nextern "C" void nxhal_yield(void);\n#endif\nstatic RenderJobQueue jobQueue;', 'NX2PORT bsp-yield-decl')
 
 print('ALL_OK' if ok else 'SOME_FAILED')

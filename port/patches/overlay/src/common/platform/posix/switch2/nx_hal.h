@@ -51,6 +51,7 @@ void nxhal_log(const char *fmt, ...);
 bool nxhal_relaunch(const char *self);   // start this NRO again after it closes (back to the launcher)
 int nxhal_threads_report(void); // nx_threads.c: logs the threads still running, returns how many
 int nxhal_exit_report(void);    // logs how many threads are left (only the main one should be) and returns it
+void nxhal_yield(void);           // give the core to another thread (svcSleepThread(0))
 void nxhal_leave(void);          // last step before returning to the loader: ends the process if threads are left
 // Logging: 0 off, 1 normal, 2 verbose. Read from profiles/_launcher.txt at startup.
 int nxhal_read_log_setting(void);
