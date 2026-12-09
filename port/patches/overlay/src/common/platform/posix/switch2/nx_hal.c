@@ -220,7 +220,7 @@ void nxhal_log_setup(int level)
 	setvbuf(stderr, NULL, _IONBF, 0);
 	s_log = stdout;
 	s_log_open = true;
-	nxhal_log("UZDoom for Switch 2, log level %s\n", level >= 2 ? "verbose" : "normal");
+	nxhal_log("oUnZeDoom (UZDoom for " NX_SYSTEM_NAME "), log level %s\n", level >= 2 ? "verbose" : "normal");
 	{
 		// The console's own clock and time zone (the "Build" line below is when the NRO was compiled, on the PC).
 		time_t now = time(NULL);
@@ -322,7 +322,7 @@ const char *nxhal_pad_name(void)
 {
 	switch (current_style())
 	{
-	case 1: return "Switch 2 (handheld)";
+	case 1: return NX_SYSTEM_NAME " (handheld)";
 	case 2: return "Pro Controller";
 	case 3: return "Joy-Con";
 	case 4: return "Switch controller";
@@ -422,9 +422,18 @@ void *nxhal_window(void) { return nwindowGetDefault(); }
 
 // docked_mode: 0 = the TV's resolution (up to 4K), 1 = 1440p, 2 = 1080p
 // fps_mode: 0 = 60, 1 = 120 on the handheld screen (60 on a TV), 2 = 40/30 battery saver
+// On the original Switch: 720p handheld, 1080p on a TV, and 60 or 30 fps.
 void nxhal_set_video_mode(int docked_mode, int fps_mode)
 {
 	NWindow *w = nwindowGetDefault();
+#ifndef __SWITCH2__
+	bool docked = nxhal_docked();
+	nwindowSetDimensions(w, docked ? 1920 : 1280, docked ? 1080 : 720);
+	nwindowSetSwapInterval(w, fps_mode == 2 ? 2 : 1);
+	nxhal_log("Video: %s, fps mode %d\n", docked ? "1080p (TV)" : "720p (handheld)", fps_mode);
+	(void)docked_mode;
+	return;
+#endif
 	u32 dw = 0, dh = 0;
 	if (docked_mode == 1) { dw = 2560; dh = 1440; }
 	else if (docked_mode == 2) { dw = 1920; dh = 1080; }

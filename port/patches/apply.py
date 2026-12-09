@@ -273,4 +273,36 @@ rep('libraries/ZMusic/source/mididevices/music_fluidsynth_mididevice.cpp',
     '#ifdef _WIN32\n\tconst char* const delim = ";";\n#else\n\tconst char* const delim = ":";\n#endif\n',
     '#if defined(_WIN32) || defined(__SWITCH__) // NX2PORT sf2-delim\n\tconst char* const delim = ";";\n#else\n\tconst char* const delim = ":";\n#endif\n', 'NX2PORT sf2-delim')
 
+# ---------------------------------------------------------------- Switch 1
+# The same platform layer also builds for the original Switch with libnx (no __SWITCH2__). There the video is OpenGL
+# through Mesa's EGL, and Vulkan too when a Mesa SDK with NVK is installed. scripts/build.sh passes the libraries in
+# NX_GFX_LIBS; without it the Switch 2 default (OunceVK) stays.
+rep('src/CMakeLists.txt',
+    '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" freetype -lnx -lm ) # NX2PORT ft\n',
+    '	if( NOT NX_GFX_LIBS ) # NX2PORT gfxlibs\n'
+    '		set( NX_GFX_LIBS "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" )\n'
+    '	endif()\n'
+    '	target_link_libraries( zdoom ${NX_GFX_LIBS} freetype -lnx -lm ) # NX2PORT ft\n', 'NX2PORT gfxlibs')
+rep('src/CMakeLists.txt', '	set( SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_NX2_SOURCES} )\n',
+    '	if( NX_HAVE_EGL ) # NX2PORT egl\n'
+    '		add_compile_definitions( NX_HAVE_EGL=1 )\n'
+    '	endif()\n'
+    '	set( SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_NX2_SOURCES} )\n', 'NX2PORT egl')
+# OpenGL functions come from EGL on Switch 1; Switch 2 has no OpenGL renderer.
+rep('src/common/rendering/gl_load/gl_load.c',
+    '			#ifdef __SWITCH__ // NX2PORT glproc\n			#define IntGetProcAddress(name) ((void*)0)\n			#else\n',
+    '			#if defined(__SWITCH__) && defined(NX_HAVE_EGL) // NX2PORT glproc-egl\n'
+    '			void* nxgl_GetProcAddress(const char* proc);\n'
+    '			#define IntGetProcAddress(name) nxgl_GetProcAddress((const char*)name)\n'
+    '			#elif defined(__SWITCH__) // NX2PORT glproc\n			#define IntGetProcAddress(name) ((void*)0)\n			#else\n',
+    'NX2PORT glproc-egl')
+# The in-game menu is the same file for both consoles: call it "Switch".
+rep('wadsrc/static/menudef.txt', '	Submenu "Switch 2", "NXSwitch2Options"', '	Submenu "Switch", "NXSwitch2Options" // NX2PORT menu-name', 'NX2PORT menu-name')
+rep('wadsrc/static/menudef.txt', '	Title "SWITCH 2"\n', '	Title "SWITCH" // NX2PORT menu-title\n', 'NX2PORT menu-title')
+# Switch 1 can render with OpenGL or Vulkan; Switch 2 always uses Vulkan and ignores this setting.
+rep('wadsrc/static/menudef.txt', '	Option "TV resolution (after restart)", "nx_tv_res", "NXTvRes"\n',
+    '	Option "TV resolution (after restart)", "nx_tv_res", "NXTvRes"\n'
+    '	Option "Renderer on Switch 1 (after restart)", "vid_preferbackend", "NXBackend" // NX2PORT menu-backend\n', 'NX2PORT menu-backend')
+rep('wadsrc/static/menudef.txt', 'OptionValue "NXAbxy" {', 'OptionValue "NXBackend" { 0, "OpenGL" 1, "Vulkan" } // NX2PORT menu-backendval\nOptionValue "NXAbxy" {', 'NX2PORT menu-backendval')
+
 print('ALL_OK' if ok else 'SOME_FAILED')

@@ -11,11 +11,21 @@ UZDOOM_COMMIT=f7b7f0cf83c31f1d8a5ea4c183612077518fa9d1   # 2026-12-04, "added co
 OPENAL_URL=https://github.com/kcat/openal-soft
 OPENAL_TAG=1.24.3
 
+# Which console: switch2 (default; libounce, Vulkan through OunceVK) or switch1 (libnx, OpenGL through Mesa,
+# plus Vulkan through Mesa's NVK when that SDK is installed). Both share the patched sources and host tools.
+TARGET=${TARGET:-switch2}
+case "$TARGET" in
+  switch2) TOOLCHAIN=$DEVKITPRO/libounce/cmake/Switch2.cmake; TARGET_VARS=$DEVKITPRO/switch2vars.sh; SFX="" ;;
+  switch1) TOOLCHAIN=$DEVKITPRO/cmake/Switch.cmake; TARGET_VARS=$DEVKITPRO/switchvars.sh; SFX="-switch1" ;;
+  *) echo "TARGET must be switch2 or switch1"; exit 1 ;;
+esac
+
 SRC=$WORK/uzdoom                  # UZDoom source tree (patched in place)
 OPENAL_SRC=$WORK/openal-soft
-BUILD=$WORK/build/uzdoom
-OPENAL_BUILD=$WORK/build/openal
-OPENAL_PREFIX=$WORK/build/openal-install
+BUILD=$WORK/build/uzdoom$SFX
+OPENAL_BUILD=$WORK/build/openal$SFX
+OPENAL_PREFIX=$WORK/build/openal-install$SFX
+OUT_DIR=$OUT${SFX:+/switch1}      # out/ for Switch 2, out/switch1/ for Switch
 HOST=$WORK/build/host             # lemon and ImportExecutables.cmake
 LOGS=$WORK/logs
 PORT_VERSION=$(cat "$REPO/VERSION")

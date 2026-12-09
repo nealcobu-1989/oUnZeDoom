@@ -189,7 +189,7 @@ void save_global()
 {
 	if (FILE *f = fopen((ROOT + "profiles/_launcher.txt").c_str(), "w"))
 	{
-		fprintf(f, "# UZDoom for Switch 2 launcher settings\n# log: 0 off, 1 normal, 2 verbose\n"
+		fprintf(f, "# oUnZeDoom launcher settings\n# log: 0 off, 1 normal, 2 verbose\n"
 			"# settings: launcher (fps, tvres and gyro below apply at every start) or game (the game's menu keeps them)\n"
 			"settings=%s\nfps=%d\ntvres=%d\ngyro=%d\nlog=%d\n",
 			g_global.source ? "game" : "launcher", g_global.fps, g_global.tvres, g_global.gyro, g_global.log);
@@ -376,7 +376,7 @@ void save_combo(const Combo &c)
 {
 	FILE *f = fopen((ROOT + "profiles/" + safe_name(c.name) + ".txt").c_str(), "w");
 	if (!f) return;
-	fprintf(f, "# UZDoom for Switch 2: one combination, its saves are in saves/%s/\n", safe_name(c.name).c_str());
+	fprintf(f, "# oUnZeDoom: one combination, its saves are in saves/%s/\n", safe_name(c.name).c_str());
 	fprintf(f, "iwad=%s\n", c.iwad.c_str());
 	if (!c.campaign.empty()) fprintf(f, "campaign=%s\n", c.campaign.c_str());
 	for (auto &m : c.mods) fprintf(f, "mod=%s\n", m.c_str());
@@ -1487,11 +1487,11 @@ void screen_options(uint32_t k)
 	struct Opt { const char *name; const char *value; const char *help; bool off; };
 	Opt opts[N] = {
 		{ "Video and gyro", SOURCES[g_global.source], game
-			? "The game keeps its own frame rate, TV resolution and gyro: change them in the game's menu (Options > Switch 2) and they stay. The launcher leaves them alone."
+			? "The game keeps its own frame rate, TV resolution and gyro: change them in the game's menu (Options > Switch) and they stay. The launcher leaves them alone."
 			: "The launcher sets the frame rate, TV resolution and gyro below at every start. A change in the game's menu lasts until you quit.", false },
 		{ "Frame rate", game ? IN_GAME : FPS[g_global.fps], "120 fps uses the console screen's 120 Hz with VRR. 40/30 saves battery.", game },
 		{ "TV resolution", game ? IN_GAME : TVRES[g_global.tvres], "Used when docked. 4K looks sharpest; 1440p or 1080p leaves room for heavy mods.", game },
-		{ "Gyro aiming", game ? IN_GAME : GYRO[g_global.gyro], "Fine tune sensitivity in game: Options > Switch 2.", game },
+		{ "Gyro aiming", game ? IN_GAME : GYRO[g_global.gyro], "Fine tune sensitivity in game: Options > Switch.", game },
 		{ "Logging", LOGS[g_global.log], "Normal keeps uzdoom.log and uzdoom-err.log, plus the last three sessions in logs/. Verbose adds audio and engine detail for bug reports. Off writes nothing except a crash report, and takes effect the next time you open UZDoom.", false },
 	};
 	int y = 190;
@@ -1508,13 +1508,13 @@ void screen_options(uint32_t k)
 	Text(FONT_GOTHIC, 54, PX + 44, PY + 30, opts[S.orow].name, C_TITLE);
 	Line(PX + 44, PY + 112, PX + 646, PY + 112, 2, C_LINE);
 	const char *help = opts[S.orow].off
-		? "Change it in the game's menu: Options > Switch 2. To set it here, turn Video and gyro to From the launcher."
+		? "Change it in the game's menu: Options > Switch. To set it here, turn Video and gyro to From the launcher."
 		: opts[S.orow].help;
 	wrap_text(FONT_BODY, 28, PX + 44, PY + 140, 600, 40, help, C_TEXT, 8);
 	Text(FONT_TITLE, 20, PX + 44, PY + 470, "CREDITS", C_LABEL);
 	Text(FONT_BODY, 22, PX + 44, PY + 500, "UZDoom by the UZDoom Team (GPLv3). Logo CC BY-SA 4.0.", C_DIM);
 	Text(FONT_BODY, 22, PX + 44, PY + 530, "Fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (OFL).", C_DIM);
-	Text(FONT_BODY, 22, PX + 44, PY + 560, "Switch 2 port built on libounce and OunceVK.", C_DIM);
+	Text(FONT_BODY, 22, PX + 44, PY + 560, NX_SYSTEM_NAME " port built on " NX_PORT_LIBS ".", C_DIM);
 	if (opts[S.orow].off) footer({ { "L", "Tabs" }, { "minus", "Exit" } });
 	else footer({ { "A", "Change" }, { "L", "Tabs" }, { "minus", "Exit" } });
 }

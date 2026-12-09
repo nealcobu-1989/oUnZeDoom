@@ -14,6 +14,7 @@
 #include "printf.h"
 #include "v_text.h"
 #include "v_video.h"
+#include "nx_hal.h"
 
 IVideo *Video;
 
@@ -32,7 +33,7 @@ void I_ShutdownGraphics()
 void I_InitGraphics()
 {
 	extern IVideo *gl_CreateVideo();
-	Printf("Video: Switch 2 (OunceVK)\n");
+	Printf("Video: " NX_SYSTEM_NAME " (" NX_PORT_LIBS ")\n");
 	Video = gl_CreateVideo();
 	if (Video == NULL)
 		I_FatalError("Could not start video");

@@ -37,7 +37,7 @@ FArgs *Args;
 
 FString I_DetectOS()
 {
-	sys_ostype = "Nintendo Switch 2 (libounce)";
+	sys_ostype = "Nintendo " NX_SYSTEM_NAME " (" NX_PORT_LIBS ")";
 	return sys_ostype;
 }
 

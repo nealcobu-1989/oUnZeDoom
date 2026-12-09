@@ -13,6 +13,15 @@ extern "C" {
 
 #define NX_ROOT "sdmc:/switch/uzdoom/"
 
+// The same code builds for Switch 2 (libounce, __SWITCH2__) and the original Switch (libnx).
+#ifdef __SWITCH2__
+#define NX_SYSTEM_NAME "Switch 2"
+#define NX_PORT_LIBS "libounce and OunceVK"
+#else
+#define NX_SYSTEM_NAME "Switch"
+#define NX_PORT_LIBS "libnx and Mesa"
+#endif
+
 // Buttons, with our own names so engine code doesn't depend on libnx.
 enum
 {
