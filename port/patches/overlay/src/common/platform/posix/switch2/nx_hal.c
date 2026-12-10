@@ -256,6 +256,13 @@ void nxhal_exit(void)
 bool nxhal_relaunch(const char *self)
 {
 	if (!envHasNextLoad()) return false;
+	// Test switch: with switch/uzdoom/no-relaunch.txt on the SD, quitting returns to the homebrew menu instead. It tells
+	// whether a crash after quitting comes from the relaunch request or from returning to the loader at all.
+	if (access(NX_ROOT "no-relaunch.txt", F_OK) == 0)
+	{
+		nxhal_log("Exit: no-relaunch.txt found, returning to the homebrew menu\n");
+		return false;
+	}
 	if (!self || strncmp(self, "sdmc:/", 6) != 0) self = NX_ROOT "uzdoom.nro";
 	static char path[512], args[600];
 	snprintf(path, sizeof path, "%s", self);
