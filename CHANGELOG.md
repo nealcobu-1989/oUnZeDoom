@@ -20,3 +20,7 @@ First public release, as oUnZeDoom.
   texts shrink or wrap to fit.
 - Known issue: quitting a game closes the program instead of returning to the launcher.
 - The exit now logs every thread still running, to track that issue down.
+- Exit trace (`logs/exit-trace.txt`) and quit test switches (`no-sound.txt`, `exit-release-layer.txt`,
+  `exit-skip-dtors.txt`, `exit-kill.txt`, besides `no-relaunch.txt`) to find where quitting a game
+  crashes. The Vulkan teardown empties its delete lists while the descriptor pools still exist (from
+  RDoom NX patch 0062 by Renan / Aeon, via UZDoom NX2 by DidierSardine).

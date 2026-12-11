@@ -116,6 +116,13 @@ hanging, so the port is defensive about leaving:
   each thread's entry point and the call stack that created it. If any thread is still running, the log
   lists them and the whole process ends instead of returning to the loader, because a thread left
   running on code that is gone would crash the system.
+- **Exit trace.** Every exit step goes to `logs/exit-trace.txt`, fsync'ed line by line with timestamps,
+  also after `main()` returns: a constructor of priority 101 registers the first `atexit` handler, which
+  therefore runs after every static destructor; `userAppExit` marks the start of libounce's `__appExit`;
+  the link wraps `__nx_gpu_exit` (the graphics driver's hook), `__nx_win_exit` and `fsdevUnmountAll`,
+  the last point where the SD card can be written. The Vulkan renderer, ZVulkan's device, instance,
+  surface and swapchain, and the OpenAL device log their own teardown steps. Test switches (files on
+  the SD card, `docs/SD-GUIDE.txt`) change the quit path without a rebuild.
 - **Logs.** `uzdoom.log` has the session; `uzdoom-err.log` errors and warnings; `logs/` keeps the three
   previous sessions. The launcher's OPTIONS tab sets logging to off, normal or verbose (audio driver
   details and the engine's developer messages).

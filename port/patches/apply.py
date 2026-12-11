@@ -730,4 +730,168 @@ if 'NX2PORT i18n-menu' not in t:
         t = t.replace(nl('OptionMenu "NXSwitch2Options"\n', t), nl('// NX2PORT i18n-menu: labels from language.nx2port.csv\nOptionMenu "NXSwitch2Options"\n', t), 1)
         wr(md, t); print('ok', md, 'NX2PORT i18n-menu')
 
+# ---------------------------------------------------------------- exit trace (own block, appended for easy merging)
+# Quitting a game crashed after main() had returned (black screen, then the console went to HOME). nx_hal.c writes
+# every exit step to logs/exit-trace.txt, fsync'ed line by line with timestamps, up to the SD card being unmounted.
+# These hooks add the steps inside the engine's shutdown, the Vulkan teardown and libounce's own exit.
+# libounce's __appExit runs userAppExit, then the graphics driver's hook (__nx_gpu_exit), the default window
+# (__nx_win_exit) and fsdevUnmountAll: the three are wrapped at link time to log around them (nx_hal.c).
+rep('src/CMakeLists.txt',
+    '	target_link_options( zdoom PRIVATE -Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create ) # NX2PORT threads-wrap\n',
+    '	target_link_options( zdoom PRIVATE -Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create ) # NX2PORT threads-wrap\n'
+    '	target_link_options( zdoom PRIVATE -Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll ) # NX2PORT exittrace-wrap\n',
+    'NX2PORT exittrace-wrap')
+
+# The engine's shutdown in GameMain.
+rep('src/d_main.cpp', '#ifdef __SWITCH__ // NX2PORT exitlog-decl\nextern "C" void nxhal_log(const char *fmt, ...);\n#endif\n',
+    '#ifdef __SWITCH__ // NX2PORT exitlog-decl\nextern "C" void nxhal_log(const char *fmt, ...);\n'
+    'extern "C" void nxhal_trace(const char *fmt, ...); // NX2PORT exittrace-decl\n#endif\n', 'NX2PORT exittrace-decl')
+rep('src/d_main.cpp', '\tnxhal_log("Exit: cleanup (code %d)\\n", ret);\n#endif\n\tD_Cleanup();\n',
+    '\tnxhal_log("Exit: cleanup (code %d)\\n", ret);\n'
+    '\tnxhal_trace("Exit: quitting the game (code %d): freeing the engine\'s data, closing the sound", ret); // NX2PORT exittrace-gm\n'
+    '#endif\n\tD_Cleanup();\n#ifdef __SWITCH__\n\tnxhal_trace("Exit: engine data freed, sound closed");\n#endif\n',
+    'NX2PORT exittrace-gm')
+rep('src/d_main.cpp', '\tM_SaveDefaultsFinal();\n',
+    '\tM_SaveDefaultsFinal();\n#ifdef __SWITCH__ // NX2PORT exittrace-cfg\n\tnxhal_trace("Exit: settings saved");\n#endif\n',
+    'NX2PORT exittrace-cfg')
+
+# OpenAL: the device close stops the audout mixer thread and closes audout (port/openal/nxaudio.cpp).
+oal = 'src/common/audio/sound/oalsound.cpp'
+rep(oal, '#include "oalload.h"\n',
+    '#include "oalload.h"\n#ifdef __SWITCH__ // NX2PORT exittrace-oal-decl\nextern "C" void nxhal_trace(const char *fmt, ...);\n#endif\n',
+    'NX2PORT exittrace-oal-decl')
+rep(oal, '\talcMakeContextCurrent(NULL);\n\talcDestroyContext(Context);\n\tContext = NULL;\n\talcCloseDevice(Device);\n\tDevice = NULL;\n',
+    '#ifdef __SWITCH__ // NX2PORT exittrace-oal-close\n\tnxhal_trace("Sound: closing the OpenAL context and device (audout)");\n#endif\n'
+    '\talcMakeContextCurrent(NULL);\n\talcDestroyContext(Context);\n\tContext = NULL;\n\talcCloseDevice(Device);\n\tDevice = NULL;\n'
+    '#ifdef __SWITCH__\n\tnxhal_trace("Sound: OpenAL device closed");\n#endif\n', 'NX2PORT exittrace-oal-close')
+
+# Vulkan renderer teardown. RDoom NX patch 0062 (Renan, Aeon; kept in UZDoom NX2 by DidierSardine) fixed a black
+# screen and a crash in nvk_FreeDescriptorSets at quit: descriptor sets left in the delete lists were freed after the
+# descriptor set manager had destroyed their pools. Their cause was their frame overlap, which this port does not have,
+# but the same order exists here: the delete lists are emptied right after the GPU is idle and again before the pools
+# go, and a set that still reaches them later is dropped without vkFreeDescriptorSets (its pool already freed it).
+vrd = 'src/common/rendering/vulkan/system/vk_renderdevice.cpp'
+rep(vrd, 'VulkanRenderDevice::~VulkanRenderDevice()\n{\n',
+    '#ifdef __SWITCH__ // NX2PORT exit-vk-decl\n'
+    'extern "C" void nxhal_trace(const char *fmt, ...);\n'
+    'static size_t NX_DeleteListSize(const VkCommandBufferManager::DeleteList *l)\n{\n'
+    '	return l ? l->Buffers.size() + l->Samplers.size() + l->Images.size() + l->ImageViews.size() + l->Framebuffers.size() +\n'
+    '		l->AccelStructs.size() + l->DescriptorPools.size() + l->Descriptors.size() + l->Shaders.size() + l->CommandBuffers.size() : 0;\n'
+    '}\n'
+    'static void NX_TraceDeleteLists(const char *when, VkCommandBufferManager *c)\n{\n'
+    '	if (!c) return;\n'
+    '	const VkCommandBufferManager::DeleteList *d = c->DrawDeleteList.get(), *t = c->TransferDeleteList.get();\n'
+    '	nxhal_trace("Vulkan exit: %s, %u object(s) in the delete lists (%u descriptor set(s), %u descriptor pool(s))", when,\n'
+    '		unsigned(NX_DeleteListSize(d) + NX_DeleteListSize(t)),\n'
+    '		unsigned((d ? d->Descriptors.size() : 0) + (t ? t->Descriptors.size() : 0)),\n'
+    '		unsigned((d ? d->DescriptorPools.size() : 0) + (t ? t->DescriptorPools.size() : 0)));\n'
+    '}\n'
+    '// After the descriptor set manager is gone: destroying a pool freed its sets, so vkFreeDescriptorSets must not run.\n'
+    'static void NX_DropOrphanDescriptorSets(VkCommandBufferManager::DeleteList *l)\n{\n'
+    '	if (!l || l->Descriptors.empty()) return;\n'
+    '	nxhal_trace("Vulkan exit: %u descriptor set(s) outlived their pool: dropped without vkFreeDescriptorSets", unsigned(l->Descriptors.size()));\n'
+    '	for (auto &set : l->Descriptors) (void)set.release();\n'
+    '	l->Descriptors.clear();\n'
+    '}\n'
+    '#endif\n'
+    'VulkanRenderDevice::~VulkanRenderDevice()\n{\n', 'NX2PORT exit-vk-decl')
+rep(vrd, '	vkDeviceWaitIdle(device->device); // make sure the GPU is no longer using any objects before RAII tears them down\n',
+    '	vkDeviceWaitIdle(device->device); // make sure the GPU is no longer using any objects before RAII tears them down\n'
+    '#ifdef __SWITCH__ // NX2PORT exit-vk-idle\n'
+    '	{\n'
+    '		const VkResult nxidle = nxvk_device_lost ? VK_ERROR_DEVICE_LOST : vkDeviceWaitIdle(device->device);\n'
+    '		nxhal_trace("Vulkan exit: vkDeviceWaitIdle result %d (0 = the GPU is idle)%s", (int)nxidle,\n'
+    '			nxvk_device_lost ? ", not waited: the GPU was lost or hung" : "");\n'
+    '		// RDoom NX 0062 (Renan, Aeon), via UZDoom NX2: free what earlier frames left in the delete lists now, while\n'
+    '		// every manager and descriptor pool still exists.\n'
+    '		if (mCommands)\n'
+    '		{\n'
+    '			NX_TraceDeleteLists("after the GPU went idle", mCommands.get());\n'
+    '			mCommands->DeleteFrameObjects();\n'
+    '		}\n'
+    '	}\n'
+    '#endif\n', 'NX2PORT exit-vk-idle')
+rep(vrd, '	if (mShaderManager)\n		mShaderManager->Deinit();\n\n	mCommands->DeleteFrameObjects();\n}\n',
+    '	if (mShaderManager)\n		mShaderManager->Deinit();\n\n	mCommands->DeleteFrameObjects();\n'
+    '#ifdef __SWITCH__ // NX2PORT exit-vk-order\n'
+    '	// The members go in the order the compiler would destroy them anyway (reverse declaration order), one by one so\n'
+    '	// the exit trace shows the step a crash or a hang is in. The delete lists are emptied once more before the\n'
+    '	// descriptor pools go (RDoom NX 0062).\n'
+    '	nxhal_trace("Vulkan exit: render state, render passes and the pipeline cache (written to the SD card)");\n'
+    '	mRenderState.reset();\n'
+    '	mRaytrace.reset();\n'
+    '	mRenderPassManager.reset();\n'
+    '	NX_TraceDeleteLists("before the descriptor pools", mCommands.get());\n'
+    '	mCommands->DeleteFrameObjects();\n'
+    '	nxhal_trace("Vulkan exit: descriptor pools");\n'
+    '	mDescriptorSetManager.reset();\n'
+    '	nxhal_trace("Vulkan exit: postprocess, scene buffers and shaders");\n'
+    '	mPostprocess.reset();\n'
+    '	mSaveBuffers.reset();\n'
+    '	mScreenBuffers.reset();\n'
+    '	mShaderManager.reset();\n'
+    '	nxhal_trace("Vulkan exit: swapchain (releases the window\'s images)");\n'
+    '	mFramebufferManager.reset();\n'
+    '	nxhal_trace("Vulkan exit: textures, samplers and buffers");\n'
+    '	mTextureManager.reset();\n'
+    '	mSamplerManager.reset();\n'
+    '	mBufferManager.reset();\n'
+    '	NX_TraceDeleteLists("before the command buffers", mCommands.get());\n'
+    '	NX_DropOrphanDescriptorSets(mCommands->DrawDeleteList.get());\n'
+    '	NX_DropOrphanDescriptorSets(mCommands->TransferDeleteList.get());\n'
+    '	mCommands->DeleteFrameObjects();\n'
+    '	mCommands.reset();\n'
+    '	nxhal_trace("Vulkan exit: command buffers freed; releasing the device (%ld owner(s))", (long)device.use_count());\n'
+    '	device.reset();\n'
+    '	nxhal_trace("Vulkan exit: renderer done");\n'
+    '#endif\n'
+    '}\n', 'NX2PORT exit-vk-order')
+
+# ZVulkan: device memory still allocated, device, instance, surface and swapchain destruction.
+zd = 'libraries/ZVulkan/src/vulkandevice.cpp'
+rep(zd, 'void VulkanDevice::ReleaseResources()\n{\n',
+    '#ifdef __SWITCH__ // NX2PORT exittrace-vkdev-decl\nextern "C" void nxhal_trace(const char *fmt, ...);\n#endif\n'
+    'void VulkanDevice::ReleaseResources()\n{\n', 'NX2PORT exittrace-vkdev-decl')
+rep(zd, '		vkDeviceWaitIdle(device);\n\n	if (allocator)\n		vmaDestroyAllocator(allocator);\n\n	if (device)\n		vkDestroyDevice(device, nullptr);\n	device = nullptr;\n}\n',
+    '		vkDeviceWaitIdle(device);\n\n'
+    '#ifdef __SWITCH__ // NX2PORT exittrace-vkdev-free\n'
+    '	if (allocator)\n'
+    '	{\n'
+    '		// Allocations never freed would keep their memory registered with the GPU after the device is gone.\n'
+    '		VmaTotalStatistics nxst = {};\n'
+    '		vmaCalculateStatistics(allocator, &nxst);\n'
+    '		nxhal_trace("Vulkan exit: %u allocation(s) (%llu bytes) still in %u block(s) of device memory (%llu bytes) before vmaDestroyAllocator",\n'
+    '			nxst.total.statistics.allocationCount, (unsigned long long)nxst.total.statistics.allocationBytes,\n'
+    '			nxst.total.statistics.blockCount, (unsigned long long)nxst.total.statistics.blockBytes);\n'
+    '	}\n'
+    '#endif\n'
+    '	if (allocator)\n		vmaDestroyAllocator(allocator);\n\n'
+    '#ifdef __SWITCH__\n	if (device) nxhal_trace("Vulkan exit: vkDestroyDevice...");\n#endif\n'
+    '	if (device)\n		vkDestroyDevice(device, nullptr);\n'
+    '#ifdef __SWITCH__\n	if (device) nxhal_trace("Vulkan exit: device destroyed");\n#endif\n'
+    '	device = nullptr;\n}\n', 'NX2PORT exittrace-vkdev-free')
+zi = 'libraries/ZVulkan/src/vulkaninstance.cpp'
+rep(zi, 'void VulkanInstance::ReleaseResources()\n{\n',
+    '#ifdef __SWITCH__ // NX2PORT exittrace-vkinst-decl\nextern "C" void nxhal_trace(const char *fmt, ...);\n#endif\n'
+    'void VulkanInstance::ReleaseResources()\n{\n', 'NX2PORT exittrace-vkinst-decl')
+rep(zi, '	if (Instance)\n		vkDestroyInstance(Instance, nullptr);\n	Instance = nullptr;\n',
+    '#ifdef __SWITCH__ // NX2PORT exittrace-vkinst-free\n	if (Instance) nxhal_trace("Vulkan exit: vkDestroyInstance...");\n#endif\n'
+    '	if (Instance)\n		vkDestroyInstance(Instance, nullptr);\n'
+    '#ifdef __SWITCH__\n	if (Instance) nxhal_trace("Vulkan exit: instance destroyed");\n#endif\n'
+    '	Instance = nullptr;\n', 'NX2PORT exittrace-vkinst-free')
+zs = 'libraries/ZVulkan/src/vulkansurface.cpp'
+rep(zs, 'VulkanSurface::~VulkanSurface()\n{\n	vkDestroySurfaceKHR(Instance->Instance, Surface, nullptr);\n}\n',
+    '#ifdef __SWITCH__ // NX2PORT exittrace-vksurf\nextern "C" void nxhal_trace(const char *fmt, ...);\n#endif\n'
+    'VulkanSurface::~VulkanSurface()\n{\n'
+    '#ifdef __SWITCH__\n	nxhal_trace("Vulkan exit: vkDestroySurfaceKHR");\n#endif\n'
+    '	vkDestroySurfaceKHR(Instance->Instance, Surface, nullptr);\n}\n', 'NX2PORT exittrace-vksurf')
+rep(VS, 'static int nx_vklog = 0;\n',
+    'extern "C" void nxhal_trace(const char *fmt, ...); // NX2PORT exittrace-vksc-decl\nstatic int nx_vklog = 0;\n',
+    'NX2PORT exittrace-vksc-decl')
+rep(VS, 'VulkanSwapChain::~VulkanSwapChain()\n{\n	views.clear();\n	images.clear();\n	if (swapchain)\n		vkDestroySwapchainKHR(device->device, swapchain, nullptr);\n}\n',
+    'VulkanSwapChain::~VulkanSwapChain()\n{\n	views.clear();\n	images.clear();\n'
+    '#ifdef __SWITCH__ // NX2PORT exittrace-vksc-free\n	if (swapchain) nxhal_trace("Vulkan exit: vkDestroySwapchainKHR...");\n#endif\n'
+    '	if (swapchain)\n		vkDestroySwapchainKHR(device->device, swapchain, nullptr);\n'
+    '#ifdef __SWITCH__\n	if (swapchain) nxhal_trace("Vulkan exit: swapchain destroyed");\n#endif\n}\n', 'NX2PORT exittrace-vksc-free')
+
 print('ALL_OK' if ok else 'SOME_FAILED')

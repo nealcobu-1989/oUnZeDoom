@@ -24,10 +24,18 @@ void I_ShutdownGraphics()
 	{
 		DFrameBuffer *s = screen;
 		screen = NULL;
+		// Vulkan: the steps inside (GPU idle, delete lists, swapchain, device) are in the exit trace too.
+		nxhal_trace_heap("Exit: deleting the renderer");
 		delete s;
+		nxhal_trace("Exit: renderer deleted");
 	}
 	if (Video)
+	{
+		nxhal_trace("Exit: closing the video object (Vulkan surface and instance)");
 		delete Video, Video = NULL;
+		nxhal_trace_heap("Exit: video object closed");
+		nxhal_video_released();
+	}
 }
 
 void I_InitGraphics()

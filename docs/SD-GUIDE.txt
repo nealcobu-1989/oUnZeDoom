@@ -53,7 +53,37 @@ On first launch it creates these folders in sdmc:/switch/uzdoom/
   uzdoom-crash.log  Only when logging is off and the game stops with an error.
   logs/crash.txt    One line each time UZDoom was closed on purpose: a CPU fault,
                 or the game frozen for 3 minutes. The console goes back to the
-                homebrew menu instead of staying stuck.
+                homebrew menu instead of staying stuck. A fault while UZDoom is
+                closing is handled by the homebrew loader instead, so this file
+                can stay empty then: see logs/exit-trace.txt.
+  logs/exit-trace.txt  Every step of the last exit, with the time since the
+                first one, written to the card line by line: the game's
+                shutdown, Vulkan, the sound, then what runs after UZDoom's own
+                code (static destructors, the graphics driver's exit hook, the
+                window) up to the SD card being unmounted. Its last line is
+                where a crash or a hang on exit happened. It is rewritten at
+                every exit (even from the launcher): copy it before opening
+                UZDoom again.
+
+Test switches (for bug reports)
+  An empty file with one of these names in sdmc:/switch/uzdoom/ changes how
+  UZDoom starts or quits, to find out on the console what goes wrong, without
+  a new build. uzdoom.log lists the ones it found ("Test switch on: ..."), and
+  exit-trace.txt says when one acted. Delete the file to go back to normal.
+  no-relaunch.txt       Quitting a game goes back to the homebrew menu instead
+                        of asking the loader to start UZDoom again.
+  no-sound.txt          The game starts with -nosound: OpenAL and the audio
+                        output service are never opened.
+  exit-release-layer.txt  After the video is closed, withdraw the game's frame
+                        rate (120 Hz / VRR) request and release the window's
+                        display layer, before anything else shuts down.
+  exit-skip-dtors.txt   After the game, end with _Exit: the atexit handlers
+                        and the C++ static destructors are skipped; libounce's
+                        own exit (driver hook, window, services) and the return
+                        to the loader still happen.
+  exit-kill.txt         After the game, end the whole process at once
+                        (svcExitProcess): nothing else runs and the loader is
+                        not returned to, so the console goes to HOME.
 
 Launcher (before the game starts)
   L/R switch between the three tabs, - exits.

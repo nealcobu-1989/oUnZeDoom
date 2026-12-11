@@ -117,28 +117,186 @@ void nxvk_DCacheClean(void *addr, size_t size) { armDCacheClean(addr, size); }
 
 int nxhal_exit_report(void)
 {
-	nxhal_log("Exit: shutdown steps done\n");
+	nxhal_trace("Exit: shutdown steps done");
 	int n = nxhal_threads_report();
+	nxhal_trace("Exit: %d other thread(s) still running", n);
 	fflush(stdout);
 	return n + 1;
 }
 
+// ---------------------------------------------------------------- exit trace
+// Every step of leaving UZDoom goes to uzdoom.log and to logs/exit-trace.txt, written and fsync'ed line by line, with
+// the time since the first step. It goes on after main() returns: our atexit handlers, the static destructors, then
+// libounce's own exit (userAppExit, the graphics driver's exit hook, the default window), up to the SD card being
+// unmounted. The last line of the file tells which step a crash or a hang is in. A fault that late (or anywhere, for a
+// program started from the homebrew menu) is handled by the loader, not by our exception handler: crash.txt stays
+// empty. The file is rewritten at every exit, so read it before quitting UZDoom again.
+static int s_trace_fd = -1;
+static bool s_trace_closed;     // the SD card is about to be unmounted: nothing more can be written
+static bool s_stdio_ok = true;  // false once newlib closes stdout (right after the last atexit handler)
+static u64 s_trace_t0;
+static Mutex s_trace_lock;
 
-// Threads that outlive UZDoom keep running inside the homebrew loader on code that is gone, and the console crashes.
-// When any are left, the whole process ends here instead: the console closes the software cleanly (no relaunch).
+void nxhal_trace(const char *fmt, ...)
+{
+	if (s_log_level == 0) return;   // logging off: nothing is written to the SD card
+	char line[512];
+	mutexLock(&s_trace_lock);
+	const u64 now = armGetSystemTick();
+	if (!s_trace_t0) s_trace_t0 = now;
+	const unsigned long long ms = armTicksToNs(now - s_trace_t0) / 1000000ull;
+	int n = snprintf(line, sizeof line, "[%3llu.%03llu s] ", ms / 1000, ms % 1000);
+	va_list ap;
+	va_start(ap, fmt);
+	int m = vsnprintf(line + n, sizeof line - n - 1, fmt, ap);
+	va_end(ap);
+	if (m > 0) n += m;
+	if (n > (int)sizeof line - 2) n = (int)sizeof line - 2;
+	line[n++] = '\n';
+	line[n] = 0;
+	if (s_trace_fd < 0 && !s_trace_closed)
+		s_trace_fd = open(NX_ROOT "logs/exit-trace.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+	if (s_trace_fd >= 0)
+	{
+		write(s_trace_fd, line, (size_t)n);
+		fsync(s_trace_fd);
+	}
+	if (s_log && s_stdio_ok)
+	{
+		fputs(line, s_log);
+		fflush(s_log);
+	}
+	mutexUnlock(&s_trace_lock);
+}
+
+void nxhal_trace_heap(const char *what)
+{
+#ifdef __SWITCH2__
+	nxhal_trace("%s (heap: %llu of %llu MiB free)", what, (unsigned long long)(heapGetFreeSize() >> 20),
+		(unsigned long long)(heapGetTotalSize() >> 20));
+#else
+	nxhal_trace("%s", what);
+#endif
+}
+
+bool nxhal_test_switch(const char *name)
+{
+	char path[160];
+	snprintf(path, sizeof path, NX_ROOT "%s", name);
+	return access(path, F_OK) == 0;
+}
+
+static const char *const s_test_switches[] = {
+	"no-relaunch.txt", "no-sound.txt", "exit-release-layer.txt", "exit-skip-dtors.txt", "exit-kill.txt",
+};
+
+static void log_test_switches(void)
+{
+	for (size_t i = 0; i < sizeof s_test_switches / sizeof s_test_switches[0]; i++)
+		if (nxhal_test_switch(s_test_switches[i])) nxhal_log("Test switch on: %s\n", s_test_switches[i]);
+}
+
+// Registered from a constructor that runs before all the others (priority 101), so it is the first atexit handler
+// and runs last of all: after every static destructor. Newlib closes stdout and stderr right after it.
+static void exit_after_static_dtors(void)
+{
+	nxhal_trace("Exit: atexit handlers and static destructors done; libounce's exit runs next");
+	s_stdio_ok = false;
+}
+
+__attribute__((constructor(101))) static void exit_trace_register(void)
+{
+	atexit(exit_after_static_dtors);
+}
+
+// libounce (and libnx) call userAppExit first in __appExit, before the graphics driver's exit hook and the window.
+void userAppExit(void)
+{
+	nxhal_trace("Exit: libounce's exit started (userAppExit)");
+}
+
+// Link-time wrappers (-Wl,--wrap, apply.py "exittrace-wrap") around three steps of libounce's __appExit, so the trace
+// shows which one a crash or a hang is in. The graphics driver's hook is weak: without one in the build, it is skipped
+// exactly as before.
+extern void __real___nx_gpu_exit(void) __attribute__((weak));
+void __wrap___nx_gpu_exit(void)
+{
+	if (!__real___nx_gpu_exit)
+	{
+		nxhal_trace("Exit: the graphics driver has no exit hook");
+		return;
+	}
+	nxhal_trace("Exit: the graphics driver's exit hook (OunceVK)...");
+	__real___nx_gpu_exit();
+	nxhal_trace("Exit: the graphics driver's exit hook is done");
+}
+
+extern void __real___nx_win_exit(void);
+void __wrap___nx_win_exit(void)
+{
+	nxhal_trace("Exit: closing the default window and its display layer...");
+	__real___nx_win_exit();
+	nxhal_trace("Exit: window closed");
+}
+
+extern Result __real_fsdevUnmountAll(void);
+Result __wrap_fsdevUnmountAll(void)
+{
+	nxhal_trace("Exit: unmounting the SD card. Last line: after it only libounce's service shutdown "
+		"(fs, time, hid, applet, sm, any service left open) and the return to the loader run");
+	mutexLock(&s_trace_lock);
+	s_trace_closed = true;
+	if (s_trace_fd >= 0) close(s_trace_fd);
+	s_trace_fd = -1;
+	mutexUnlock(&s_trace_lock);
+	return __real_fsdevUnmountAll();
+}
+
+// After a game. Threads that outlive UZDoom keep running inside the homebrew loader on code that is gone, and the
+// console crashes: when any are left, the whole process ends here instead (no relaunch). The exit-kill.txt and
+// exit-skip-dtors.txt test switches end here too (docs/SD-GUIDE.txt).
 static void guard_stop(void);
-void nxhal_leave(void)
+void nxhal_leave(int code)
 {
 	guard_stop();   // our own watchdog first (it is also stopped at exit)
-	nxhal_log("Exit: watchdog stopped\n");
+	nxhal_trace("Exit: watchdog stopped");
 	int n = nxhal_exit_report();
+	fflush(stdout);
+	fflush(stderr);
 	if (n > 1)
 	{
-		nxhal_log("Exit: closing the process because other threads are still running\n");
-		fflush(stdout);
-		fflush(stderr);
+		nxhal_trace("Exit: closing the process because other threads are still running");
 		svcExitProcess();
 	}
+	if (nxhal_test_switch("exit-kill.txt"))
+	{
+		nxhal_trace("Exit: exit-kill.txt: ending the whole process now (svcExitProcess), not returning to the loader");
+		svcExitProcess();
+	}
+	if (nxhal_test_switch("exit-skip-dtors.txt"))
+	{
+		nxhal_trace("Exit: exit-skip-dtors.txt: _Exit, skipping the atexit handlers and static destructors; "
+			"libounce's exit still runs");
+		s_stdio_ok = false;
+		_Exit(code);
+	}
+	nxhal_trace("Exit: returning from main; our atexit handlers and the static destructors run next");
+}
+
+// After I_ShutdownGraphics (Vulkan device, swapchain, surface and instance destroyed). Test switch
+// exit-release-layer.txt: withdraw the 120 Hz / frame-rate request the game made (nwindowSetFrameRates) and release
+// the default window's display layer now, as libounce's native_window.h asks after a Vulkan driver's shutdown when the
+// GPU will be opened again (the next program in the loader opens it again).
+void nxhal_video_released(void)
+{
+#ifdef __SWITCH2__
+	if (!nxhal_test_switch("exit-release-layer.txt")) return;
+	NWindow *w = nwindowGetDefault();
+	Result a = nwindowSetSwapInterval(w, 1);
+	nxhal_trace("Exit: exit-release-layer.txt: frame-rate request withdrawn (rc 0x%x)", a);
+	Result b = nwindowReleaseVi2Layer(w);
+	nxhal_trace("Exit: exit-release-layer.txt: display layer released (rc 0x%x)", b);
+#endif
 }
 
 static void guard_init(void)
@@ -155,7 +313,7 @@ static void guard_init(void)
 // teardown or in a thread that outlived UZDoom.
 static void exit_last_step(void)
 {
-	nxhal_log("Exit: last cleanup step, returning to the loader\n");
+	nxhal_trace("Exit: last cleanup step of our own (atexit); the static destructors run next");
 	fflush(stdout);
 }
 
@@ -178,7 +336,10 @@ void nxhal_init(void)
 	mk(NX_ROOT "cache");
 	setenv("MESA_SHADER_CACHE_DIR", NX_ROOT "cache", 1);
 	nxhal_log_setup(nxhal_read_log_setting());
-	atexit(exit_last_step);   // registered first, so it runs last of all the cleanup at exit
+	log_test_switches();
+	// Registered before anything main() registers, so it runs after all of that; the static destructors still run
+	// after it (they were registered before main), and exit_after_static_dtors last of all.
+	atexit(exit_last_step);
 	guard_init();
 }
 
@@ -258,9 +419,9 @@ bool nxhal_relaunch(const char *self)
 	if (!envHasNextLoad()) return false;
 	// Test switch: with switch/uzdoom/no-relaunch.txt on the SD, quitting returns to the homebrew menu instead. It tells
 	// whether a crash after quitting comes from the relaunch request or from returning to the loader at all.
-	if (access(NX_ROOT "no-relaunch.txt", F_OK) == 0)
+	if (nxhal_test_switch("no-relaunch.txt"))
 	{
-		nxhal_log("Exit: no-relaunch.txt found, returning to the homebrew menu\n");
+		nxhal_trace("Exit: no-relaunch.txt found, returning to the homebrew menu");
 		return false;
 	}
 	if (!self || strncmp(self, "sdmc:/", 6) != 0) self = NX_ROOT "uzdoom.nro";

@@ -179,7 +179,18 @@ public:
 	~NXVideo()
 	{
 #ifdef HAVE_VULKAN
-		surface.reset();
+		// The surface is the last owner of the Vulkan instance once the renderer (and with it the device) is gone.
+		if (surface)
+		{
+			std::weak_ptr<VulkanInstance> instance = surface->Instance;
+			nxhal_trace("Vulkan exit: surface (%ld owner(s)), instance (%ld owner(s))", (long)surface.use_count(),
+				(long)instance.use_count());
+			surface.reset();
+			if (instance.expired())
+				nxhal_trace("Vulkan exit: surface and instance destroyed");
+			else
+				nxhal_trace("Vulkan exit: the instance is STILL ALIVE (%ld owner(s))", (long)instance.use_count());
+		}
 #endif
 	}
 
