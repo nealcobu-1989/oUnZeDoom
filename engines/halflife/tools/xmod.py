@@ -9,8 +9,9 @@
 #   1. all its objects (and what it needs from the support archives) become one object: gcc -r;
 #   2. every symbol it defines is renamed PREFIX__name, local ones and COMDAT group signatures included, so the final
 #      link never merges one module's inline functions, vtables or type info with another's. The C++ standard
-#      library's own instantiations (names libstdc++/libsupc++ define) keep their names: they are the same code
-#      everywhere, and some of them (locale ids) must be one object for the whole program;
+#      library's own instantiations (weak definitions of names libstdc++/libsupc++ define) keep their names: they are
+#      the same code everywhere, and some of them (locale ids) must be one object for the whole program. A module's
+#      own strong definition of such a name (hlsdk defines operator new/delete) is renamed like the rest;
 #   3. the table lists, by original name, the module's exports (default visibility, not C++) - what dlsym finds on
 #      Linux - and, for a server library, every function, which save games store by name (think/touch functions).
 # Usage: xmod.py PREFIX MODE OUT_O OUT_C MAIN_ARCHIVE [SUPPORT_ARCHIVES...]
@@ -35,7 +36,7 @@ def stdlib_names():
     names = set()
     for lib in ('libstdc++.a', 'libsupc++.a'):
         path = run([CXX, '-print-file-name=' + lib]).strip()
-        if not os.path.isabs(path) or not os.path.exists(path):
+        if path == lib:   # not found (gcc prints the bare name); a found path may be a Windows one (C:/...)
             continue
         out = subprocess.run([NM, '--defined-only', '-g', path], stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL, universal_newlines=True).stdout
@@ -80,8 +81,8 @@ def main():
     for name, typ, bind, vis, ndx in syms:
         if ndx == 'UND' or typ in ('SECTION', 'FILE') or not name or name.startswith('$'):
             continue   # $x/$d: AArch64 mapping symbols
-        if name in keep:
-            continue
+        if name in keep and bind == 'WEAK':
+            continue   # a C++ library instantiation (COMDAT): the same code everywhere, kept shared
         rename[name] = prefix + '__' + name
         if bind in ('GLOBAL', 'WEAK') and typ in ('FUNC', 'OBJECT'):
             if vis == 'DEFAULT' and not name.startswith('_Z'):
@@ -108,7 +109,7 @@ def main():
         for n in funcs:
             f.write('\t{ "%s", %s },\n' % (n, rename[n]))
         f.write('\t{ 0, 0 }\n};\n')
-    print('%s: %d exports, %d other functions, %d symbols renamed, %d KiB' % (
-        prefix, len(exports), len(funcs), len(rename), os.path.getsize(out_o) // 1024))
+    print('%s: %d exports, %d other functions, %d symbols renamed (%d C++ library names kept), %d KiB' % (
+        prefix, len(exports), len(funcs), len(rename), len(keep), os.path.getsize(out_o) // 1024))
 
 main()

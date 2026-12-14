@@ -121,9 +121,10 @@ TABLE="{ \"filesystem\", 0, nx2fs_exports, nx2fs_funcs },
 	{ \"menu\", 0, nx2menu_exports, nx2menu_funcs },"
 DECL="extern const nx2_sym_t nx2fs_exports[], nx2fs_funcs[], nx2gl_exports[], nx2gl_funcs[], nx2soft_exports[], nx2soft_funcs[], nx2menu_exports[], nx2menu_funcs[];"
 for g in valve gearbox bshift; do
-  SV=$(find $B/hl-$g/dlls -name 'lib*.a' | head -1); CL=$(find $B/hl-$g/cl_dll -maxdepth 1 -name 'lib*.a' | head -1)
+  # hlsdk names its archives like its libraries (hl_<platform>.a, client_<platform>.a); the rest are support (vgui...).
+  SV=$(find $B/hl-$g/dlls -maxdepth 1 -name '*.a' | head -1); CL=$(find $B/hl-$g/cl_dll -maxdepth 1 -name '*.a' | head -1)
   [ -f "$SV" ] && [ -f "$CL" ] || { echo "FAILED: $g archives"; find $B/hl-$g -name '*.a'; exit 7; }
-  HSUP=$(find $B/hl-$g -name 'lib*.a' ! -path "$SV" ! -path "$CL" | sort)
+  HSUP=$(find $B/hl-$g -name '*.a' ! -path "$SV" ! -path "$CL" | sort)
   xm nx2sv_$g server $M/sv_$g.o $M/sv_${g}_tab.c $SV $HSUP
   xm nx2cl_$g exports $M/cl_$g.o $M/cl_${g}_tab.c $CL $HSUP
   TABLE="$TABLE
