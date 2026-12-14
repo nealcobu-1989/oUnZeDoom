@@ -6,6 +6,7 @@
  * its screens; an engine adds its tables with ounze_i18n_add(). A string with no translation stays in English.
  * Placeholders: {0} {1} ... (each language puts them where it needs). Plural forms: "{0} file|{0} files", with as
  * many forms as the language has (Russian: one|few|many; Japanese, Chinese, Korean: one form).
+ * Keying the tables by the English text is an idea first seen in Didier's UZDoom NX2 launcher.
  */
 #pragma once
 #include <stddef.h>

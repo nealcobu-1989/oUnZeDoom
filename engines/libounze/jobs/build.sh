@@ -71,3 +71,23 @@ cp $S/tests/README-SD.txt $T2/README.txt; cp $S/tests/README-SD.txt $T1/README.t
 cp $S/LICENSE $T2/LICENSE-libounze.txt; cp $S/LICENSE $T1/LICENSE-libounze.txt
 ls -la $T2 $T1
 echo "== done $(date +%T)"
+
+# ---------------------------------------------------------------- UZDoom launcher changes (engine/uzdoom-extras)
+# A compile check of the launcher files with the real toolchain (a full UZDoom build is the main port's job).
+if [[ " $* " == *" uzextras "* ]]; then
+(
+source /opt/devkitpro/switch2vars.sh
+step "UZDoom launcher files (engine/uzdoom-extras)"
+X=$W/src-uzextras
+if [ -d $X/.git ]; then git -C $X fetch -q origin engine/uzdoom-extras && git -C $X reset -q --hard FETCH_HEAD
+else git clone -q --depth 1 -b engine/uzdoom-extras https://github.com/nealcobu-1989/oUnZeDoom.git $X || exit 4; fi
+git -C $X log --oneline -1
+D=$X/port/patches/overlay/src/common/platform/posix/switch2
+ok=0
+for f in nx_rerelease.cpp nx_launcher.cpp nx_wadinfo.cpp nx_i18n.cpp; do
+  aarch64-none-elf-g++ $CPPFLAGS $CXXFLAGS -std=gnu++17 -Wall -fsyntax-only -I$D -I$X/port/patches/overlay/src $D/$f \
+    > $LOGS/uzextras-$f.log 2>&1 && echo "ok $f" || { echo "FAILED $f"; grep -E "error" $LOGS/uzextras-$f.log | head -20; ok=1; }
+done
+exit $ok
+) || exit $?
+fi

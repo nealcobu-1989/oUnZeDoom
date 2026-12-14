@@ -418,7 +418,8 @@ bool ounze_init(const ounze_config *cfg)
 	char path[256];
 	for (const char *const *d = base; *d; d++) ounze_mkdirs(ounze_path(path, sizeof path, *d));
 	for (const char *const *d = cfg->folders; d && *d; d++) ounze_mkdirs(ounze_path(path, sizeof path, *d));
-	/* The driver's shader cache (OunceVK, Mesa) in the engine's own folder, so it is cleared with it. */
+	/* The driver's shader cache (OunceVK, Mesa) in the engine's own folder, so it is cleared with it. The idea is
+	 * from UZDoom NX2 (DidierSardine) / RDoom NX (Renan, Aeon), patch 0070. */
 	setenv("MESA_SHADER_CACHE_DIR", ounze_path(path, sizeof path, "cache"), 1);
 
 	ounze_log_set_level(ounze_log_read_setting());
