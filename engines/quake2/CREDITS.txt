@@ -1,0 +1,26 @@
+oUnZe Quake II - credits
+
+Engine
+  Q2PRO - Copyright (C) 2003-2025 Andrey Nazarov and contributors; based on Quake II by id Software. GPL-2.0-or-later.
+  https://github.com/q2pro/q2pro (commit in pins.sh)
+
+Game code (linked in, each one isolated, see isolate_game.sh)
+  baseq2 (original):   Q2PRO's src/game, id Software's Quake II game code. GPL-2.0-or-later.
+  xatrix, rogue:       Yamagi Quake II (https://github.com/yquake2/xatrix, /rogue), from id Software,
+                       Xatrix Entertainment and Rogue Entertainment's code. GPL-2.0.
+  re-release:          q2pro-rerelease-dll (https://github.com/q2pro/q2pro-rerelease-dll): the 2023 re-release's game
+                       code (id Software, Nightdive Studios, MachineGames; ZeniMax Media), ported to C for Q2PRO by
+                       Andrey Nazarov. GPL-2.0.
+
+Port (engines/quake2 in oUnZeDoom)
+  q2_sys.c, q2_hunk.c, q2_vid.c: derived from Q2PRO's src/unix/system.c, hunk.c and its EGL/SDL video drivers.
+  q2_snd.c, q2_input.c, q2_launcher.cpp, q2_main.cpp, isolate_game.sh, apply_q2.py: oUnZe contributors.
+  nx_hal, nx_threads, nx_ui, nx_i18n: copied from oUnZeDoom's Switch 2 platform layer (UZDoom for Switch 2
+  contributors; to move to the shared libounze library). The launcher's look, art and fonts are oUnZeDoom's.
+  isolate_game.sh is generalised from our PokeDaisy port's isolate_core.sh.
+  NXQuake2 (fgsfds, Switch 1 port of Yamagi Quake II) was studied for its controller mapping; no code was taken.
+
+Libraries
+  libounce and OunceVK (Mesa/NVK with Zink) for Switch 2; FFmpeg, libpng, libjpeg-turbo, zlib, FreeType, HarfBuzz,
+  bzip2, dav1d from devkitPro's portlibs; stb_image (Sean Barrett, public domain / MIT).
+Fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (SIL Open Font License).
