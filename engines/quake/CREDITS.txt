@@ -1,0 +1,12 @@
+oUnZe Quake - credits
+
+- Quake: id Software. The engine source code was released under the GPL.
+- vkQuake: Axel Gneiting and contributors (https://github.com/Novum/vkQuake), GPL-2.0-or-later. Based on QuakeSpasm
+  (Ozkan Sezer, Eric Wasylishen, Sander van Dijk, Steven Atkinson and others) and FitzQuake (John Fitzgibbons).
+- Ironwail (Andrei Drexler): the add-on catalogue and directory code that vkQuake took from it.
+- QuakespasmNX (fgsfds): the Nintendo-label button layout on the Switch (A confirms, B goes back) follows its in_sdl.c.
+- SDL 2.28 for Switch with the audout driver: devkitPro (https://github.com/devkitPro/SDL), zlib licence.
+- libogg and libvorbis: Xiph.Org Foundation, BSD licence.
+- libounce, OunceVK: the Switch 2 homebrew toolchain and Vulkan driver.
+- Launcher fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (SIL Open Font License, texts in romfs/launcher).
+- Platform layer (nx_hal, nx_threads, nx_ui, nx_i18n) and launcher art: oUnZeDoom (Alejandro and Claude).
