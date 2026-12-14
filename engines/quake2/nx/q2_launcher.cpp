@@ -327,6 +327,8 @@ void read_mapdb()
 		if (maps && maps->kind == Json::ARR)
 			for (auto &m : maps->items)
 				if (m.str("episode") == id && m.flag("sp")) { first = m.str("bsp"); break; }
+		// Only "map <name>" commands are used as they are: KEX-only commands would mean nothing to Q2PRO.
+		if (cmd.compare(0, 4, "map ") && cmd.compare(0, 8, "gamemap ")) cmd.clear();
 		if (cmd.empty() && !first.empty()) cmd = "map " + first;
 		if (cmd.empty()) continue;
 		Entry c;

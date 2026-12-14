@@ -56,6 +56,11 @@ typedef struct {
     const char *name;       // what the log calls it
     void *(*get_api)(void *import);
     const void *(*get_api_ex)(const void *import);
+    // The module's writable data (isolate_game.sh): restored before every load after the first, so the game starts
+    // as fresh as a library loaded again from disk.
+    char *data_start, *data_end, *bss_start, *bss_end;
+    char *data_copy;
+    bool loaded;
 } nxq2_game_t;
 
 // The isolated game objects (isolate_game.sh renames their GetGameAPI and GetGameAPIEx).
@@ -65,15 +70,46 @@ void *q2g_rogue_GetGameAPI(void *import);
 void *q2g_rr_GetGameAPI(void *import);
 const void *q2g_rr_GetGameAPIEx(const void *import);
 
-static const nxq2_game_t s_games[] = {
-    { "baseq2 (Q2PRO's original game code)", q2g_baseq2_GetGameAPI, NULL },
-    { "xatrix (The Reckoning, Yamagi Quake II)", q2g_xatrix_GetGameAPI, NULL },
-    { "rogue (Ground Zero, Yamagi Quake II)", q2g_rogue_GetGameAPI, NULL },
-    { "re-release (q2pro-rerelease-dll)", q2g_rr_GetGameAPI, q2g_rr_GetGameAPIEx },
+#define GAME_SECTIONS(n) \
+    extern char __start_q2g_data_##n[] __attribute__((weak)), __stop_q2g_data_##n[] __attribute__((weak)); \
+    extern char __start_q2g_bss_##n[] __attribute__((weak)), __stop_q2g_bss_##n[] __attribute__((weak));
+GAME_SECTIONS(baseq2)
+GAME_SECTIONS(xatrix)
+GAME_SECTIONS(rogue)
+GAME_SECTIONS(rr)
+#define SECTIONS_OF(n) __start_q2g_data_##n, __stop_q2g_data_##n, __start_q2g_bss_##n, __stop_q2g_bss_##n
+
+static nxq2_game_t s_games[] = {
+    { "baseq2 (Q2PRO's original game code)", q2g_baseq2_GetGameAPI, NULL, SECTIONS_OF(baseq2) },
+    { "xatrix (The Reckoning, Yamagi Quake II)", q2g_xatrix_GetGameAPI, NULL, SECTIONS_OF(xatrix) },
+    { "rogue (Ground Zero, Yamagi Quake II)", q2g_rogue_GetGameAPI, NULL, SECTIONS_OF(rogue) },
+    { "re-release (q2pro-rerelease-dll)", q2g_rr_GetGameAPI, q2g_rr_GetGameAPIEx, SECTIONS_OF(rr) },
 };
 
+// First load: keep a copy of the module's initial data. Later loads: put it back and clear its bss.
+static void fresh_start(nxq2_game_t *g)
+{
+    size_t data = g->data_end - g->data_start, bss = g->bss_end - g->bss_start;
+    if (!g->data_start || !g->data_end) {
+        Com_WPrintf("%s: its data sections were not found; it keeps its state between games\n", g->name);
+        return;
+    }
+    if (!g->loaded) {
+        g->data_copy = malloc(data ? data : 1);
+        if (g->data_copy)
+            memcpy(g->data_copy, g->data_start, data);
+        g->loaded = true;
+        Com_DPrintf("%s: %zu bytes of data, %zu of bss\n", g->name, data, bss);
+        return;
+    }
+    if (g->data_copy)
+        memcpy(g->data_start, g->data_copy, data);
+    if (g->bss_start && bss)
+        memset(g->bss_start, 0, bss);
+}
+
 // The game directory is the next to last part of the path the server builds: <libdir>/<gamedir>/gamearm64.so.
-static const nxq2_game_t *pick_game(const char *path)
+static nxq2_game_t *pick_game(const char *path)
 {
     char dir[MAX_QPATH] = "";
     const char *end = strrchr(path, '/');
@@ -106,13 +142,14 @@ void Sys_FreeLibrary(void *handle)
 
 void *Sys_LoadLibrary(const char *path, const char *sym, void **handle)
 {
-    const nxq2_game_t *g = pick_game(path);
+    nxq2_game_t *g = pick_game(path);
     *handle = NULL;
     if (sym && strcmp(sym, "GetGameAPI")) {
         Com_SetLastError(va("%s: only game libraries are linked in", sym));
         return NULL;
     }
     Com_Printf("Game code: %s (asked for %s)\n", g->name, path);
+    fresh_start(g);
     *handle = (void *)g;
     return sym ? (void *)g->get_api : NULL;
 }
