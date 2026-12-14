@@ -24,6 +24,19 @@ set(HOST_TEST OFF CACHE BOOL "")
 set(NX_EXTRA_LIBS "" CACHE STRING "GL and other libraries for the link (build.sh)")
 
 set(PORT ${CMAKE_CURRENT_SOURCE_DIR})
+
+# devkitPro's portlibs: Switch 2 first (OunceVK's EGL/GL headers), then the Switch ones (zlib, libpng, libjpeg, FreeType,
+# FFmpeg: C libraries that link on both).
+set(NX_INC)
+set(NX_LIBDIRS)
+if(DEFINED DEVKITPRO AND NOT HOST_TEST)
+	if(NINTENDO_SWITCH2)
+		list(APPEND NX_INC ${DEVKITPRO}/portlibs/switch2/include)
+		list(APPEND NX_LIBDIRS ${DEVKITPRO}/portlibs/switch2/lib)
+	endif()
+	list(APPEND NX_INC ${DEVKITPRO}/portlibs/switch/include ${DEVKITPRO}/portlibs/switch/include/freetype2)
+	list(APPEND NX_LIBDIRS ${DEVKITPRO}/portlibs/switch/lib)
+endif()
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 if(NOT CMAKE_BUILD_TYPE)
@@ -44,7 +57,7 @@ endif()
 # baseq2: Q2PRO's original game code
 file(GLOB G_BASEQ2 ${Q2PRO_DIR}/src/game/*.c)
 add_library(g_baseq2 STATIC ${G_BASEQ2} ${Q2PRO_DIR}/src/shared/m_flash.c ${Q2PRO_DIR}/src/shared/shared.c)
-target_include_directories(g_baseq2 PRIVATE ${PORT}/config/engine ${Q2PRO_DIR}/inc)
+target_include_directories(g_baseq2 PRIVATE ${PORT}/config/engine ${Q2PRO_DIR}/inc ${NX_INC})
 target_compile_options(g_baseq2 PRIVATE ${Q2_CFLAGS} -DQ2PRO_COMMIT="${Q2PRO_COMMIT}")
 
 # xatrix and rogue: Yamagi Quake II's (they build as their own Makefile does)
@@ -52,6 +65,7 @@ foreach(G xatrix rogue)
 	string(TOUPPER ${G} GU)
 	file(GLOB_RECURSE G_SRC ${${GU}_DIR}/src/*.c)
 	add_library(g_${G} STATIC ${G_SRC})
+	target_include_directories(g_${G} PRIVATE ${NX_INC})
 	target_compile_options(g_${G} PRIVATE -fno-strict-aliasing -fwrapv -DYQ2OSTYPE="Switch" -DYQ2ARCH="aarch64")
 endforeach()
 
@@ -64,7 +78,7 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/rr/g_ptrs.c
 	COMMAND ${Python3_EXECUTABLE} ${Q2RR_DIR}/genptr.py ${G_RR} ${CMAKE_BINARY_DIR}/rr/g_ptrs.c
 	DEPENDS ${G_RR} ${Q2RR_DIR}/genptr.py)
 add_library(g_rr STATIC ${G_RR} ${CMAKE_BINARY_DIR}/rr/g_ptrs.c)
-target_include_directories(g_rr PRIVATE ${PORT}/config/rr ${Q2RR_DIR}/src)
+target_include_directories(g_rr PRIVATE ${PORT}/config/rr ${Q2RR_DIR}/src ${NX_INC})
 target_compile_options(g_rr PRIVATE -fsigned-char -fno-math-errno -D_GNU_SOURCE -DHAVE_CONFIG_H -DUSE_PROTOCOL_EXTENSIONS=1
 	-DQ2RR_COMMIT="${Q2RR_COMMIT}")
 
@@ -126,7 +140,8 @@ add_executable(ounze-quake2 ${ENGINE_SRC} ${PORT_SRC} ${GAME_OBJS})
 set_source_files_properties(${GAME_OBJS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 add_dependencies(ounze-quake2 games)
 set_target_properties(ounze-quake2 PROPERTIES SUFFIX ".elf")
-target_include_directories(ounze-quake2 PRIVATE ${PORT}/config/engine ${Q2PRO_DIR}/inc ${Q2}/client ${PORT}/nx ${STB_DIR})
+target_include_directories(ounze-quake2 PRIVATE ${PORT}/config/engine ${Q2PRO_DIR}/inc ${Q2}/client ${PORT}/nx ${STB_DIR} ${NX_INC})
+target_link_directories(ounze-quake2 PRIVATE ${NX_LIBDIRS})
 if(USE_AVCODEC)
 	set(AVC "-DUSE_AVCODEC=1")
 else()

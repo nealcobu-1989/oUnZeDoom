@@ -52,7 +52,7 @@ step "configure ($TARGET)"
 if [ ! -f $B/build.ninja ]; then
   cmake -S $HERE -B $B -G Ninja -DCMAKE_TOOLCHAIN_FILE=$TC -DCMAKE_BUILD_TYPE=Release \
     -DQ2PRO_DIR=$UP/q2pro -DQ2RR_DIR=$UP/q2rr -DXATRIX_DIR=$UP/xatrix -DROGUE_DIR=$UP/rogue -DSTB_DIR=$UP/stb \
-    -DQ2PRO_COMMIT=${Q2PRO_COMMIT:0:7} -DQ2RR_COMMIT=${Q2RR_COMMIT:0:7} "-DNX_EXTRA_LIBS=$GFX" > $L/cmake-$TARGET.log 2>&1 \
+    -DPython3_EXECUTABLE=$(command -v python3) -DQ2PRO_COMMIT=${Q2PRO_COMMIT:0:7} -DQ2RR_COMMIT=${Q2RR_COMMIT:0:7} "-DNX_EXTRA_LIBS=$GFX" > $L/cmake-$TARGET.log 2>&1 \
     || { tail -40 $L/cmake-$TARGET.log; exit 3; }
 fi
 step "build"
