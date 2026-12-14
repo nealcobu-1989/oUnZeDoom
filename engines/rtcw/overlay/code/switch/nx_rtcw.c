@@ -277,6 +277,9 @@ int main( int argc, char **argv )
 	ARG( "+set" ); ARG( "r_customwidth" ); ARG( "%d", widths[o.res] );
 	ARG( "+set" ); ARG( "r_customheight" ); ARG( "%d", heights[o.res] );
 	ARG( "+set" ); ARG( "com_maxfps" ); ARG( "%d", fps[o.fps] );
+	// 60 and 30 fps: vertical sync (the window presents at 60 Hz). 40 fps: no swap interval, the window's own pacing
+	// (nx_hal.c, 40 at 120 Hz) does it, and a swap interval would withdraw the 120 Hz request.
+	ARG( "+set" ); ARG( "r_swapInterval" ); ARG( "%d", o.fps == 1 ? 0 : 1 );
 	ARG( "+set" ); ARG( "in_gyro" ); ARG( "%d", o.gyro );
 	ARG( "+set" ); ARG( "in_gyroScale" ); ARG( "%d.%d", o.gyro_sens / 10, o.gyro_sens % 10 );
 	ARG( "+set" ); ARG( "in_gyroInvertY" ); ARG( "%d", o.gyro_invert );
