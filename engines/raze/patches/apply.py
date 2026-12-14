@@ -278,6 +278,25 @@ rep(gc, '		"\\nInstall game data files in subfolders of \'%s\'\\n\\n", M_GetAppD
     '		"\\nInstall game data files in subfolders of \'%s\'\\n\\n", M_GetAppDataPath(false).GetChars());\n'
     '#endif\n', 'NX2PORT nodata-msg')
 
+# The launcher names the game it identified (-nxgame: its GameID, or its name when it has none). Raze's own detection
+# still runs on the folder; this only replaces its picker. Base games and add-ons found by their files (Cryptic
+# Passage, Twin Dragon, Route 66) are picked the same way.
+rep(gc, '	auto game = GetGameFronUserFiles();\n',
+    '	auto game = GetGameFronUserFiles();\n'
+    '#ifdef __SWITCH__ // NX2PORT nxgame\n'
+    '	if (const char *want = Args->CheckValue("-nxgame"))\n'
+    '	{\n'
+    '		int g = 0;\n'
+    '		for (auto& grp : groups)\n'
+    '		{\n'
+    '			if (grp.FileInfo.gameid.CompareNoCase(want) == 0 || grp.FileInfo.name.CompareNoCase(want) == 0) { groupno = g; break; }\n'
+    '			g++;\n'
+    '		}\n'
+    '		if (groupno >= 0) goto foundit;\n'
+    '		Printf("The launcher asked for %s, which Raze did not find in this folder\\n", want);\n'
+    '	}\n'
+    '#endif\n', 'NX2PORT nxgame')
+
 # Exit trace inside GameMain (nx_hal.c: every step to raze.log and logs/exit-trace.txt, fsync'ed).
 rep(gc, 'int GameMain()\n{\n	int r;\n',
     '#ifdef __SWITCH__ // NX2PORT exittrace-decl\nextern "C" void nxhal_trace(const char *fmt, ...);\n#define NXTRACE(...) nxhal_trace(__VA_ARGS__)\n'
@@ -346,18 +365,19 @@ rep('source/core/palette.cpp', 'void DrawFullscreenBlends()\n{\n',
 
 # ---------------------------------------------------------------- 7. controller defaults and the in-game "Switch" menu
 # Raze's own pad bindings name commands it does not have (+attack, +open...). On the console the pad is the main
-# controller, so it gets a full layout: ZR fire, ZL alt fire, A use/open, B jump, X crouch, Y quick kick (Duke),
+# controller, so its section is replaced by a full layout: ZR fire, ZL alt fire, A use/open, B jump, X crouch, Y quick kick (Duke),
 # L/R previous/next weapon, D-pad inventory and map, + menu, - map, sticks click: run / turn around.
 cb = 'wadsrc/static/engine/commonbinds.txt'
 s = rd(cb)
 if 'NX2PORT pad-binds' not in s:
     a = s.index('// Xbox 360 / PS2 controllers')
+    if s[a:].count('\n') > 16: print('FAILED', cb, 'NX2PORT pad-binds: the pad section is not at the end any more'); ok = False
     s = s[:a] + nl(
         '// NX2PORT pad-binds: Nintendo Switch controllers (the face buttons follow their labels; see nx_abxy)\n'
         'rtrigger "+Fire"\nltrigger "+Alt_Fire"\npad_a "+Open"\npad_b "+Jump"\npad_x "+Crouch"\npad_y "+Quick_Kick"\n'
-        'lshoulder "weapprev"\nrshoulder "weapnext"\ndpadleft "invprev"\ndpadright "invnext"\ndpaddown "invuse"\ndpadup "+Alt_Weapon"\n'
+        'lshoulder "weapprev"\nrshoulder "weapnext"\ndpadleft "invprev"\ndpadright "invnext"\ndpaddown "invuse"\ndpadup "weapalt"\n'
         'pad_start "menu_main"\npad_back "togglemap"\nlthumb "+Run"\nrthumb "turnaround"\n', s)
-    wr(cb, s); print('ok', cb, 'NX2PORT pad-binds')
+    wr(cb, s); print('ok', cb, 'NX2PORT pad-binds (replaces Raze\'s pad section)')
 
 md = 'wadsrc/static/menudef.txt'
 append(md, """

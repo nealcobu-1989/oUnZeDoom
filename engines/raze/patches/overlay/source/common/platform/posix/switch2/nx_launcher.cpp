@@ -1,14 +1,16 @@
-// Copyright 2026 UZDoom for Switch 2 contributors
+// Copyright 2026 UZDoom for Switch 2 contributors (oUnZeDoom); adapted for oUnZe Raze
 // SPDX-License-Identifier: GPL-3.0-or-later
-// nx_launcher.cpp - UZDoom launcher for Switch 2: dark, metal-themed menus drawn with nx_ui.
+// nx_launcher.cpp - the Raze launcher for Switch 2 / Switch: oUnZeDoom's launcher (same look, tabs, profiles and
+// options) with a library made of Build games instead of IWADs.
 //
-// The library on the SD card has three kinds of things:
-//   games/   base games (IWADs): Doom, Doom II, Heretic...   (iwads/ still works)
-//   levels/  campaigns and megawads: SIGIL, Eviternity, MyHouse...
-//   mods/    gameplay: Brutal Doom, weapons, HUDs, music...
-// PLAY picks a campaign (the base game is chosen for it), then the gameplay mods.
-// Every combination that is played is kept in RECENT with its own saves and play time;
-// X turns it into a named favorite. Drawn with nx_ui into a framebuffer before the engine starts.
+// The library on the SD card has two kinds of things:
+//   games/   one folder per game install: Blood, Duke Nukem 3D, Shadow Warrior, Redneck Rampage, Exhumed, NAM...
+//            The launcher identifies what is inside each folder from Raze's own table (grpinfo.txt, by size and
+//            CRC), so a folder can hold a game and its add-ons (Blood + Cryptic Passage, Duke + Duke it out in D.C.)
+//   mods/    add-ons loaded on top: .zip/.pk3/.grp files or folders (hi-res packs, voxels...), user maps (.map),
+//            and episode folders with their own .INI (Blood fan episodes such as Marrow or Death Wish).
+// PLAY picks a game, then the add-ons. Every combination that is played is kept in RECENT with its own saves and play
+// time; X turns it into a named favorite. Drawn with nx_ui into a framebuffer before the engine starts.
 #include <switch.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -27,7 +29,7 @@
 #include "nx_i18n.h"
 #include "nx_ui.h"
 #include "nx_launcher.h"
-#include "nx_wadinfo.h"
+#include "nx_grpinfo.h"
 
 using std::string;
 using std::vector;
@@ -45,34 +47,35 @@ const string ASSETS = "romfs:/launcher/";
 
 struct LaunchOptions
 {
-	int skill = 0;            // 0 = game default, 1..5 = -skill 0..4
-	string map;               // +map
-	bool fast = false, respawn = false, nomonsters = false;
+	string map;               // -map (a map of the game, or empty)
 	string extra;             // free text, passed as is
 };
 
-enum Where { W_GAMES, W_LEVELS, W_MODS };
-const char *DIRS[] = { "games/", "levels/", "mods/" };
-
-struct Item
+// One game in games/: a base game or an add-on found in one folder.
+struct Game
 {
-	string name;              // file or folder name
-	string dir;               // "games/", "iwads/", "levels/" or "mods/"
+	nxgrp::Entry e;
+	string folderName;        // the folder's name inside games/
+	string key;               // "folder|gameid": what profiles store
+};
+
+enum ModKind { M_FILES, M_EPISODE, M_MAP };
+struct Mod
+{
+	string name;              // file or folder name in mods/
 	string path;              // full path
 	bool folder = false;
-	nxwad::Info info;
-	bool on = false;          // gameplay mod ticked in PLAY
-	int thumbState = 0;       // 0 not loaded yet, 1 loaded, 2 no picture
-	Image thumb;              // card-sized title picture
+	ModKind kind = M_FILES;
+	string ini;               // M_EPISODE: the .INI that starts it
+	bool on = false;          // ticked in PLAY
 };
 
 // A combination that was played (RECENT) or saved with a name (favorite).
 struct Combo
 {
 	string name;              // also the name of its save folder
-	string iwad;              // file name of the base game
-	string campaign;          // levels/ item, empty for the base game alone
-	vector<string> mods;      // gameplay mods in load order
+	string game;              // Game::key
+	vector<string> mods;      // in load order
 	LaunchOptions opt;
 	bool favorite = false;
 };
@@ -80,15 +83,13 @@ struct Combo
 struct Stats { long seconds = 0; long last = 0; };
 // source: 0 = the launcher applies frame rate, TV resolution and gyro at every start; 1 = the game's own menu keeps them.
 struct Global { int fps = 0, tvres = 0, gyro = 1, log = 1, source = 0, lang = NXL_AUTO; };
-struct Move { string name, fromDir; Where to; };
 
-vector<Item> g_games, g_levels, g_mods;
+vector<Game> g_games;
+vector<Mod> g_mods;
 vector<Combo> g_combos;
-vector<Move> g_moves;                 // suggested folder changes
-std::set<string> g_keep;              // suggestions the user turned down ("mods/name")
 std::map<string, Stats> g_stats;
 Global g_global;
-string g_lastGame;                    // base game used last time
+string g_lastGame;                    // game used last time
 
 bool ends_with(const string &s, const char *ext)
 {
@@ -97,7 +98,7 @@ bool ends_with(const string &s, const char *ext)
 }
 bool loadable(const string &n)
 {
-	static const char *exts[] = { ".wad", ".pk3", ".pk7", ".zip", ".7z", ".deh", ".bex", ".ipk3", ".ipk7", ".iwad", ".pke", ".lmp" };
+	static const char *exts[] = { ".zip", ".pk3", ".pk7", ".7z", ".grp", ".rff", ".ssi", ".map", ".def", ".dat", ".art" };
 	for (const char *e : exts) if (ends_with(n, e)) return true;
 	return false;
 }
@@ -127,25 +128,11 @@ string safe_name(const string &s)
 	return o.empty() ? "profile" : o;
 }
 string strip_ext(string n) { size_t d = n.rfind('.'); return (d != string::npos && d > 0) ? n.substr(0, d) : n; }
+string base_name(const string &p) { size_t s = p.rfind('/'); return s == string::npos ? p : p.substr(s + 1); }
 
-bool parse_opt(LaunchOptions &o, const string &k, const string &v)
-{
-	if (k == "skill") o.skill = atoi(v.c_str());
-	else if (k == "map") o.map = v;
-	else if (k == "fast") o.fast = v == "1";
-	else if (k == "respawn") o.respawn = v == "1";
-	else if (k == "nomonsters") o.nomonsters = v == "1";
-	else if (k == "args") o.extra = v;
-	else return false;
-	return true;
-}
 void write_opt(FILE *f, const LaunchOptions &o)
 {
-	if (o.skill) fprintf(f, "skill=%d\n", o.skill);
 	if (!o.map.empty()) fprintf(f, "map=%s\n", o.map.c_str());
-	if (o.fast) fprintf(f, "fast=1\n");
-	if (o.respawn) fprintf(f, "respawn=1\n");
-	if (o.nomonsters) fprintf(f, "nomonsters=1\n");
 	if (!o.extra.empty()) fprintf(f, "args=%s\n", o.extra.c_str());
 }
 
@@ -166,7 +153,6 @@ void load_kv(const string &file, std::map<string, string> &kv, vector<string> *m
 	fclose(f);
 }
 
-
 void apply_cjk_style()
 {
 	int l = nxi18n_lang();
@@ -176,18 +162,7 @@ void apply_cjk_style()
 void load_global()
 {
 	std::map<string, string> kv;
-	g_keep.clear();
-	if (FILE *f = fopen((ROOT + "profiles/_launcher.txt").c_str(), "r"))
-	{
-		char line[1024];
-		while (fgets(line, sizeof line, f))
-		{
-			string l = trim(line);
-			if (l.compare(0, 5, "keep=") == 0) g_keep.insert(l.substr(5));
-			else if (size_t eq = l.find('='); eq != string::npos && l[0] != '#') kv[l.substr(0, eq)] = l.substr(eq + 1);
-		}
-		fclose(f);
-	}
+	load_kv(ROOT + "profiles/_launcher.txt", kv);
 	if (kv.count("fps")) g_global.fps = atoi(kv["fps"].c_str());
 	if (kv.count("tvres")) g_global.tvres = atoi(kv["tvres"].c_str());
 	if (kv.count("gyro")) g_global.gyro = atoi(kv["gyro"].c_str());
@@ -196,21 +171,19 @@ void load_global()
 	g_global.lang = nxi18n_from_code(kv.count("lang") ? kv["lang"].c_str() : "auto");
 	nxi18n_set(g_global.lang);
 	apply_cjk_style();
-	g_lastGame = kv["iwad"];
+	g_lastGame = kv["game"];
 }
 void save_global()
 {
 	if (FILE *f = fopen((ROOT + "profiles/_launcher.txt").c_str(), "w"))
 	{
-		fprintf(f, "# oUnZeDoom launcher settings\n# log: 0 off, 1 normal, 2 verbose\n"
+		fprintf(f, "# " NX_APP_TITLE " launcher settings\n# log: 0 off, 1 normal, 2 verbose\n"
 			"# settings: launcher (fps, tvres and gyro below apply at every start) or game (the game's menu keeps them)\n"
-			"# lang: auto (the console's language), en, es, fr, pt, de, it, ru, ja or zh\n"
+			"# lang: auto (the console's language), en, es, fr, pt, de, it, ru, ja, zh, ko or nl\n"
 			"settings=%s\nfps=%d\ntvres=%d\ngyro=%d\nlog=%d\nlang=%s\n",
 			g_global.source ? "game" : "launcher", g_global.fps, g_global.tvres, g_global.gyro, g_global.log,
 			nxi18n_code(g_global.lang));
-		if (!g_lastGame.empty()) fprintf(f, "iwad=%s\n", g_lastGame.c_str());
-		fprintf(f, "# files the launcher will not offer to move again\n");
-		for (auto &k : g_keep) fprintf(f, "keep=%s\n", k.c_str());
+		if (!g_lastGame.empty()) fprintf(f, "game=%s\n", g_lastGame.c_str());
 		fclose(f);
 	}
 }
@@ -243,149 +216,90 @@ void save_stats()
 
 // ----------------------------------------------------------------- library
 
-Item *find_in(vector<Item> &v, const string &name)
+Game *find_game(const string &key)
 {
-	for (auto &i : v) if (strcasecmp(i.name.c_str(), name.c_str()) == 0) return &i;
+	for (auto &g : g_games) if (strcasecmp(g.key.c_str(), key.c_str()) == 0) return &g;
 	return nullptr;
 }
-Item *find_game(const string &n) { return find_in(g_games, n); }
-Item *find_level(const string &n) { return find_in(g_levels, n); }
-Item *find_mod(const string &n) { return find_in(g_mods, n); }
+Mod *find_mod(const string &n)
+{
+	for (auto &m : g_mods) if (strcasecmp(m.name.c_str(), n.c_str()) == 0) return &m;
+	return nullptr;
+}
 
-// The library is read once per start; every file is identified only once (profiles/_scan.txt).
+// Every folder in games/ is scanned once per start; CRCs are cached in profiles/_scan.txt.
 void scan_library()
 {
-	nxwad::LoadCache(ROOT + "profiles/_scan.txt");
-	mkdir((ROOT + "profiles/_thumbs").c_str(), 0777);
-	nxwad::SetThumbDir(ROOT + "profiles/_thumbs/");
-	g_games.clear(); g_levels.clear(); g_mods.clear(); g_moves.clear();
-
-	struct Found { Item item; string from; };
-	vector<Found> found;
-	for (const char *dir : { "games/", "iwads/", "levels/", "mods/" })
-		for (auto &n : list_dir(ROOT + dir))
+	static bool tableLoaded = false;
+	if (!tableLoaded)
+	{
+		int n = nxgrp::LoadTable(ASSETS + "grpinfo.txt");
+		nxhal_log("launcher: %d known games and add-ons\n", n);
+		tableLoaded = true;
+	}
+	nxgrp::LoadCache(ROOT + "profiles/_scan.txt");
+	g_games.clear(); g_mods.clear();
+	for (auto &n : list_dir(ROOT + "games"))
+	{
+		string path = ROOT + "games/" + n;
+		if (!is_dir(path)) continue;
+		for (auto &e : nxgrp::ScanFolder(path))
 		{
-			Item it;
-			it.name = n; it.dir = dir; it.path = ROOT + dir + n;
-			it.folder = is_dir(it.path);
-			if (!it.folder && !loadable(n)) continue;
-			// Files a base game loads by itself from its own folder: not a game, not a mod.
-			if (!strcmp(dir, "games/") || !strcmp(dir, "iwads/"))
-			{
-				string low = n;
-				for (auto &ch : low) ch = (char)tolower((unsigned char)ch);
-				// voices.wad: Strife's voices. extras.wad, id24res.wad: what the 2024 re-release's games load beside them.
-				if (low == "voices.wad" || low == "extras.wad" || low == "id24res.wad") continue;
-			}
-			found.push_back({ it, dir });
+			Game g;
+			g.e = e;
+			g.folderName = n;
+			g.key = n + "|" + (e.guessed ? string("*") : e.gameid.empty() ? e.name : e.gameid);
+			g_games.push_back(g);
+			nxhal_log("launcher: games/%s: %s%s\n", n.c_str(), e.name.c_str(), e.guessed ? " (left to Raze)" : "");
 		}
-	// Base games first: level packs borrow their palette for title pictures.
-	std::stable_sort(found.begin(), found.end(), [](const Found &a, const Found &b) {
-		auto rank = [](const string &d) { return d == "games/" || d == "iwads/" ? 0 : 1; };
-		return rank(a.from) < rank(b.from);
+	}
+	nxgrp::SaveCache(ROOT + "profiles/_scan.txt");
+	std::stable_sort(g_games.begin(), g_games.end(), [](const Game &a, const Game &b) {
+		if (a.e.family != b.e.family) return a.e.family < b.e.family;
+		if (a.e.addon != b.e.addon) return !a.e.addon;
+		return strcasecmp(a.e.name.c_str(), b.e.name.c_str()) < 0;
 	});
-	for (auto &f : found)
+	for (auto &n : list_dir(ROOT + "mods"))
 	{
-		Item &it = f.item;
-		it.info = nxwad::Scan(it.path, it.folder);
-		bool gamesDir = f.from == "games/" || f.from == "iwads/";
-		Where where;
-		if (it.info.kind == nxwad::K_IWAD) where = W_GAMES;
-		else if (gamesDir) where = it.info.kind == nxwad::K_MOD ? (it.info.maps ? W_LEVELS : W_MODS) : W_GAMES;
-		else where = f.from == "levels/" ? W_LEVELS : W_MODS;
-
-		// Suggest the right folder, unless the user said no before.
-		Where should = where;
-		if (it.info.kind == nxwad::K_IWAD) should = W_GAMES;
-		else if (it.info.kind == nxwad::K_MOD) should = it.info.maps ? W_LEVELS : W_MODS;
-		bool inRight = (should == W_GAMES && gamesDir) || (should != W_GAMES && f.from == DIRS[should]);
-		if (!inRight && !g_keep.count(f.from + it.name)) g_moves.push_back({ it.name, f.from, should });
-
-		if (where == W_GAMES)
-		{
-			nxwad::RegisterIwad(it.path, it.info.game);
-			g_games.push_back(it);
-		}
-		else (where == W_LEVELS ? g_levels : g_mods).push_back(it);
+		Mod m;
+		m.name = n; m.path = ROOT + "mods/" + n;
+		m.folder = is_dir(m.path);
+		if (!m.folder && !loadable(n)) continue;
+		if (!m.folder && ends_with(n, ".map")) m.kind = M_MAP;
+		if (m.folder)
+			for (auto &f : list_dir(m.path))
+				if (ends_with(f, ".ini")) { m.kind = M_EPISODE; m.ini = f; break; }
+		g_mods.push_back(m);
 	}
-	nxwad::SaveCache(ROOT + "profiles/_scan.txt");
 }
 
-string move_files(bool *err)
+// ----------------------------------------------------------------- names
+
+string game_title(const Game &g) { return g.e.name; }
+Color family_color(nxgrp::Family f, int dim = 0)
 {
-	int moved = 0;
-	string failed;
-	for (auto &m : g_moves)
-	{
-		string from = ROOT + m.fromDir + m.name, to = ROOT + DIRS[m.to] + m.name;
-		if (exists(to) || rename(from.c_str(), to.c_str()) != 0) failed += m.name + "  ";
-		else moved++;
-	}
-	*err = !failed.empty();
-	if (!failed.empty()) return F("Could not move (a file with that name exists?): {0}", { failed });
-	return N("Moved {0} file|Moved {0} files", moved);
+	uint8_t r, gr, b;
+	nxgrp::FamilyColor(f, r, gr, b);
+	if (dim) { r = uint8_t(r * 0.6f); gr = uint8_t(gr * 0.6f); b = uint8_t(b * 0.6f); }
+	return Color{ r, gr, b, 255 };
 }
+nxgrp::Family family_of(const string &key) { Game *g = find_game(key); return g ? g->e.family : nxgrp::F_UNKNOWN; }
 
-// ----------------------------------------------------------------- names and compatibility
-
-// The game something needs, by name ("Doom" for one made for any Doom game).
-string need_name(nxwad::Game g) { return g == nxwad::G_DOOM_ANY ? "Doom" : nxwad::Needs(g); }
-string game_short(const Item &g) { return g.info.title.empty() ? strip_ext(g.name) : g.info.title; }
-string game_full(const Item &g) { return g.info.title.empty() ? g.name : g.info.title + " (" + g.name + ")"; }
-string level_title(const Item &l) { return strip_ext(l.name); }
-nxwad::Game game_of_iwad(const string &file) { Item *g = find_game(file); return g ? g->info.game : nxwad::G_UNKNOWN; }
-nxwad::Game game_of_mod(const string &name) { Item *m = find_mod(name); return m ? m->info.game : nxwad::G_UNKNOWN; }
-bool mismatch(nxwad::Game what, const string &iwad) { return nxwad::Compat(what, game_of_iwad(iwad)) == 1; }
-
-string combo_campaign_title(const Combo &c)
+// An episode (.INI) is for Blood; a warning when it is ticked for another game.
+string mismatch_text(const vector<string> &mods, const string &game)
 {
-	if (!c.campaign.empty()) return strip_ext(c.campaign);
-	Item *g = find_game(c.iwad);
-	return g ? game_short(*g) : strip_ext(c.iwad);
-}
-
-// "SIGIL is made for The Ultimate Doom, not for Doom II" (+ how many more)
-string mismatch_text(const Combo &c)
-{
-	vector<std::pair<string, nxwad::Game>> parts;
-	if (Item *l = find_level(c.campaign)) parts.push_back({ level_title(*l), l->info.game });
-	for (auto &m : c.mods) parts.push_back({ strip_ext(m), game_of_mod(m) });
-	string first;
-	int count = 0;
-	nxwad::Game need = nxwad::G_UNKNOWN;
-	for (auto &p : parts)
-		if (mismatch(p.second, c.iwad) && !count++) { first = p.first; need = p.second; }
-	if (!count) return "";
-	Item *g = find_game(c.iwad);
-	string game = g ? game_short(*g) : c.iwad;
-	if (count == 1) return F("{0} is made for {1}, not for {2}", { first, need_name(need), game });
-	return N("{1} and {0} other are made for {2}, not for {3}|{1} and {0} others are made for {2}, not for {3}", count - 1,
-		{ first, need_name(need), game });
-}
-
-// Total conversions bring their own weapons and monsters: gameplay mods tend to break them.
-string tc_text(const Combo &c)
-{
-	Item *l = find_level(c.campaign);
-	if (!l || !l->info.tc || c.mods.empty()) return "";
-	return F("{0} has its own weapons and monsters: gameplay mods may break it", { level_title(*l) });
-}
-
-// Best base game for a level pack: the one used last with it, else the original game.
-int preference(const Item &g)
-{
-	const string &t = g.info.title;
-	if (t.compare(0, 8, "Freedoom") == 0 || t == "FreeDM") return 2;
-	if (t.compare(0, 10, "Final Doom") == 0) return 1;
-	return t.empty() ? 3 : 0;
+	if (family_of(game) == nxgrp::F_BLOOD) return "";
+	for (auto &n : mods)
+		if (Mod *m = find_mod(n); m && m->kind == M_EPISODE)
+			return F("{0} is made for {1}, not for {2}", { m->name, "Blood", nxgrp::FamilyName(family_of(game)) });
+	return "";
 }
 
 // ----------------------------------------------------------------- combinations
 
 bool same_combo(const Combo &a, const Combo &b)
 {
-	if (strcasecmp(a.iwad.c_str(), b.iwad.c_str()) || strcasecmp(a.campaign.c_str(), b.campaign.c_str()) || a.mods.size() != b.mods.size())
-		return false;
+	if (strcasecmp(a.game.c_str(), b.game.c_str()) || a.mods.size() != b.mods.size()) return false;
 	for (size_t i = 0; i < a.mods.size(); i++) if (strcasecmp(a.mods[i].c_str(), b.mods[i].c_str())) return false;
 	return true;
 }
@@ -397,9 +311,8 @@ void save_combo(const Combo &c)
 {
 	FILE *f = fopen((ROOT + "profiles/" + safe_name(c.name) + ".txt").c_str(), "w");
 	if (!f) return;
-	fprintf(f, "# oUnZeDoom: one combination, its saves are in saves/%s/\n", safe_name(c.name).c_str());
-	fprintf(f, "iwad=%s\n", c.iwad.c_str());
-	if (!c.campaign.empty()) fprintf(f, "campaign=%s\n", c.campaign.c_str());
+	fprintf(f, "# " NX_APP_TITLE ": one combination, its saves are in saves/%s/\n", safe_name(c.name).c_str());
+	fprintf(f, "game=%s\n", c.game.c_str());
 	for (auto &m : c.mods) fprintf(f, "mod=%s\n", m.c_str());
 	fprintf(f, "favorite=%d\n", c.favorite ? 1 : 0);
 	write_opt(f, c.opt);
@@ -415,41 +328,45 @@ void load_combos()
 		Combo c;
 		c.name = n.substr(0, n.size() - 4);
 		std::map<string, string> kv;
-		vector<string> mods;
-		load_kv(ROOT + "profiles/" + n, kv, &mods);
-		c.iwad = kv["iwad"];
-		c.campaign = kv["campaign"];
-		// Profiles from earlier versions had no favorite flag: they were named by hand.
-		c.favorite = kv.count("favorite") ? kv["favorite"] == "1" : true;
-		for (auto &e : kv) parse_opt(c.opt, e.first, e.second);
-		for (auto &m : mods)
-		{
-			// Earlier versions listed level packs as mods: the first one becomes the campaign.
-			if (c.campaign.empty() && find_level(m) && !find_mod(m)) c.campaign = m;
-			else c.mods.push_back(m);
-		}
-		g_combos.push_back(c);
+		load_kv(ROOT + "profiles/" + n, kv, &c.mods);
+		c.game = kv["game"];
+		c.favorite = kv["favorite"] == "1";
+		c.opt.map = kv["map"];
+		c.opt.extra = kv["args"];
+		if (!c.game.empty()) g_combos.push_back(c);
 	}
 	load_stats();
-	// Favorites first, then the most recently played.
 	std::stable_sort(g_combos.begin(), g_combos.end(), [](const Combo &a, const Combo &b) {
 		if (a.favorite != b.favorite) return a.favorite;
 		return last_played(a) > last_played(b);
 	});
-	// Keep the list short: 30 recent combinations besides the favorites (the files stay).
 	int recent = 0;
 	g_combos.erase(std::remove_if(g_combos.begin(), g_combos.end(), [&](const Combo &c) {
 		return !c.favorite && ++recent > 30;
 	}), g_combos.end());
 }
 
+string combo_title(const Combo &c)
+{
+	Game *g = find_game(c.game);
+	if (g) return game_title(*g);
+	size_t bar = c.game.find('|');
+	return bar == string::npos ? c.game : c.game.substr(0, bar);
+}
+
 string auto_name(const Combo &c)
 {
-	string n = combo_campaign_title(c);
+	string n = combo_title(c);
+	// "BLOOD: Cryptic Passage" -> "Blood - Cryptic Passage"; colons are not allowed in folder names.
 	for (auto &m : c.mods) n += " + " + strip_ext(m);
 	if (n.size() > 70) n = n.substr(0, 67) + "...";
 	string clean;
-	for (char ch : n) if (!strchr(":*?\"<>|/\\", ch)) clean += ch;   // "Freedoom: Phase 1" -> "Freedoom Phase 1"
+	for (size_t i = 0; i < n.size(); i++)
+	{
+		char ch = n[i];
+		if (ch == ':') { clean += " -"; continue; }
+		if (!strchr("*?\"<>|/\\", ch)) clean += ch;
+	}
 	string base = safe_name(trim(clean)), name = base;
 	for (int i = 2; ; i++)
 	{
@@ -460,7 +377,6 @@ string auto_name(const Combo &c)
 	}
 }
 
-// Renames a combination together with its save folder and play time.
 bool rename_combo(Combo &c, const string &newName)
 {
 	string nn = safe_name(trim(newName));
@@ -475,13 +391,12 @@ bool rename_combo(Combo &c, const string &newName)
 	return true;
 }
 
-// Finds or creates the combination that is about to be played.
 Combo &remember(const Combo &want, int editing)
 {
 	if (editing >= 0 && editing < int(g_combos.size()) && g_combos[editing].favorite)
 	{
 		Combo &f = g_combos[editing];
-		f.iwad = want.iwad; f.campaign = want.campaign; f.mods = want.mods; f.opt = want.opt;
+		f.game = want.game; f.mods = want.mods; f.opt = want.opt;
 		save_combo(f);
 		return f;
 	}
@@ -498,24 +413,13 @@ Combo &remember(const Combo &want, int editing)
 int count_saves(const string &combo)
 {
 	int n = 0;
-	for (auto &f : list_dir(ROOT + "saves/" + safe_name(combo))) if (ends_with(f, ".zds")) n++;
-	return n;
-}
-
-vector<string> item_files(const Item &m)
-{
-	vector<string> files;
-	if (!m.folder) { files.push_back(m.path); return files; }
-	vector<string> order;
-	if (FILE *f = fopen((m.path + "/load_order.txt").c_str(), "r"))
+	for (auto &f : list_dir(ROOT + "saves/" + safe_name(combo)))
 	{
-		char line[1024];
-		while (fgets(line, sizeof line, f)) { string l = trim(line); if (!l.empty() && l[0] != '#') order.push_back(l); }
-		fclose(f);
+		if (ends_with(f, ".dsave")) n++;
+		else if (is_dir(ROOT + "saves/" + safe_name(combo) + "/" + f))
+			for (auto &g : list_dir(ROOT + "saves/" + safe_name(combo) + "/" + f)) if (ends_with(g, ".dsave")) n++;
 	}
-	else for (auto &n : list_dir(m.path)) if (loadable(n)) order.push_back(n);
-	for (auto &n : order) files.push_back(m.path + "/" + n);
-	return files;
+	return n;
 }
 
 void split_args(const string &s, vector<string> &out)
@@ -536,50 +440,46 @@ time_t g_sessionStart;
 // Returns an error message, or "" when args is ready.
 string build_args(const Combo &c, vector<string> &args)
 {
-	Item *g = find_game(c.iwad);
-	if (!g) return F("Missing base game: {0}", { c.iwad });
-	Item *l = nullptr;
-	if (!c.campaign.empty() && !(l = find_level(c.campaign))) return F("Missing levels: {0}", { c.campaign });
-	vector<Item *> mods;
+	Game *g = find_game(c.game);
+	if (!g) return F("Missing base game: {0}", { combo_title(c) });
+	vector<Mod *> mods;
 	string missing;
-	for (auto &m : c.mods) { Item *it = find_mod(m); if (it) mods.push_back(it); else missing += m + "  "; }
+	for (auto &m : c.mods) { Mod *it = find_mod(m); if (it) mods.push_back(it); else missing += m + "  "; }
 	if (!missing.empty()) return F("Missing mods: {0}", { missing });
 
 	args.clear();
-	args.push_back("-iwad"); args.push_back(g->path);
-	// The levels load first and the gameplay mods after them, so the mods' changes win.
-	if (l) for (auto &f : item_files(*l)) { args.push_back("-file"); args.push_back(f); }
-	for (auto *m : mods) for (auto &f : item_files(*m)) { args.push_back("-file"); args.push_back(f); }
+	// Raze scans only this folder (and the folders below it) and picks the game by its id (patched searchpaths.cpp
+	// and gamecontrol.cpp). A folder nothing was recognised in is left to Raze's own detection.
+	args.push_back("-nxgamedir"); args.push_back(g->e.folder);
+	if (!g->e.guessed) { args.push_back("-nxgame"); args.push_back(g->e.gameid.empty() ? g->e.name : g->e.gameid); }
+	string map = c.opt.map;
+	for (auto *m : mods)
+	{
+		args.push_back("-file"); args.push_back(m->path);
+		if (m->kind == M_EPISODE) { args.push_back("-ini"); args.push_back(m->ini); }
+		if (m->kind == M_MAP && map.empty()) map = m->name;
+	}
 	string sd = ROOT + "saves/" + safe_name(c.name) + "/";
 	mkdir(sd.c_str(), 0777);
 	args.push_back("-savedir"); args.push_back(sd);
-	if (!exists(ROOT + "config/uzdoom.ini"))
+	if (!exists(ROOT + "config/" NX_APP ".ini"))
 	{
-		const char *first[] = { "+freelook", "1", "+vid_preferbackend", "1", "+vid_vsync", "1",
-			"+gl_texture_filter", "4", "+gl_texture_filter_anisotropic", "16" };
+		const char *first[] = { "+vid_preferbackend", "1", "+vid_vsync", "1" };
 		for (const char *a : first) args.push_back(a);
 	}
 	char buf[16];
-	// From the launcher: its values win at every start (a change in the game's menu lasts that session). From the
-	// game: nothing is passed and the game's saved settings stand.
 	if (g_global.source == 0)
 	{
 		snprintf(buf, sizeof buf, "%d", g_global.fps); args.push_back("+nx_fps"); args.push_back(buf);
 		snprintf(buf, sizeof buf, "%d", g_global.tvres); args.push_back("+nx_tv_res"); args.push_back(buf);
 		snprintf(buf, sizeof buf, "%d", g_global.gyro); args.push_back("+nx_gyro"); args.push_back(buf);
 	}
-	// Verbose logging also turns on the engine's developer messages (and back off otherwise).
 	args.push_back("+developer"); args.push_back(g_global.log >= 2 ? "1" : "0");
-	const LaunchOptions &o = c.opt;
-	if (o.skill > 0) { snprintf(buf, sizeof buf, "%d", o.skill - 1); args.push_back("-skill"); args.push_back(buf); }
-	if (!o.map.empty()) { args.push_back("+map"); args.push_back(o.map); }
-	if (o.fast) args.push_back("-fast");
-	if (o.respawn) args.push_back("-respawn");
-	if (o.nomonsters) args.push_back("-nomonsters");
-	split_args(o.extra, args);
+	if (!map.empty()) { args.push_back("-map"); args.push_back(map); }
+	split_args(c.opt.extra, args);
 	g_session = c.name;
 	g_sessionStart = time(nullptr);
-	g_lastGame = c.iwad;
+	g_lastGame = c.game;
 	save_global();
 	return "";
 }
@@ -610,7 +510,6 @@ string fmt_time(long s)
 	return b;
 }
 
-const char *SKILLS[] = { "Game default", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!" };
 const char *FPS[] = { "60 fps", "120 fps (console screen)", "40 / 30 fps (battery)" };
 const char *TVRES[] = { "TV native (up to 4K)", "1440p", "1080p" };
 const char *GYRO[] = { "Off", "Always", "While holding ZL" };
@@ -644,14 +543,16 @@ const Color C_TITLE{255, 232, 200, 255}, C_TEXT{235, 225, 215, 255}, C_DIM{170, 
 const char *TABS[] = { "RECENT", "PLAY", "OPTIONS" };
 enum { TAB_RECENT, TAB_PLAY, TAB_OPTIONS };
 
-string g_status, g_mode;   // "HANDHELD  .  60 fps", set by draw_frame
+string g_status, g_mode;
 
 void draw_frame(int tab)
 {
 	Blit(art.bg, 0, 0);
 	Blit(art.sigil, 40, 10);
 	Blit(art.title, 170, 14);
+#ifdef __SWITCH2__
 	Text(FONT_TITLE, 26, 190, 150, T("F O R   S W I T C H   2"), C_EMBER);
+#endif
 	int x = 1010;
 	Blit(art.btn["L"], x - 70, 72);
 	for (int i = 0; i < 3; i++)
@@ -665,15 +566,12 @@ void draw_frame(int tab)
 	}
 	Blit(art.btn["R"], x - 6, 72);
 	Line(70, 968, 1850, 968, 2, Color{90, 40, 24, 255});
-	// The status goes at the right of the footer line; footer() draws it, as room allows.
 	g_mode = T(nxhal_docked() ? "DOCKED" : "HANDHELD");
 	g_status = g_mode + "  .  " + T(g_global.source ? "video set in game" : FPS[g_global.fps]);
 }
 
 void footer(const vector<std::pair<const char *, const char *>> &items)
 {
-	// Longer languages get a smaller font and tighter gaps, so that the hints stay on one line; when even that is not
-	// enough, the status at the right gets shorter (only the console mode), then goes.
 	auto width = [&](int size, int gap) {
 		int w = 70;
 		for (auto &it : items) w += art.btn[it.first].w + 12 + TextWidth(FONT_BODY, size, T(it.second)) + gap;
@@ -699,20 +597,12 @@ void footer(const vector<std::pair<const char *, const char *>> &items)
 	}
 }
 
-Color game_color(nxwad::Game g, int dim = 0)
+// Game tag such as "BLOOD", right-aligned at xr.
+void tag_chip(int xr, int y, nxgrp::Family f, bool warn)
 {
-	uint8_t r, gr, b;
-	nxwad::GameColor(g, r, gr, b);
-	if (dim) { r = uint8_t(r * 0.6f); gr = uint8_t(gr * 0.6f); b = uint8_t(b * 0.6f); }
-	return Color{ r, gr, b, 255 };
-}
-
-// Game tag such as "DOOM II", right-aligned at xr. A mod made for another game gets "!" and a red frame.
-void tag_chip(int xr, int y, nxwad::Game g, bool warn)
-{
-	string t = string(warn ? "! " : "") + T(nxwad::Tag(g));
+	string t = string(warn ? "! " : "") + nxgrp::FamilyTag(f);
 	int w = TextWidth(FONT_TITLE, 18, t) + 24, x = xr - w;
-	Color c = warn ? C_ERR : game_color(g);
+	Color c = warn ? C_ERR : family_color(f);
 	FillRect(x, y, w, 32, Color{24, 16, 14, 235});
 	Line(x, y, x + w, y, 2, c);
 	Line(x, y + 31, x + w, y + 31, 2, c);
@@ -721,7 +611,6 @@ void tag_chip(int xr, int y, nxwad::Game g, bool warn)
 	Text(FONT_TITLE, 18, x + 12, y + 5, t, c);
 }
 
-// A small framed label, right-aligned at xr.
 void label_chip(int xr, int y, const string &t, Color c)
 {
 	int w = TextWidth(FONT_TITLE, 18, t) + 24, x = xr - w;
@@ -733,97 +622,37 @@ void label_chip(int xr, int y, const string &t, Color c)
 	Text(FONT_TITLE, 18, x + 12, y + 5, t, c);
 }
 
-// ----------------------------------------------------------------- title pictures
+const int THUMB_W = 165, THUMB_H = 124;
+const int BIG_W = 400, BIG_H = 300;
 
-const int THUMB_W = 165, THUMB_H = 124;      // on cards (4:3)
-const int BIG_W = 400, BIG_H = 300;          // in the side panel
-
-// Scales a title picture into a 4:3 box: 320x200 Doom pictures fill it (as on a CRT),
-// others keep their shape with dark bars.
-Image scale_into(const vector<uint8_t> &src, int sw, int sh, bool doomAspect, int bw, int bh)
-{
-	Image im;
-	im.w = bw; im.h = bh;
-	im.px.assign(size_t(bw) * bh, 0xff0a0d10u);
-	int dw = bw, dh = bh, ox = 0, oy = 0;
-	if (!doomAspect)
-	{
-		float s = std::min(float(bw) / sw, float(bh) / sh);
-		dw = std::max(1, int(sw * s)); dh = std::max(1, int(sh * s));
-		ox = (bw - dw) / 2; oy = (bh - dh) / 2;
-	}
-	for (int y = 0; y < dh; y++)
-	{
-		float fy = (y + 0.5f) * sh / dh - 0.5f;
-		int y0 = std::max(0, std::min(sh - 1, int(fy))), y1 = std::min(sh - 1, y0 + 1);
-		float wy = std::max(0.f, std::min(1.f, fy - y0));
-		for (int x = 0; x < dw; x++)
-		{
-			float fx = (x + 0.5f) * sw / dw - 0.5f;
-			int x0 = std::max(0, std::min(sw - 1, int(fx))), x1 = std::min(sw - 1, x0 + 1);
-			float wx = std::max(0.f, std::min(1.f, fx - x0));
-			uint32_t out = 0xff000000u;
-			for (int c = 0; c < 3; c++)
-			{
-				auto at = [&](int xx, int yy) { return float(src[(size_t(yy) * sw + xx) * 4 + c]); };
-				float v = (at(x0, y0) * (1 - wx) + at(x1, y0) * wx) * (1 - wy) + (at(x0, y1) * (1 - wx) + at(x1, y1) * wx) * wy;
-				out |= uint32_t(std::max(0.f, std::min(255.f, v + 0.5f))) << (c * 8);
-			}
-			im.px[size_t(oy + y) * bw + ox + x] = out;
-		}
-	}
-	return im;
-}
-
-bool load_thumb(Item &it, int bw, int bh, Image &out)
-{
-	vector<uint8_t> rgba;
-	int w, h;
-	bool doomAspect;
-	if (!it.info.thumb || !nxwad::LoadThumb(it.path, rgba, w, h, doomAspect)) return false;
-	out = scale_into(rgba, w, h, doomAspect, bw, bh);
-	return true;
-}
-
-// A frame in the game's colour with the picture, or the game's tag when there is none.
-void draw_thumb(Item *it, int x, int y, bool big)
+// A frame in the game's colour with its name (Build games have no title picture the launcher could read cheaply).
+void draw_thumb(nxgrp::Family f, bool addon, int x, int y, bool big)
 {
 	int w = big ? BIG_W : THUMB_W, h = big ? BIG_H : THUMB_H;
-	nxwad::Game g = it ? it->info.game : nxwad::G_UNKNOWN;
-	Color c = game_color(g);
-	static Image s_big;
-	static string s_bigKey;
-	const Image *img = nullptr;
-	if (it && big)
-	{
-		if (s_bigKey != it->path) { s_bigKey = it->path; if (!load_thumb(*it, BIG_W, BIG_H, s_big)) s_big = Image{}; }
-		if (s_big.ok()) img = &s_big;
-	}
-	else if (it)
-	{
-		if (it->thumbState == 0) it->thumbState = load_thumb(*it, THUMB_W, THUMB_H, it->thumb) ? 1 : 2;
-		if (it->thumbState == 1) img = &it->thumb;
-	}
+	Color c = family_color(f);
 	FillRect(x - 3, y - 3, w + 6, h + 6, c);
-	if (img) Blit(*img, x, y);
-	else
+	FillRect(x, y, w, h, Color{18, 12, 10, 255});
+	const char *t = nxgrp::FamilyTag(f);
+	int size = FitSize(FONT_TITLE, big ? 40 : 22, t, w - 16, 12);
+	Text(FONT_TITLE, size, x + (w - TextWidth(FONT_TITLE, size, t)) / 2, y + h / 2 - size * 2 / 3, t, c);
+	if (addon)
 	{
-		FillRect(x, y, w, h, Color{18, 12, 10, 255});
-		const char *t = T(nxwad::Tag(g));
-		int size = big ? 40 : 22;
-		Text(FONT_TITLE, size, x + (w - TextWidth(FONT_TITLE, size, t)) / 2, y + h / 2 - size * 2 / 3, t, c);
+		const char *a = "+";
+		int s2 = big ? 48 : 26;
+		Text(FONT_TITLE, s2, x + w - s2, y + 4, a, c);
 	}
 }
 
-// Gameplay mods as small chips, framed in the colour of the game each one is made for.
-int chips(int x, int y, const string &iwad, const vector<string> &mods, bool sel, int maxx)
+int chips(int x, int y, const string &game, const vector<string> &mods, bool sel, int maxx)
 {
 	if (mods.empty())
 		return Text(FONT_BODY, 22, x, y + 4, T("no mods"), C_DIM);
 	int x0 = x;
+	bool blood = family_of(game) == nxgrp::F_BLOOD;
 	for (size_t i = 0; i < mods.size(); i++)
 	{
-		bool warn = mismatch(game_of_mod(mods[i]), iwad);
+		Mod *md = find_mod(mods[i]);
+		bool warn = !md || (md->kind == M_EPISODE && !blood);
 		string m = (warn ? "! " : "") + strip_ext(mods[i]);
 		int w = TextWidth(FONT_MONO, 22, m);
 		if (x + w + 26 > maxx)
@@ -832,7 +661,7 @@ int chips(int x, int y, const string &iwad, const vector<string> &mods, bool sel
 			Text(FONT_MONO, 22, x, y + 3, more, sel ? C_CHIP_SEL : C_CHIP);
 			return x - x0;
 		}
-		Color frame = warn ? C_ERR : game_color(game_of_mod(mods[i]), !sel);
+		Color frame = warn ? C_ERR : family_color(family_of(game), !sel);
 		FillRect(x, y, w + 26, 34, Color{30, 22, 20, 230});
 		FillRect(x, y, 5, 34, frame);
 		Line(x, y, x + w + 26, y, 2, frame);
@@ -856,13 +685,12 @@ void play_slab(int px, int py, const char *label)
 	Text(FONT_TITLE, size, px + 345 - TextWidth(FONT_TITLE, size, label) / 2, py + 592 + (44 - size) / 2, label, Color{255, 240, 220, 255});
 }
 
-// Lines break at spaces, and between any two Chinese or Japanese letters (they have no spaces), but not before the
-// punctuation that must stay with the letter before it. Returns how many lines the text needs; draw = false only counts.
+// Lines break at spaces, and between any two Chinese or Japanese letters, but not before closing punctuation.
 int wrap_text(FontId f, int size, int x, int y, int maxw, int lineh, const string &text, Color c, int maxLines = 4, bool draw = true)
 {
-	struct Word { string s; bool space; };   // space: a space comes before it
+	struct Word { string s; bool space; };
 	vector<Word> words;
-	auto closing = [](uint32_t cp) {   // 、。，．！？：；）」』ー
+	auto closing = [](uint32_t cp) {
 		return cp == 0x3001 || cp == 0x3002 || cp == 0xFF0C || cp == 0xFF0E || cp == 0xFF01 || cp == 0xFF1F ||
 			cp == 0xFF1A || cp == 0xFF1B || cp == 0xFF09 || cp == 0x300D || cp == 0x300F || cp == 0x30FC;
 	};
@@ -901,7 +729,6 @@ int wrap_text(FontId f, int size, int x, int y, int maxw, int lineh, const strin
 	return lines;
 }
 
-// The help texts: the biggest size at which the whole text fits in maxh.
 void wrap_fit(FontId f, int size, int x, int y, int maxw, int maxh, const string &text, Color c)
 {
 	for (; size > 20; size -= 2)
@@ -914,33 +741,13 @@ void panel_options(int px, int py, const LaunchOptions &o, int edit_row)
 	auto label = [&](int y, const char *t) { Text(FONT_TITLE, 20, px + 44, y, T(t), C_LABEL); };
 	label(py, "LAUNCH OPTIONS");
 	struct Row { const char *k; string v; };
-	string flags;
-	if (o.fast) flags += "-fast ";
-	if (o.respawn) flags += "-respawn ";
-	if (o.nomonsters) flags += "-nomonsters ";
 	vector<Row> rows = {
-		{ T("Skill"), T(SKILLS[o.skill]) },
 		{ T("Start map"), o.map.empty() ? string(T("first map")) : o.map },
-		{ T("Fast monsters"), T(o.fast ? "On" : "Off") },
-		{ T("Respawn"), T(o.respawn ? "On" : "Off") },
-		{ T("No monsters"), T(o.nomonsters ? "On" : "Off") },
 		{ T("Extra arguments"), o.extra.empty() ? string(T("none")) : o.extra },
 	};
-	if (edit_row < 0)
-	{
-		// compact summary
-		Text(FONT_BODY, FitSize(FONT_BODY, 26, rows[0].k, 206, 20), px + 44, py + 30, rows[0].k, C_DIM);
-		Text(FONT_MONO, 26, px + 260, py + 30, Ellipsize(FONT_MONO, 26, rows[0].v, 380), C_VALUE);
-		Text(FONT_BODY, FitSize(FONT_BODY, 26, rows[1].k, 206, 20), px + 44, py + 68, rows[1].k, C_DIM);
-		Text(FONT_MONO, 26, px + 260, py + 68, Ellipsize(FONT_MONO, 26, rows[1].v, 380), C_VALUE);
-		Text(FONT_BODY, FitSize(FONT_BODY, 26, T("Extra"), 206, 20), px + 44, py + 106, T("Extra"), C_DIM);
-		string ex = trim(flags + o.extra);
-		Text(FONT_MONO, 26, px + 260, py + 106, Ellipsize(FONT_MONO, 26, ex.empty() ? T("none") : ex, 380), C_VALUE);
-		return;
-	}
 	for (int i = 0; i < int(rows.size()); i++)
 	{
-		int y = py + 34 + i * 46;
+		int y = py + (edit_row < 0 ? 30 + i * 38 : 34 + i * 46);
 		if (i == edit_row) FillRect(px + 30, y - 4, 630, 42, Color{120, 40, 20, 160});
 		Text(FONT_BODY, FitSize(FONT_BODY, 26, rows[i].k, 226, 20), px + 44, y, rows[i].k, i == edit_row ? C_TITLE : C_DIM);
 		Text(FONT_MONO, 26, px + 280, y, Ellipsize(FONT_MONO, 26, rows[i].v, 370), C_VALUE);
@@ -972,132 +779,55 @@ struct Input
 	}
 } input;
 
+const int OPT_ROWS = 2;
 void edit_options(LaunchOptions &o, int row, uint32_t k)
 {
-	bool next = k & (NXB_RIGHT | NXB_A), prev = k & NXB_LEFT;
 	switch (row)
 	{
-	case 0: if (next) o.skill = (o.skill + 1) % 6; if (prev) o.skill = (o.skill + 5) % 6; break;
-	case 1: if (k & NXB_A) ask_text(o.map, "Start map", "E1M1, MAP01, or empty for the first map"); if (k & NXB_Y) o.map.clear(); break;
-	case 2: if (next || prev) o.fast = !o.fast; break;
-	case 3: if (next || prev) o.respawn = !o.respawn; break;
-	case 4: if (next || prev) o.nomonsters = !o.nomonsters; break;
-	case 5: if (k & NXB_A) ask_text(o.extra, "Extra arguments", "For example: +sv_cheats 1 -nomusic +set dmflags 4"); if (k & NXB_Y) o.extra.clear(); break;
+	case 0: if (k & NXB_A) ask_text(o.map, "Start map", "E1M1.MAP, or empty for the first map"); if (k & NXB_Y) o.map.clear(); break;
+	case 1: if (k & NXB_A) ask_text(o.extra, "Extra arguments", "For example: -nomusic +cl_autoaim 0"); if (k & NXB_Y) o.extra.clear(); break;
 	}
 }
 
-
-
 // ----------------------------------------------------------------- screens
-
-struct Camp { bool base; int idx; };   // a campaign: a base game alone, or a level pack
 
 struct State
 {
 	int tab = TAB_PLAY;
 	int rcur = 0, rtop = 0, redit = -1;            // RECENT
-	int step = 0;                                  // PLAY: 0 campaigns, 1 gameplay mods
+	int step = 0;                                  // PLAY: 0 games, 1 add-ons
 	int pcur = 0, ptop = 0;
 	int scur = 0, stop = 0, sedit = -1;
-	vector<Camp> camps;
-	Camp camp{ true, 0 };
 	int game = 0;                                  // index in g_games
 	LaunchOptions opt;
-	bool filter = true;                            // only mods for the chosen base game
 	int editing = -1;                              // combination being changed (RECENT, ZR)
 	int orow = 0;                                  // OPTIONS
 	string message;
-	bool msgErr = false;                           // message in red
-	bool armed = false;                            // warnings need a second press to play
-	bool askMove = false;
+	bool msgErr = false;
+	bool armed = false;
 } S;
 
 const int PX = 1160, PY = 190;                     // side panel
 
-Item &camp_item(const Camp &c) { return c.base ? g_games[c.idx] : g_levels[c.idx]; }
-string camp_title(const Camp &c) { return c.base ? game_short(g_games[c.idx]) : level_title(g_levels[c.idx]); }
-
-int group(nxwad::Game g)
-{
-	switch (g)
-	{
-	case nxwad::G_DOOM1: case nxwad::G_DOOM1_ULT: return 0;
-	case nxwad::G_DOOM2: return 1;
-	case nxwad::G_DOOM_ANY: return 2;
-	case nxwad::G_HERETIC: return 3;
-	case nxwad::G_HEXEN: return 4;
-	case nxwad::G_STRIFE: return 5;
-	case nxwad::G_CHEX: return 6;
-	case nxwad::G_OTHER: return 7;
-	default: return 8;
-	}
-}
-
-// Campaigns grouped by game: each base game first, then its level packs.
-void build_camps()
-{
-	S.camps.clear();
-	for (int i = 0; i < int(g_games.size()); i++) S.camps.push_back({ true, i });
-	for (int i = 0; i < int(g_levels.size()); i++) S.camps.push_back({ false, i });
-	std::stable_sort(S.camps.begin(), S.camps.end(), [](const Camp &a, const Camp &b) {
-		int ga = group(camp_item(a).info.game), gb = group(camp_item(b).info.game);
-		if (ga != gb) return ga < gb;
-		if (a.base != b.base) return a.base;
-		if (a.base && preference(camp_item(a)) != preference(camp_item(b))) return preference(camp_item(a)) < preference(camp_item(b));
-		return strcasecmp(camp_title(a).c_str(), camp_title(b).c_str()) < 0;
-	});
-}
-
-bool combo_is_camp(const Combo &c, const Camp &k)
-{
-	if (k.base) return c.campaign.empty() && strcasecmp(c.iwad.c_str(), g_games[k.idx].name.c_str()) == 0;
-	return strcasecmp(c.campaign.c_str(), g_levels[k.idx].name.c_str()) == 0;
-}
-const Combo *last_combo(const Camp &k)
+const Combo *last_combo(const string &key)
 {
 	const Combo *best = nullptr;
 	for (auto &c : g_combos)
-		if (combo_is_camp(c, k) && (!best || last_played(c) > last_played(*best))) best = &c;
+		if (strcasecmp(c.game.c_str(), key.c_str()) == 0 && (!best || last_played(c) > last_played(*best))) best = &c;
 	return best;
 }
-int game_index(const string &file)
+int game_index(const string &key)
 {
-	for (int i = 0; i < int(g_games.size()); i++) if (strcasecmp(g_games[i].name.c_str(), file.c_str()) == 0) return i;
+	for (int i = 0; i < int(g_games.size()); i++) if (strcasecmp(g_games[i].key.c_str(), key.c_str()) == 0) return i;
 	return -1;
 }
 
-// The base game a level pack runs on: the one used with it before, else the best match.
-int pick_game(const Camp &k, bool *found = nullptr)
+void open_setup(int gi, const Combo *from, int editing)
 {
-	if (found) *found = true;
-	if (k.base) return k.idx;
-	nxwad::Game want = g_levels[k.idx].info.game;
-	if (const Combo *c = last_combo(k))
-	{
-		int i = game_index(c->iwad);
-		if (i >= 0 && nxwad::Compat(want, g_games[i].info.game) != 1) return i;
-	}
-	int best = -1, bestScore = 1000;
-	for (int i = 0; i < int(g_games.size()); i++)
-	{
-		int cp = nxwad::Compat(want, g_games[i].info.game);
-		if (cp == 1) continue;
-		int score = (cp == 2 ? 10 : 0) + preference(g_games[i]) - (g_games[i].name == g_lastGame ? 1 : 0);
-		if (score < bestScore) { bestScore = score; best = i; }
-	}
-	if (found) *found = best >= 0;
-	return best >= 0 ? best : std::max(0, game_index(g_lastGame));
-}
-
-// Opens the gameplay step for a campaign, with the mods used with it last time.
-void open_setup(const Camp &k, const Combo *from, int editing)
-{
-	S.camp = k; S.step = 1; S.scur = S.stop = 0; S.sedit = -1; S.editing = editing;
-	const Combo *src = from ? from : last_combo(k);
+	S.game = gi; S.step = 1; S.scur = S.stop = 0; S.sedit = -1; S.editing = editing;
+	const Combo *src = from ? from : last_combo(g_games[gi].key);
 	S.opt = src ? src->opt : LaunchOptions{};
-	S.game = pick_game(k);
-	if (from) { int gi = game_index(from->iwad); if (gi >= 0) S.game = gi; }
-	vector<Item> ordered;
+	vector<Mod> ordered;
 	for (auto &m : g_mods) m.on = false;
 	if (src)
 		for (auto &name : src->mods)
@@ -1110,8 +840,7 @@ void open_setup(const Camp &k, const Combo *from, int editing)
 Combo setup_combo()
 {
 	Combo c;
-	c.iwad = g_games[S.game].name;
-	if (!S.camp.base) c.campaign = g_levels[S.camp.idx].name;
+	c.game = g_games[S.game].key;
 	for (auto &m : g_mods) if (m.on) c.mods.push_back(m.name);
 	c.opt = S.opt;
 	return c;
@@ -1119,19 +848,17 @@ Combo setup_combo()
 
 string check_combo(const Combo &c)
 {
-	if (!find_game(c.iwad)) return F("Missing base game: {0}", { c.iwad });
-	if (!c.campaign.empty() && !find_level(c.campaign)) return F("Missing levels: {0}", { c.campaign });
+	if (!find_game(c.game)) return F("Missing base game: {0}", { combo_title(c) });
 	string missing;
 	for (auto &m : c.mods) if (!find_mod(m)) missing += m + "  ";
 	return missing.empty() ? "" : F("Missing mods: {0}", { missing });
 }
 
-// Plays a combination. A combination with warnings needs a second press.
 bool play(const Combo &want, int editing, vector<string> &args, const char *again)
 {
 	string err = check_combo(want);
 	if (!err.empty()) { S.message = err; S.msgErr = true; return false; }
-	if (!mismatch_text(want).empty() && !S.armed)
+	if (!mismatch_text(want.mods, want.game).empty() && !S.armed)
 	{
 		S.armed = true;
 		S.message = F("Some parts are made for another game. Press {0} again to play anyway.", { again });
@@ -1156,51 +883,27 @@ void list_position(int cur, int n, int y)
 	Text(FONT_MONO, 22, 1060 - TextWidth(FONT_MONO, 22, pos), y, pos, C_DIM);
 }
 
-// ----------------------------------------------------------------- folders screen
-
-void screen_moves(uint32_t k)
+// What a game card says under its name.
+string game_line(const Game &g)
 {
-	Blit(art.panel, 615, 190);
-	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 46, T("Let's tidy up your library"), 600, 30), 660, 222, T("Let's tidy up your library"), C_TITLE);
-	Line(660, 300, 1260, 300, 2, C_LINE);
-	static const char *why[] = { "is a base game: goes to games/", "has levels: goes to levels/", "is a gameplay mod: goes to mods/" };
-	int y = 320;
-	for (size_t i = 0; i < g_moves.size() && i < 8; i++)
-	{
-		const Move &m = g_moves[i];
-		Text(FONT_MONO, 24, 660, y, Ellipsize(FONT_MONO, 24, m.fromDir + m.name, 600), C_VALUE);
-		Text(FONT_BODY, 22, 680, y + 30, Ellipsize(FONT_BODY, 22, T(why[m.to]), 580), C_DIM);
-		y += 62;
-	}
-	if (g_moves.size() > 8) Text(FONT_BODY, 22, 660, y, F("+ {0} more", { std::to_string(g_moves.size() - 8) }), C_DIM);
-	Text(FONT_BODY, 22, 660, 806, Ellipsize(FONT_BODY, 22, T("B keeps them where they are; it won't ask again."), 600), C_DIM);
-	Text(FONT_BODY, 24, 660, 836, Ellipsize(FONT_BODY, 24, T("A moves each one to its folder."), 600), C_TEXT);
-	footer({ { "A", "Move them" }, { "B", "Leave them" } });
-	if (k & NXB_A)
-	{
-		S.message = move_files(&S.msgErr);
-		scan_library(); load_combos(); build_camps();
-		S.askMove = false; S.step = 0; S.pcur = S.ptop = 0;
-	}
-	else if (k & NXB_B)
-	{
-		for (auto &m : g_moves) g_keep.insert(m.fromDir + m.name);
-		save_global();
-		S.askMove = false;
-	}
+	string line = F("Folder: {0}", { g.folderName });
+	if (g.e.guessed) line += "  \xC2\xB7  " + string(T("Not recognized: Raze will decide"));
+	else if (g.e.addon) line += "  \xC2\xB7  " + (g.e.missingBase ? F("Needs {0} in the same folder", { nxgrp::FamilyName(g.e.family) })
+		: F("Add-on for {0}", { nxgrp::FamilyName(g.e.family) }));
+	return line;
 }
 
 void screen_no_games(uint32_t k)
 {
 	Blit(art.panel, 615, 220);
-	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 54, T("No base game found"), 600, 34), 660, 256, T("No base game found"), C_TITLE);
+	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 54, T("No game found"), 600, 34), 660, 256, T("No game found"), C_TITLE);
 	int y = 350;
-	for (const char *l : { "Copy your base games (IWADs) to", "sdmc:/switch/uzdoom/games/", "",
-		"DOOM.WAD, DOOM2.WAD, PLUTONIA.WAD, TNT.WAD,", "HERETIC.WAD, HEXEN.WAD, freedoom1.wad...", "",
-		"Level packs go in levels/, gameplay mods in mods/." })
+	for (const char *l : { "Copy each game into its own folder in", NX_ROOT "games/", "",
+		"Blood, Duke Nukem 3D, Shadow Warrior,", "Redneck Rampage, Exhumed / PowerSlave, NAM...", "",
+		"Add-ons, maps and episodes go in mods/." })
 	{ Text(FONT_BODY, FitSize(FONT_BODY, 28, T(l), 600, 20), 660, y, T(l), C_TEXT); y += 40; }
 	footer({ { "Y", "Scan again" }, { "minus", "Exit" } });
-	if (k & NXB_Y) { scan_library(); load_combos(); build_camps(); S.askMove = !g_moves.empty(); }
+	if (k & NXB_Y) { scan_library(); load_combos(); }
 }
 
 // ----------------------------------------------------------------- RECENT
@@ -1220,8 +923,8 @@ bool screen_recent(uint32_t k, vector<string> &args)
 	Combo &c = g_combos[S.rcur];
 	if (S.redit >= 0)
 	{
-		if (k & NXB_UP) S.redit = (S.redit + 5) % 6;
-		if (k & NXB_DOWN) S.redit = (S.redit + 1) % 6;
+		if (k & NXB_UP) S.redit = (S.redit + OPT_ROWS - 1) % OPT_ROWS;
+		if (k & NXB_DOWN) S.redit = (S.redit + 1) % OPT_ROWS;
 		edit_options(c.opt, S.redit, k);
 		if (k & NXB_B) { save_combo(c); S.redit = -1; S.message = T("Launch options saved"); }
 	}
@@ -1250,12 +953,9 @@ bool screen_recent(uint32_t k, vector<string> &args)
 			for (int i = 0; i < int(g_combos.size()); i++) if (g_combos[i].name == keep) S.rcur = i;
 			return false;
 		}
-		if (k & NXB_ZR)
+		if ((k & NXB_ZR) && game_index(c.game) >= 0)
 		{
-			Camp kc{ true, std::max(0, game_index(c.iwad)) };
-			if (!c.campaign.empty())
-				for (int i = 0; i < int(g_levels.size()); i++) if (strcasecmp(g_levels[i].name.c_str(), c.campaign.c_str()) == 0) kc = { false, i };
-			open_setup(kc, &c, S.rcur);
+			open_setup(game_index(c.game), &c, S.rcur);
 			S.tab = TAB_PLAY;
 			return false;
 		}
@@ -1269,19 +969,18 @@ bool screen_recent(uint32_t k, vector<string> &args)
 		Combo &q = g_combos[i];
 		bool sel = i == S.rcur;
 		card_back(y, sel);
-		Item *thumb = q.campaign.empty() ? find_game(q.iwad) : find_level(q.campaign);
-		draw_thumb(thumb, 92, y + 8, false);
+		Game *g = find_game(q.game);
+		nxgrp::Family fam = g ? g->e.family : nxgrp::F_UNKNOWN;
+		draw_thumb(fam, g && g->e.addon, 92, y + 8, false);
 		int right = 1060;
 		string t = fmt_time(play_time(q));
 		Text(FONT_MONO, 22, right - TextWidth(FONT_MONO, 22, t), y + 18, t, Color{150, 130, 115, 255});
 		int nameMax = 1060 - 280 - TextWidth(FONT_MONO, 22, t) - 20;
 		if (q.favorite) label_chip(right, y + 48, T("FAVORITE"), Color{240, 200, 90, 255});
 		Text(FONT_GOTHIC, 42, 280, y + 12, Ellipsize(FONT_GOTHIC, 42, q.name, nameMax), sel ? C_TITLE : Color{220, 210, 200, 255});
-		nxwad::Game cg = thumb ? thumb->info.game : nxwad::G_UNKNOWN;
-		bool cw = !q.campaign.empty() && thumb && mismatch(cg, q.iwad);
-		int w = Text(FONT_BODY, 24, 282, y + 86, Ellipsize(FONT_BODY, 24, (cw ? "! " : "") + combo_campaign_title(q), 260),
-			cw ? C_ERR : game_color(cg, !sel));
-		chips(282 + w + 20, y + 84, q.iwad, q.mods, sel, 1060);
+		int w = Text(FONT_BODY, 24, 282, y + 86, Ellipsize(FONT_BODY, 24, (g ? "" : "! ") + combo_title(q), 300),
+			g ? family_color(fam, !sel) : C_ERR);
+		chips(282 + w + 20, y + 84, q.game, q.mods, sel, 1060);
 		y += 168;
 	}
 	list_position(S.rcur, n, 878);
@@ -1291,26 +990,18 @@ bool screen_recent(uint32_t k, vector<string> &args)
 	Line(PX + 44, PY + 112, PX + 646, PY + 112, 2, C_LINE);
 	if (S.redit < 0)
 	{
-		Item *g = find_game(c.iwad);
+		Game *g = find_game(c.game);
 		Text(FONT_TITLE, 20, PX + 44, PY + 128, T("BASE GAME"), C_LABEL);
-		Text(FONT_BODY, 26, PX + 44, PY + 152, Ellipsize(FONT_BODY, 26, g ? game_full(*g) : F("{0} (missing)", { c.iwad }), 600),
-			g ? game_color(g->info.game) : C_ERR);
-		Text(FONT_TITLE, 20, PX + 44, PY + 194, T("LEVELS"), C_LABEL);
-		if (c.campaign.empty()) Text(FONT_BODY, 26, PX + 44, PY + 218, T("The base game's own"), C_DIM);
-		else
-		{
-			Item *l = find_level(c.campaign);
-			string t = !l ? F("{0} (missing)", { c.campaign }) : l->info.maps ? N("{1}  ({0} map)|{1}  ({0} maps)", l->info.maps, { level_title(*l) }) : level_title(*l);
-			bool warn = !l || mismatch(l->info.game, c.iwad);
-			Text(FONT_BODY, 26, PX + 44, PY + 218, Ellipsize(FONT_BODY, 26, t, 600), warn ? C_ERR : game_color(l->info.game));
-		}
+		Text(FONT_BODY, 26, PX + 44, PY + 152, Ellipsize(FONT_BODY, 26, g ? game_title(*g) : F("{0} (missing)", { combo_title(c) }), 600),
+			g ? family_color(g->e.family) : C_ERR);
+		if (g) Text(FONT_BODY, 22, PX + 44, PY + 188, Ellipsize(FONT_BODY, 22, game_line(*g), 600), C_DIM);
 		Text(FONT_TITLE, 20, PX + 44, PY + 260, T("GAMEPLAY MODS"), C_LABEL);
 		if (c.mods.empty()) Text(FONT_BODY, 26, PX + 44, PY + 286, Ellipsize(FONT_BODY, 26, T("None: the game as it was made"), 600), C_DIM);
 		for (int j = 0; j < int(c.mods.size()) && j < 3; j++)
 		{
-			bool warn = mismatch(game_of_mod(c.mods[j]), c.iwad) || !find_mod(c.mods[j]);
+			bool warn = !find_mod(c.mods[j]);
 			string t = (j == 2 && c.mods.size() > 3) ? F("+ {0} more", { std::to_string(c.mods.size() - 2) }) : c.mods[j];
-			Text(FONT_TITLE, 24, PX + 44, PY + 286 + j * 36, std::to_string(j + 1), warn ? C_ERR : game_color(game_of_mod(c.mods[j])));
+			Text(FONT_TITLE, 24, PX + 44, PY + 286 + j * 36, std::to_string(j + 1), warn ? C_ERR : C_EMBER);
 			Text(FONT_BODY, 26, PX + 80, PY + 286 + j * 36, Ellipsize(FONT_BODY, 26, t, 560), warn ? C_ERR : C_TEXT);
 		}
 		panel_options(PX, PY + 410, c.opt, -1);
@@ -1319,7 +1010,7 @@ bool screen_recent(uint32_t k, vector<string> &args)
 		play_slab(PX, PY, "PLAY");
 		footer({ { "A", "Play" }, { "X", c.favorite ? "Unfavorite" : "Favorite" }, { "Y", "Launch options" },
 			{ "ZR", "Change mods" }, { "minus", "Exit" } });
-		bottom_warning(mismatch_text(c).empty() ? tc_text(c) : mismatch_text(c));
+		bottom_warning(mismatch_text(c.mods, c.game));
 	}
 	else
 	{
@@ -1331,26 +1022,21 @@ bool screen_recent(uint32_t k, vector<string> &args)
 	return false;
 }
 
-// ----------------------------------------------------------------- PLAY, step 1: campaign
+// ----------------------------------------------------------------- PLAY, step 1: game
 
-bool screen_campaigns(uint32_t k, vector<string> &args)
+bool screen_games(uint32_t k, vector<string> &args)
 {
-	int n = int(S.camps.size());
+	int n = int(g_games.size());
 	if (S.pcur >= n) S.pcur = n - 1;
-	const Camp &cc = S.camps[S.pcur];
 	if (k & NXB_UP) S.pcur = (S.pcur + n - 1) % n;
 	if (k & NXB_DOWN) S.pcur = (S.pcur + 1) % n;
-	if (k & NXB_A) { open_setup(S.camps[S.pcur], nullptr, -1); return false; }
+	const Game &cg = g_games[S.pcur];
+	if (k & NXB_A) { open_setup(S.pcur, nullptr, -1); return false; }
 	if (k & NXB_PLUS)
 	{
-		const Combo *last = last_combo(cc);
+		const Combo *last = last_combo(cg.key);
 		Combo c;
-		if (last) c = *last;
-		else
-		{
-			c.iwad = g_games[pick_game(cc)].name;
-			if (!cc.base) c.campaign = g_levels[cc.idx].name;
-		}
+		if (last) c = *last; else c.game = cg.key;
 		if (play(c, -1, args, "+")) return true;
 	}
 	if (S.pcur < S.ptop) S.ptop = S.pcur;
@@ -1359,18 +1045,14 @@ bool screen_campaigns(uint32_t k, vector<string> &args)
 	int y = 200;
 	for (int i = S.ptop; i < n && i < S.ptop + 4; i++)
 	{
-		const Camp &c = S.camps[i];
-		Item &it = camp_item(c);
+		const Game &g = g_games[i];
 		bool sel = i == S.pcur;
 		card_back(y, sel);
-		draw_thumb(&it, 92, y + 8, false);
-		tag_chip(1060, y + 14, it.info.game, false);
-		Text(FONT_GOTHIC, 42, 280, y + 12, Ellipsize(FONT_GOTHIC, 42, camp_title(c), 600), sel ? C_TITLE : Color{220, 210, 200, 255});
-		string line = c.base ? T("Base game") : it.info.game == nxwad::G_UNKNOWN ? T("For any game") : F("For {0}", { need_name(it.info.game) });
-		if (it.info.maps) line += "  \xC2\xB7  " + N("{0} map|{0} maps", it.info.maps);
-		if (it.info.tc) line += string("  \xC2\xB7  ") + T("total conversion");
-		Text(FONT_BODY, 24, 282, y + 66, Ellipsize(FONT_BODY, 24, line, 770), game_color(it.info.game, !sel));
-		const Combo *last = last_combo(c);
+		draw_thumb(g.e.family, g.e.addon, 92, y + 8, false);
+		tag_chip(1060, y + 14, g.e.family, g.e.missingBase);
+		Text(FONT_GOTHIC, 42, 280, y + 12, Ellipsize(FONT_GOTHIC, 42, game_title(g), 600), sel ? C_TITLE : Color{220, 210, 200, 255});
+		Text(FONT_BODY, 24, 282, y + 66, Ellipsize(FONT_BODY, 24, game_line(g), 770), g.e.missingBase ? C_ERR : family_color(g.e.family, !sel));
+		const Combo *last = last_combo(g.key);
 		string l2 = T("Not played yet");
 		if (last)
 		{
@@ -1384,60 +1066,40 @@ bool screen_campaigns(uint32_t k, vector<string> &args)
 	}
 	list_position(S.pcur, n, 878);
 
-	Item &it = camp_item(cc);
-	bool found;
-	int gi = pick_game(cc, &found);
 	Blit(art.panel, PX, PY);
-	Text(FONT_GOTHIC, 50, PX + 44, PY + 30, Ellipsize(FONT_GOTHIC, 50, camp_title(cc), 600), C_TITLE);
+	Text(FONT_GOTHIC, 50, PX + 44, PY + 30, Ellipsize(FONT_GOTHIC, 50, game_title(cg), 600), C_TITLE);
 	Line(PX + 44, PY + 104, PX + 646, PY + 104, 2, C_LINE);
-	draw_thumb(&it, PX + 145, PY + 124, true);
-	if (cc.base) Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, F("Base game: {0}", { it.name }), 600), game_color(it.info.game));
-	else if (found) Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, F("Runs on {0}", { game_full(g_games[gi]) }), 600), game_color(g_games[gi].info.game));
-	else Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, F("Needs {0}: copy it to games/", { need_name(it.info.game) }), 600), C_ERR);
-	if (it.info.tc)
-		wrap_text(FONT_BODY, 22, PX + 44, PY + 476, 600, 28, T("Has its own weapons and monsters: gameplay mods may break it."), C_VALUE, 2);
-	else if (const Combo *last = last_combo(cc); last && play_time(*last) > 0)
+	draw_thumb(cg.e.family, cg.e.addon, PX + 145, PY + 124, true);
+	Text(FONT_BODY, 24, PX + 44, PY + 440, Ellipsize(FONT_BODY, 24, game_line(cg), 600), cg.e.missingBase ? C_ERR : family_color(cg.e.family));
+	if (const Combo *last = last_combo(cg.key); last && play_time(*last) > 0)
 		Text(FONT_BODY, 22, PX + 44, PY + 476, Ellipsize(FONT_BODY, 22, F("Played {0} with the last setup", { fmt_time(play_time(*last)) }), 600), C_DIM);
 	play_slab(PX, PY, "CHOOSE MODS");
 	footer({ { "A", "Choose mods" }, { "plus", "Play now" }, { "minus", "Exit" } });
 	return false;
 }
 
-// ----------------------------------------------------------------- PLAY, step 2: gameplay mods
+// ----------------------------------------------------------------- PLAY, step 2: add-ons
 
 bool screen_setup(uint32_t k, vector<string> &args)
 {
-	auto visible = [&]() {
-		vector<int> v;
-		nxwad::Game ig = g_games[S.game].info.game;
-		for (int i = 0; i < int(g_mods.size()); i++)
-			if (!S.filter || g_mods[i].on || nxwad::Compat(g_mods[i].info.game, ig) != 1) v.push_back(i);
-		return v;
-	};
-	vector<int> vis = visible();
-	int n = 1 + int(vis.size());
+	int n = int(g_mods.size());
 	if (S.sedit >= 0)
 	{
-		if (k & NXB_UP) S.sedit = (S.sedit + 5) % 6;
-		if (k & NXB_DOWN) S.sedit = (S.sedit + 1) % 6;
+		if (k & NXB_UP) S.sedit = (S.sedit + OPT_ROWS - 1) % OPT_ROWS;
+		if (k & NXB_DOWN) S.sedit = (S.sedit + 1) % OPT_ROWS;
 		edit_options(S.opt, S.sedit, k);
 		if (k & NXB_B) S.sedit = -1;
 	}
 	else
 	{
 		if (k & NXB_B) { S.step = 0; return false; }
-		if (k & NXB_UP) S.scur = (S.scur + n - 1) % n;
-		if (k & NXB_DOWN) S.scur = (S.scur + 1) % n;
-		if (S.scur == 0 && (k & (NXB_LEFT | NXB_RIGHT | NXB_A)))
-			S.game = (S.game + ((k & NXB_LEFT) ? int(g_games.size()) - 1 : 1)) % int(g_games.size());
-		if (S.scur > 0 && (k & NXB_A)) g_mods[vis[S.scur - 1]].on = !g_mods[vis[S.scur - 1]].on;
-		if (S.scur > 1 && (k & NXB_Y)) { std::swap(g_mods[vis[S.scur - 1]], g_mods[vis[S.scur - 2]]); S.scur--; }
-		if (k & NXB_ZL) S.filter = !S.filter;
+		if (n && (k & NXB_UP)) S.scur = (S.scur + n - 1) % n;
+		if (n && (k & NXB_DOWN)) S.scur = (S.scur + 1) % n;
+		if (n && (k & NXB_A)) g_mods[S.scur].on = !g_mods[S.scur].on;
+		if (S.scur > 0 && (k & NXB_Y)) { std::swap(g_mods[S.scur], g_mods[S.scur - 1]); S.scur--; }
 		if (k & NXB_ZR) S.sedit = 0;
 	}
-	vis = visible();
-	n = 1 + int(vis.size());
-	if (S.scur >= n) S.scur = n - 1;
+	if (S.scur >= n) S.scur = n > 0 ? n - 1 : 0;
 
 	Combo want = setup_combo();
 	if (S.sedit < 0 && (k & NXB_PLUS) && play(want, S.editing, args, "+")) return true;
@@ -1460,7 +1122,7 @@ bool screen_setup(uint32_t k, vector<string> &args)
 			}
 			else
 			{
-				existing->iwad = want.iwad; existing->campaign = want.campaign; existing->mods = want.mods; existing->opt = want.opt;
+				existing->game = want.game; existing->mods = want.mods; existing->opt = want.opt;
 				if (trim(name) != existing->name) rename_combo(*existing, name);
 				existing->favorite = true;
 				save_combo(*existing);
@@ -1471,56 +1133,49 @@ bool screen_setup(uint32_t k, vector<string> &args)
 		}
 	}
 
-	const int ROWS = 9;
+	const int ROWS = 10;
 	if (S.scur < S.stop) S.stop = S.scur;
-	if (S.scur >= std::max(S.stop, 1) + ROWS) S.stop = S.scur - ROWS + 1;
-	Item &g = g_games[S.game];
-	nxwad::Game ig = g.info.game;
-	Item *lvl = S.camp.base ? nullptr : &g_levels[S.camp.idx];
+	if (S.scur >= S.stop + ROWS) S.stop = S.scur - ROWS + 1;
+	Game &g = g_games[S.game];
+	bool blood = g.e.family == nxgrp::F_BLOOD;
 
 	{
-		string pos = S.filter ? N("{1} of {0} mod|{1} of {0} mods", long(g_mods.size()), { std::to_string(vis.size()) })
-			: N("{0} mod|{0} mods", long(vis.size()));
+		string pos = N("{0} mod|{0} mods", long(n));
 		Text(FONT_MONO, 22, 1080 - TextWidth(FONT_MONO, 22, pos), 150, pos, C_DIM);
 	}
 	int y = 196;
-	if (S.scur == 0) Blit(art.row_sel, 30, y - 40); else Blit(art.row, 70, y);
-	FillRect(72, y + 2, 6, 58, game_color(ig));
-	Text(FONT_TITLE, FitSize(FONT_TITLE, 24, T("BASE GAME"), 190, 16), 100, y + 16, T("BASE GAME"), C_LABEL);
-	Text(FONT_GOTHIC, 34, 300, y + 10, Ellipsize(FONT_GOTHIC, 34, "< " + game_full(g) + " >", 620), S.scur == 0 ? C_TITLE : C_TEXT);
-	tag_chip(1080, y + 15, ig, lvl && mismatch(lvl->info.game, g.name));
-	y += 82;
-	if (g_mods.empty()) Text(FONT_BODY, 28, 110, y + 10, Ellipsize(FONT_BODY, 28, F("No gameplay mods in {0}", { "sdmc:/switch/uzdoom/mods/" }), 960), C_DIM);
-	else if (vis.empty()) Text(FONT_BODY, 28, 110, y + 10, Ellipsize(FONT_BODY, 28, T("No mods for this game. ZL shows all of them."), 960), C_DIM);
+	if (g_mods.empty()) Text(FONT_BODY, 28, 110, y + 10, Ellipsize(FONT_BODY, 28, F("No gameplay mods in {0}", { NX_ROOT "mods/" }), 960), C_DIM);
 	int shown = 0;
-	for (int i = std::max(S.stop, 1); i < n && shown < ROWS; i++, shown++)
+	for (int i = S.stop; i < n && shown < ROWS; i++, shown++)
 	{
-		const Item &m = g_mods[vis[i - 1]];
-		bool sel = i == S.scur;
-		bool warn = nxwad::Compat(m.info.game, ig) == 1;
+		const Mod &m = g_mods[i];
+		bool sel = i == S.scur && S.sedit < 0;
+		bool warn = m.kind == M_EPISODE && !blood;
 		if (sel) Blit(art.row_sel, 30, y - 40); else Blit(art.row, 70, y);
-		FillRect(72, y + 2, 6, 58, warn ? C_ERR : game_color(m.info.game, !sel));
+		FillRect(72, y + 2, 6, 58, warn ? C_ERR : family_color(g.e.family, !sel));
 		Blit(m.on ? art.check1 : art.check0, 96, y + 11);
 		Text(FONT_BODY, 30, 156, y + 10, Ellipsize(FONT_BODY, 30, m.name, 600), warn && !sel ? C_DIM : sel ? C_TITLE : C_TEXT);
-		if (m.folder) Text(FONT_MONO, 20, 770, y + 18, T("folder"), C_DIM);
-		tag_chip(1080, y + 15, m.info.game, warn);
+		const char *kind = m.kind == M_EPISODE ? "episode" : m.kind == M_MAP ? "map file" : m.folder ? "folder" : "";
+		if (*kind)
+		{
+			string kt = m.kind == M_EPISODE ? F("Episode ({0})", { m.ini }) : string(T(kind));
+			Text(FONT_MONO, 20, 1080 - TextWidth(FONT_MONO, 20, kt), y + 18, kt, warn ? C_ERR : C_DIM);
+		}
 		y += 68;
 	}
 
 	Blit(art.panel, PX, PY);
-	Text(FONT_GOTHIC, 54, PX + 44, PY + 30, Ellipsize(FONT_GOTHIC, 54, lvl ? level_title(*lvl) : game_short(g), 600), C_TITLE);
+	Text(FONT_GOTHIC, 54, PX + 44, PY + 30, Ellipsize(FONT_GOTHIC, 54, game_title(g), 600), C_TITLE);
 	Line(PX + 44, PY + 112, PX + 646, PY + 112, 2, C_LINE);
 	if (S.sedit < 0)
 	{
 		Text(FONT_TITLE, 20, PX + 44, PY + 132, T("LOAD ORDER"), C_LABEL);
 		struct Row { string num, text; Color c; };
 		vector<Row> rows;
-		rows.push_back({ "", game_full(g), game_color(ig) });
-		if (lvl) rows.push_back({ "", lvl->info.maps ? N("{1}  ({0} map)|{1}  ({0} maps)", lvl->info.maps, { level_title(*lvl) }) : level_title(*lvl),
-			mismatch(lvl->info.game, g.name) ? C_ERR : game_color(lvl->info.game) });
+		rows.push_back({ "", game_title(g), family_color(g.e.family) });
 		int num = 1;
 		for (auto &m : g_mods)
-			if (m.on) rows.push_back({ std::to_string(num++), m.name, nxwad::Compat(m.info.game, ig) == 1 ? C_ERR : C_TEXT });
+			if (m.on) rows.push_back({ std::to_string(num++), m.name, (m.kind == M_EPISODE && !blood) ? C_ERR : C_TEXT });
 		for (int j = 0; j < int(rows.size()) && j < 7; j++)
 		{
 			int yy = PY + 160 + j * 34;
@@ -1530,10 +1185,8 @@ bool screen_setup(uint32_t k, vector<string> &args)
 		}
 		panel_options(PX, PY + 410, S.opt, -1);
 		play_slab(PX, PY, "PLAY");
-		footer({ { "A", "Toggle" }, { "Y", "Move up" }, { "ZL", S.filter ? "Show all" : "This game only" },
-			{ "ZR", "Options" }, { "X", "Favorite" }, { "plus", "Play" }, { "B", "Back" } });
-		string w = mismatch_text(want);
-		bottom_warning(w.empty() ? tc_text(want) : w);
+		footer({ { "A", "Toggle" }, { "Y", "Move up" }, { "ZR", "Options" }, { "X", "Favorite" }, { "plus", "Play" }, { "B", "Back" } });
+		bottom_warning(mismatch_text(want.mods, want.game));
 	}
 	else
 	{
@@ -1556,7 +1209,6 @@ void screen_options(uint32_t k)
 	{
 		if (S.orow == 0)
 		{
-			// Auto, then each language: the screens change at once, the game follows at its next start.
 			g_global.lang = (g_global.lang + 1 + NXL_COUNT + 1 + d) % (NXL_COUNT + 1) - 1;
 			nxi18n_set(g_global.lang);
 			apply_cjk_style();
@@ -1573,7 +1225,6 @@ void screen_options(uint32_t k)
 	string lang = g_global.lang == NXL_AUTO ? F("Auto ({0})", { nxi18n_name(nxi18n_console()) }) : string(nxi18n_name(g_global.lang));
 	struct Opt { string name; string value; string help; bool off; };
 	Opt opts[N] = {
-		// "Language" also in English, so that someone who picked a language they can't read finds the way back.
 		{ nxi18n_lang() == NXL_EN ? string("Language") : string(T("Language")) + " / Language", lang,
 			T("Auto follows the console's language. The game's own menus follow it too, unless you pick a language in the game's menu (Options > Miscellaneous > Language)."), false },
 		{ T("Video and gyro"), T(SOURCES[g_global.source]), T(game
@@ -1582,7 +1233,7 @@ void screen_options(uint32_t k)
 		{ T("Frame rate"), game ? IN_GAME : T(FPS[g_global.fps]), T("120 fps uses the console screen's 120 Hz with VRR. 40/30 saves battery."), game },
 		{ T("TV resolution"), game ? IN_GAME : T(TVRES[g_global.tvres]), T("Used when docked. 4K looks sharpest; 1440p or 1080p leaves room for heavy mods."), game },
 		{ T("Gyro aiming"), game ? IN_GAME : T(GYRO[g_global.gyro]), T("Fine tune sensitivity in game: Options > Switch."), game },
-		{ T("Logging"), T(LOGS[g_global.log]), T("Normal keeps uzdoom.log and uzdoom-err.log, plus the last three sessions in logs/. Verbose adds audio and engine detail for bug reports. Off writes nothing except a crash report, and takes effect the next time you open UZDoom."), false },
+		{ T("Logging"), T(LOGS[g_global.log]), T("Normal keeps raze.log and raze-err.log, plus the last three sessions in logs/. Verbose adds audio and engine detail for bug reports. Off writes nothing except a crash report, and takes effect the next time you open the program."), false },
 	};
 	static int top = 0;
 	if (S.orow < top) top = S.orow;
@@ -1606,7 +1257,7 @@ void screen_options(uint32_t k)
 		: opts[S.orow].help;
 	wrap_fit(FONT_BODY, 28, PX + 44, PY + 140, 600, 320, help, C_TEXT);
 	Text(FONT_TITLE, 20, PX + 44, PY + 470, T("CREDITS"), C_LABEL);
-	Text(FONT_BODY, 22, PX + 44, PY + 500, Ellipsize(FONT_BODY, 22, T("UZDoom by the UZDoom Team (GPLv3). Logo CC BY-SA 4.0."), 600), C_DIM);
+	Text(FONT_BODY, 22, PX + 44, PY + 500, Ellipsize(FONT_BODY, 22, T("Raze by Christoph Oelckers and the ZDoom team (GPL v2 and BUILD licence)."), 600), C_DIM);
 	Text(FONT_BODY, 22, PX + 44, PY + 530, Ellipsize(FONT_BODY, 22, T("Fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (OFL)."), 600), C_DIM);
 	Text(FONT_BODY, 22, PX + 44, PY + 560, Ellipsize(FONT_BODY, 22, F("{0} port built on {1}.", { NX_SYSTEM_NAME, T(NX_PORT_LIBS) }), 600), C_DIM);
 	if (opts[S.orow].off) footer({ { "L", "Tabs" }, { "minus", "Exit" } });
@@ -1631,7 +1282,7 @@ bool NX_RunLauncher(vector<string> &args)
 	nxhal_input_init();
 	if (!Init(ASSETS.c_str()))
 	{
-		// No graphics: play the most recent combination, or the first base game.
+		// No graphics: play the most recent combination, or the first game.
 		nxhal_log("launcher: graphics failed, using the last combination\n");
 		Shutdown();
 		load_global(); scan_library(); load_combos();
@@ -1639,23 +1290,20 @@ bool NX_RunLauncher(vector<string> &args)
 		Combo c;
 		long best = -1;
 		for (auto &o : g_combos) if (last_played(o) > best && check_combo(o).empty()) { best = last_played(o); c = o; }
-		if (best < 0) { c = Combo{}; c.iwad = g_games[0].name; Combo &r = remember(c, -1); c = r; }
+		if (best < 0) { c = Combo{}; c.game = g_games[0].key; Combo &r = remember(c, -1); c = r; }
 		return build_args(c, args).empty();
 	}
 	load_art();
-	load_global();   // the language first
-	// The first look at big files can take a moment; later starts use the cache.
+	load_global();
 	BeginFrame();
 	draw_frame(TAB_PLAY);
-	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 46, T("Reading your games, levels and mods..."), 1700, 30), 110, 230, T("Reading your games, levels and mods..."), C_TITLE);
+	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 46, T("Reading your games and mods..."), 1700, 30), 110, 230, T("Reading your games and mods..."), C_TITLE);
 	EndFrame();
 	S = State{};
 	load_global();
 	scan_library();
 	load_combos();
-	build_camps();
 	S.tab = g_combos.empty() ? TAB_PLAY : TAB_RECENT;
-	S.askMove = !g_moves.empty();
 
 	bool result = false;
 	while (nxhal_applet_loop())
@@ -1667,7 +1315,6 @@ bool NX_RunLauncher(vector<string> &args)
 			S.armed = false;
 		if (k) { S.message.clear(); S.msgErr = false; }
 
-		if (S.askMove) { screen_moves(k); EndFrame(); continue; }
 		if (g_games.empty())
 		{
 			screen_no_games(k);
@@ -1681,7 +1328,7 @@ bool NX_RunLauncher(vector<string> &args)
 
 		bool go = false;
 		if (S.tab == TAB_RECENT) go = screen_recent(k, args);
-		else if (S.tab == TAB_PLAY) go = S.step == 0 ? screen_campaigns(k, args) : screen_setup(k, args);
+		else if (S.tab == TAB_PLAY) go = S.step == 0 ? screen_games(k, args) : screen_setup(k, args);
 		else screen_options(k);
 
 		if (!S.message.empty())
@@ -1692,6 +1339,6 @@ bool NX_RunLauncher(vector<string> &args)
 
 	Shutdown();
 	art = Art{};
-	g_games.clear(); g_levels.clear(); g_mods.clear();
+	g_games.clear(); g_mods.clear();
 	return result;
 }
