@@ -45,20 +45,20 @@ list(TRANSFORM SOURCES PREPEND "${Q}/")
 file(GLOB SHADER_C "${GEN_C}/shaders/*.c")
 list(APPEND SOURCES ${SHADER_C} "${GEN_C}/embedded_pak.c")
 
-add_executable(quake.elf ${SOURCES})
-target_include_directories(quake.elf PRIVATE "${Q}" "${Q}/third_party/mimalloc" "${SDL2_DIR}/include/SDL2" "${VORBIS_DIR}/include")
-target_compile_definitions(quake.elf PRIVATE NDEBUG _FILE_OFFSET_BITS=64 USE_CODEC_WAVE USE_CODEC_VORBIS USE_CODEC_UMX)
+add_executable(quake ${SOURCES})   # quake.elf (the toolchain adds .elf)
+target_include_directories(quake PRIVATE "${Q}" "${Q}/third_party/mimalloc" "${SDL2_DIR}/include/SDL2" "${VORBIS_DIR}/include")
+target_compile_definitions(quake PRIVATE NDEBUG _FILE_OFFSET_BITS=64 USE_CODEC_WAVE USE_CODEC_VORBIS USE_CODEC_UMX)
 set_source_files_properties(${SHADER_C} "${GEN_C}/embedded_pak.c" PROPERTIES COMPILE_OPTIONS "-w")
-target_compile_options(quake.elf PRIVATE
-	$<$<COMPILE_LANGUAGE:C>:-std=gnu11 -O3 -g -fno-omit-frame-pointer -Wall -Wno-trigraphs -Wno-unused-function -fno-common>
-	$<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17 -O2 -g -Wall -fno-rtti -fno-exceptions>)
+set(Q_CFLAGS -std=gnu11 -O3 -g -fno-omit-frame-pointer -Wall -Wno-trigraphs -Wno-unused-function -fno-common)
+set(Q_CXXFLAGS -std=gnu++17 -O2 -g -Wall -fno-rtti -fno-exceptions)
+target_compile_options(quake PRIVATE "$<$<COMPILE_LANGUAGE:C>:${Q_CFLAGS}>" "$<$<COMPILE_LANGUAGE:CXX>:${Q_CXXFLAGS}>")
 # Every thread is counted (nx_threads.c), and the three last steps of libounce's exit are logged (nx_hal.c).
-target_link_options(quake.elf PRIVATE
+target_link_options(quake PRIVATE
 	-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create
 	-Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll)
 separate_arguments(FT_LIST UNIX_COMMAND "${FT_LIBS}")
 separate_arguments(GFX_LIST UNIX_COMMAND "${GFX_LIBS}")
-target_link_libraries(quake.elf
+target_link_libraries(quake
 	"${SDL2_DIR}/lib/libSDL2.a"
 	"${VORBIS_DIR}/lib/libvorbisfile.a" "${VORBIS_DIR}/lib/libvorbis.a" "${VORBIS_DIR}/lib/libogg.a"
 	${FT_LIST} ${GFX_LIST} -lnx -lm -lstdc++)

@@ -97,7 +97,7 @@ for f in row.png row_sel.png tab_on.png tab_off.png check_0.png check_1.png btn_
   cp "$REPO/port/launcher/$f" "$R/launcher/" || fail "launcher art $f"
 done
 "$DEVKITPRO/tools/bin/nacptool" --create "oUnZe Quake" "vkQuake team / ${TARGET/switch/Switch } port" "$PORT_VERSION" "$B/quake.nacp"
-"$DEVKITPRO/tools/bin/elf2nro" "$B/quake/quake.elf" "$OUT/quake.nro" --icon="$E/sd/icon.jpg" --nacp="$B/quake.nacp" --romfsdir="$R" ||
+"$DEVKITPRO/tools/bin/elf2nro" "$(ls -t "$B"/quake/quake.elf "$B"/quake/quake 2>/dev/null | head -1)" "$OUT/quake.nro" --icon="$E/sd/icon.jpg" --nacp="$B/quake.nacp" --romfsdir="$R" ||
   fail "elf2nro"
 cp "$E/sd/README-SD.txt" "$OUT/"
 mkdir -p "$OUT/licenses"
