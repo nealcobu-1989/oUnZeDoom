@@ -13,6 +13,7 @@ set(SDL2_DIR "" CACHE PATH "SDL2 prefix")
 set(VORBIS_DIR "" CACHE PATH "ogg/vorbis prefix")
 set(GFX_LIBS "" CACHE STRING "Vulkan driver archives")
 set(FT_LIBS "-lfreetype -lpng16 -lbz2 -lz" CACHE STRING "FreeType link flags")
+set(FT_INCLUDE "" CACHE PATH "FreeType headers (the folder with ft2build.h)")
 
 set(Q ${VKQ_SRC}/Quake)
 set(SOURCES
@@ -46,7 +47,7 @@ file(GLOB SHADER_C "${GEN_C}/shaders/*.c")
 list(APPEND SOURCES ${SHADER_C} "${GEN_C}/embedded_pak.c")
 
 add_executable(quake ${SOURCES})   # quake.elf (the toolchain adds .elf)
-target_include_directories(quake PRIVATE "${Q}" "${Q}/third_party/mimalloc" "${SDL2_DIR}/include/SDL2" "${VORBIS_DIR}/include")
+target_include_directories(quake PRIVATE "${Q}" "${Q}/third_party/mimalloc" "${SDL2_DIR}/include/SDL2" "${VORBIS_DIR}/include" "${FT_INCLUDE}")
 target_compile_definitions(quake PRIVATE NDEBUG _FILE_OFFSET_BITS=64 USE_CODEC_WAVE USE_CODEC_VORBIS USE_CODEC_UMX)
 set_source_files_properties(${SHADER_C} "${GEN_C}/embedded_pak.c" PROPERTIES COMPILE_OPTIONS "-w")
 set(Q_CFLAGS -std=gnu11 -O3 -g -fno-omit-frame-pointer -Wall -Wno-trigraphs -Wno-unused-function -fno-common)

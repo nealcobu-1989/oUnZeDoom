@@ -81,10 +81,12 @@ else
 fi
 PKGC=$(command -v aarch64-none-elf-pkg-config || echo "$PORTLIBS_PREFIX/bin/aarch64-none-elf-pkg-config")
 FT=$("$PKGC" --libs --static freetype2 2>/dev/null) || FT="-lfreetype -lpng16 -lbz2 -lz"
+FTI=$("$PKGC" --cflags-only-I freetype2 2>/dev/null | sed "s/^ *-I//; s/ .*//")
+[ -d "$FTI" ] || FTI=$DEVKITPRO/portlibs/switch/include/freetype2
 
 step "vkQuake"
 cmake -S "$E" -B "$B/quake" $CM -DVKQ_SRC="$W/src/vkquake" -DGEN_C="$B/gen" -DSDL2_DIR="$B/sdl-install" \
-  -DVORBIS_DIR="$B/vorbis-install" -DGFX_LIBS="$GFX" -DFT_LIBS="$FT" > "$L/quake-cfg-$TARGET.log" 2>&1 ||
+  -DVORBIS_DIR="$B/vorbis-install" -DGFX_LIBS="$GFX" -DFT_LIBS="$FT" -DFT_INCLUDE="$FTI" > "$L/quake-cfg-$TARGET.log" 2>&1 ||
   fail "vkQuake configure" "$L/quake-cfg-$TARGET.log"
 ninja -C "$B/quake" -k 0 > "$L/quake-$TARGET.log" 2>&1 || fail "vkQuake build" "$L/quake-$TARGET.log"
 tail -2 "$L/quake-$TARGET.log"
