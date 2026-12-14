@@ -1,0 +1,19 @@
+Licences of oUnZe Half-Life (Switch 2 build)
+============================================
+
+This program is ONE statically linked binary that contains:
+  - Xash3D FWGS (engine, renderers, file system) and mainui_cpp (menu): GNU GPL version 3 or later.
+  - oUnZe's Switch 2 front end (nx/, overlay/): GNU GPL version 3 or later.
+  - Half-Life SDK code from hlsdk-portable (game code of Half-Life, Opposing Force, Blue Shift): Valve's
+    "Half Life 1 SDK LICENSE" (HLSDK-LICENSE.txt), which is not a free-software licence and is not compatible with the
+    GPL.
+  - SDL 2 (zlib), FreeVGUI, FreeType (FTL), libpng (libpng licence), zlib, bzip2, mbedTLS (Apache 2.0), Opus, Ogg and
+    Vorbis (BSD), mpg123 (LGPL 2.1), libounce (ISC) and OunceVK (Mesa: MIT and others), Noto Sans and M PLUS 1 Code
+    (SIL Open Font Licence).
+
+Because the GPL code and the HLSDK code are combined into one binary, this build may be made and used privately (GPL
+version 3, section 2: running and modifying without conveying is unrestricted; the HLSDK licence allows free use to
+run a modified Valve game), but it MUST NOT be distributed. See the port's README.md for the sources and the
+reasoning, and for the layout that could be distributed (engine and game code as separate files).
+
+Game data (valve/, gearbox/, bshift/) comes from your own Steam copy and is not part of this program.
