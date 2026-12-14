@@ -25,7 +25,7 @@ Make one folder per game inside sdmc:/switch/raze/games/ (any name you like) and
 The launcher recognises each game the same way Raze does on PC (file size and checksum), so you do not need to rename
 anything. Copy whole folders: music, movies and add-ons that sit next to the game are found automatically.
 
-  Blood: Refreshed Supply (GOG, the edition this port is built and tested around)
+  Blood: Refreshed Supply (GOG; the edition chosen for this port)
       Make the folder   games/Blood/   and copy into it, from the game's install folder
       (for example E:\UZDoom\Blood\Blood Refreshed Supply v3.1\):
           BLOOD.RFF  GUI.RFF  sounds.rff  surface.dat  tables.dat  voxel.dat  blood.ini
