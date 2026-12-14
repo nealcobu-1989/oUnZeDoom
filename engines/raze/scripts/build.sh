@@ -56,7 +56,7 @@ if [ ! -f "$HOST/ImportExecutables.cmake" ]; then
   step "Host tools"
   ( unset CC CXX CFLAGS CXXFLAGS LDFLAGS CPPFLAGS PKG_CONFIG_PATH PKG_CONFIG_LIBDIR
     PATH=/usr/bin:$PATH
-    cmake -S "$HERE/host" -B "$HOST" -G Ninja -DRAZE_SRC="$(winpath "$SRC")" -DCMAKE_BUILD_TYPE=Release \
+    cmake -S "$HERE/host" -B "$HOST" -G Ninja -DRAZE_SRC="$SRC" -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_C_COMPILER=/usr/bin/gcc -DCMAKE_CXX_COMPILER=/usr/bin/g++ > "$LOGS/host.log" 2>&1 &&
     ninja -C "$HOST" lemon zipdir >> "$LOGS/host.log" 2>&1 ) || { tail -40 "$LOGS/host.log"; exit 13; }
   EXE=""; command -v cygpath >/dev/null 2>&1 && EXE=.exe
@@ -132,7 +132,7 @@ if [ ! -f "$BUILD/build.ninja" ] || [[ " $* " == *" configure "* ]]; then
   cmake -S "$SRC" -B "$BUILD" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
     -DCMAKE_BUILD_TYPE=Release -DFORCE_CROSSCOMPILE=ON \
-    -DIMPORT_EXECUTABLES="$(winpath "$HOST/ImportExecutables.cmake")" \
+    -DIMPORT_EXECUTABLES="$HOST/ImportExecutables.cmake" \
     "${GFX[@]}" -DHAVE_GLES2=OFF -DDYN_OPENAL=OFF -DNO_OPENAL=OFF -DNO_GTK=ON \
     -DOPENAL_INCLUDE_DIR="$OALP/include/AL" -DOPENAL_LIBRARY="$OALP/lib/libopenal.a" \
     -DPK3_QUIET_ZIPDIR=ON -DFORCE_INTERNAL_BZIP2=ON "${LAUNCHER[@]}" > "$LOGS/configure$SFX.log" 2>&1 ||
