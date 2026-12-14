@@ -28,6 +28,7 @@
 #include "nx_ui.h"
 #include "nx_launcher.h"
 #include "nx_wadinfo.h"
+#include "nx_rerelease.h"
 
 using std::string;
 using std::vector;
@@ -259,6 +260,7 @@ void scan_library()
 	mkdir((ROOT + "profiles/_thumbs").c_str(), 0777);
 	nxwad::SetThumbDir(ROOT + "profiles/_thumbs/");
 	g_games.clear(); g_levels.clear(); g_mods.clear(); g_moves.clear();
+	nxrr::ClearPatches();
 
 	struct Found { Item item; string from; };
 	vector<Found> found;
@@ -269,6 +271,10 @@ void scan_library()
 			it.name = n; it.dir = dir; it.path = ROOT + dir + n;
 			it.folder = is_dir(it.path);
 			if (!it.folder && !loadable(n)) continue;
+			// Re-release support files: test maps and DOOM64.WAD are not listed; the community patches are added by
+			// the launcher to the level packs that need them, so they are not in the mods list either.
+			if (nxrr::IsHidden(n)) continue;
+			if (!it.folder && nxrr::IsPatch(n)) { nxrr::AddPatch(n, it.path); continue; }
 			// Files a base game loads by itself from its own folder: not a game, not a mod.
 			if (!strcmp(dir, "games/") || !strcmp(dir, "iwads/"))
 			{
@@ -288,6 +294,14 @@ void scan_library()
 	{
 		Item &it = f.item;
 		it.info = nxwad::Scan(it.path, it.folder);
+		// The 2025 Heretic + Hexen files: level packs for their own base game, whatever their lumps suggest.
+		if (const nxrr::Companion *cp = nxrr::Find(it.name))
+		{
+			it.info.kind = nxwad::K_MOD;
+			it.info.game = cp->game;
+			it.info.tc = false;
+			if (!it.info.maps) it.info.maps = 1;
+		}
 		bool gamesDir = f.from == "games/" || f.from == "iwads/";
 		Where where;
 		if (it.info.kind == nxwad::K_IWAD) where = W_GAMES;
@@ -332,7 +346,11 @@ string move_files(bool *err)
 string need_name(nxwad::Game g) { return g == nxwad::G_DOOM_ANY ? "Doom" : nxwad::Needs(g); }
 string game_short(const Item &g) { return g.info.title.empty() ? strip_ext(g.name) : g.info.title; }
 string game_full(const Item &g) { return g.info.title.empty() ? g.name : g.info.title + " (" + g.name + ")"; }
-string level_title(const Item &l) { return strip_ext(l.name); }
+string level_title(const Item &l)
+{
+	if (const nxrr::Companion *cp = nxrr::Find(l.name)) return T(cp->title);
+	return strip_ext(l.name);
+}
 nxwad::Game game_of_iwad(const string &file) { Item *g = find_game(file); return g ? g->info.game : nxwad::G_UNKNOWN; }
 nxwad::Game game_of_mod(const string &name) { Item *m = find_mod(name); return m ? m->info.game : nxwad::G_UNKNOWN; }
 bool mismatch(nxwad::Game what, const string &iwad) { return nxwad::Compat(what, game_of_iwad(iwad)) == 1; }
@@ -378,6 +396,36 @@ int preference(const Item &g)
 	if (t.compare(0, 8, "Freedoom") == 0 || t == "FreeDM") return 2;
 	if (t.compare(0, 10, "Final Doom") == 0) return 1;
 	return t.empty() ? 3 : 0;
+}
+
+// ----------------------------------------------------------------- store editions (nx_rerelease)
+
+// A file in the folder of the base game (games/ or the older iwads/), whatever its letter case.
+bool beside_game(const Combo &c, const char *file)
+{
+	Item *g = find_game(c.iwad);
+	string dir = g ? g->path.substr(0, g->path.rfind('/') + 1) : ROOT + "games/";
+	for (auto &n : list_dir(dir)) if (strcasecmp(n.c_str(), file) == 0) return true;
+	return false;
+}
+
+// What a re-release still needs before it can start, or "".
+string rerelease_check(const Combo &c)
+{
+	if (Item *l = find_level(c.campaign))
+		if (const nxrr::Companion *cp = nxrr::Find(l->name))
+		{
+			string miss;
+			nxrr::PatchFiles(*cp, &miss);
+			for (size_t p; (p = miss.find(" | ")) != string::npos;) miss.replace(p, 3, " / ");
+			if (!miss.empty()) return F("{0} needs the community patch {1} in mods/ (see SD-GUIDE.txt)", { T(cp->title), miss });
+		}
+	if (nxrr::IsDoom64CE(c.iwad) && !beside_game(c, "doom64.wad"))
+		return T("Doom 64 CE needs DOOM64.WAD in games/, patched by the Doom 64 CE installer on a PC (see SD-GUIDE.txt)");
+	Item *g = find_game(c.iwad);
+	if (g && g->info.title == "Strife: Veteran Edition" && !beside_game(c, "strife1.wad"))
+		return T("Strife: Veteran Edition also needs strife1.wad and voices.wad in games/");
+	return "";
 }
 
 // ----------------------------------------------------------------- combinations
@@ -544,11 +592,20 @@ string build_args(const Combo &c, vector<string> &args)
 	string missing;
 	for (auto &m : c.mods) { Item *it = find_mod(m); if (it) mods.push_back(it); else missing += m + "  "; }
 	if (!missing.empty()) return F("Missing mods: {0}", { missing });
+	string rr = rerelease_check(c);
+	if (!rr.empty()) return rr;
+	// Base games that need another one beside them (Strife: Veteran Edition, Doom 64 CE, Deathkings) and the files
+	// a base game loads by itself (voices.wad): the engine looks for them in DOOMWADDIR, the base game's folder.
+	setenv("DOOMWADDIR", g->path.substr(0, g->path.rfind('/')).c_str(), 1);
 
 	args.clear();
 	args.push_back("-iwad"); args.push_back(g->path);
 	// The levels load first and the gameplay mods after them, so the mods' changes win.
 	if (l) for (auto &f : item_files(*l)) { args.push_back("-file"); args.push_back(f); }
+	// The community patch a 2025 Heretic + Hexen level pack needs, right after it.
+	if (l)
+		if (const nxrr::Companion *cp = nxrr::Find(l->name))
+			for (auto &p : nxrr::PatchFiles(*cp, nullptr)) { args.push_back("-file"); args.push_back(p); }
 	for (auto *m : mods) for (auto &f : item_files(*m)) { args.push_back("-file"); args.push_back(f); }
 	string sd = ROOT + "saves/" + safe_name(c.name) + "/";
 	mkdir(sd.c_str(), 0777);
@@ -1071,6 +1128,11 @@ int pick_game(const Camp &k, bool *found = nullptr)
 {
 	if (found) *found = true;
 	if (k.base) return k.idx;
+	if (const nxrr::Companion *cp = nxrr::Find(g_levels[k.idx].name))
+	{
+		int i = game_index(cp->base);
+		if (i >= 0) return i;
+	}
 	nxwad::Game want = g_levels[k.idx].info.game;
 	if (const Combo *c = last_combo(k))
 	{
@@ -1123,7 +1185,8 @@ string check_combo(const Combo &c)
 	if (!c.campaign.empty() && !find_level(c.campaign)) return F("Missing levels: {0}", { c.campaign });
 	string missing;
 	for (auto &m : c.mods) if (!find_mod(m)) missing += m + "  ";
-	return missing.empty() ? "" : F("Missing mods: {0}", { missing });
+	if (!missing.empty()) return F("Missing mods: {0}", { missing });
+	return rerelease_check(c);
 }
 
 // Plays a combination. A combination with warnings needs a second press.

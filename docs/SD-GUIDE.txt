@@ -17,6 +17,30 @@ On first launch it creates these folders in sdmc:/switch/uzdoom/
                 So do extras.wad and id24res.wad from the 2024 re-release of
                 DOOM + DOOM II: its games load them from beside themselves.
                 (iwads/ from earlier versions still works.)
+                Strife: Veteran Edition (Steam/GOG): copy SVE.WAD, STRIFE1.WAD
+                and VOICES.WAD; the launcher lists the Veteran Edition and
+                Quest for the Sigil, and VE starts with both files.
+                Doom 64 CE (needs UZDoom 5.0 or later; this port is 5.1): run
+                the Doom 64 CE installer on a PC first. Copy DOOM64.CE.ipk3
+                and the DOOM64.WAD it patched (and the Lost Levels file it made,
+                if any: that one goes in levels/). The add-on pk3s of CE go in
+                mods/. DOOM64.WAD is not listed on its own: CE loads it.
+
+  Heretic + Hexen (2025 re-release, Steam/GOG): copy HERETIC.WAD and HEXEN.WAD
+                to games/, and heretic_ex.wad, heretic_fr.wad (Faith Renewed),
+                hexen_ex.wad, hexdd.wad, hexdd_ex.wad and hexen_vog.wad
+                (Vestiges of Grandeur) to levels/. The music WADs
+                (*_mus_remix.wad, *_mus_orig.wad) are mods. hextest.wad is not
+                listed. The new content needs a community patch in mods/:
+                  - hh_patch_common.pk3 with hh_patch_heretic, hh_patch_fr,
+                    hh_patch_hexen, hh_patch_hexdd or hh_patch_vog.pk3
+                    (github.com/trzejos/heretic-hexen-zdpatches, for UZDoom),
+                  - or, for the Hexen files, Nightdive-Hexen-Patch.pk3
+                    (forum.zdoom.org, "Hexen re-release patch").
+                The launcher adds the right patch after the level pack by
+                itself (the patches are not in the mods list) and says which
+                one is missing. Not everything of the re-release works in
+                UZDoom (the Hexen Chronicle, for one).
 
   levels/       Campaigns: megawads, episodes, single maps, total conversions.
                 SIGIL.wad, eviternity.wad, myhouse.pk3, Ancient Aliens...

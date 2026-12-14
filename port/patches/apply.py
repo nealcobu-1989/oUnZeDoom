@@ -132,6 +132,10 @@ rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_launcher.cpp\n',
 rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_ui.cpp # NX2PORT ui\n',
     '		common/platform/posix/switch2/nx_ui.cpp # NX2PORT ui\n'
     '		common/platform/posix/switch2/nx_wadinfo.cpp # NX2PORT wadinfo\n', 'NX2PORT wadinfo')
+# Store editions that need more than an IWAD (Heretic + Hexen 2025, Doom 64 CE, Strife VE): nx_rerelease.
+rep('src/CMakeLists.txt', '		common/platform/posix/switch2/nx_wadinfo.cpp # NX2PORT wadinfo\n',
+    '		common/platform/posix/switch2/nx_wadinfo.cpp # NX2PORT wadinfo\n'
+    '		common/platform/posix/switch2/nx_rerelease.cpp # NX2PORT rerelease\n', 'NX2PORT rerelease')
 rep('src/CMakeLists.txt',
     '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" -lnx -lm )\n',
     '	target_link_libraries( zdoom "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" freetype -lnx -lm ) # NX2PORT ft\n', 'NX2PORT ft')
