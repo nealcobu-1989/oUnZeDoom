@@ -26,7 +26,7 @@ static const char	*self_path;
 static qboolean		 host_started;
 static qboolean		 sdl_started;
 
-void NX_Leave (int code)
+__attribute__ ((noreturn)) void NX_Leave (int code)
 {
 	static int leaving;
 	if (leaving++)

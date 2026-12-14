@@ -36,7 +36,7 @@ See the GNU General Public License for more details.
 
 qboolean isDedicated;
 
-void NX_Leave (int code); // main_nx.c
+__attribute__ ((noreturn)) void NX_Leave (int code); // main_nx.c
 
 qboolean Sys_SameFile (FILE *a, FILE *b)
 {

@@ -9,3 +9,6 @@ OGG_COMMIT=v1.3.5
 VORBIS_URL=https://github.com/xiph/vorbis
 VORBIS_COMMIT=v1.3.7
 PORT_VERSION=0.1.0
+# Switch 1: QuakespasmNX by fgsfds (QuakeSpasm 0.93.2 + SDL2 + Mesa OpenGL), built as it is (scripts/build-s1-qsnx.sh).
+QSNX_URL=https://github.com/fgsfdsfgs/QuakespasmNX
+QSNX_COMMIT=85af2dc50e680c85a2ea36ebb8d6e0e802d9b426     # 2021-05-20
