@@ -26,6 +26,8 @@ struct Entry
 	bool addon = false;      // needs a base game (Cryptic Passage, Duke it out in D.C...)
 	bool missingBase = false;// an add-on whose base game is not in the same folder
 	bool guessed = false;    // nothing known was found: the folder is passed as is and Raze decides
+	std::string episodeDir;  // Blood episode in addons/<name>/ with its own .INI (Marrow, Death Wish): loaded with
+	std::string episodeIni;  // -file <episodeDir> -ini <episodeIni> on top of the base game
 	Family family = F_UNKNOWN;
 };
 

@@ -248,7 +248,7 @@ void scan_library()
 			Game g;
 			g.e = e;
 			g.folderName = n;
-			g.key = n + "|" + (e.guessed ? string("*") : e.gameid.empty() ? e.name : e.gameid);
+			g.key = n + "|" + (e.guessed ? string("*") : !e.episodeIni.empty() ? e.name : e.gameid.empty() ? e.name : e.gameid);
 			g_games.push_back(g);
 			nxhal_log("launcher: games/%s: %s%s\n", n.c_str(), e.name.c_str(), e.guessed ? " (left to Raze)" : "");
 		}
@@ -452,6 +452,12 @@ string build_args(const Combo &c, vector<string> &args)
 	// and gamecontrol.cpp). A folder nothing was recognised in is left to Raze's own detection.
 	args.push_back("-nxgamedir"); args.push_back(g->e.folder);
 	if (!g->e.guessed) { args.push_back("-nxgame"); args.push_back(g->e.gameid.empty() ? g->e.name : g->e.gameid); }
+	if (!g->e.episodeIni.empty())
+	{
+		// A Blood episode from addons/: its folder on top of Blood, started by its own .INI.
+		args.push_back("-file"); args.push_back(g->e.episodeDir);
+		args.push_back("-ini"); args.push_back(g->e.episodeIni);
+	}
 	string map = c.opt.map;
 	for (auto *m : mods)
 	{

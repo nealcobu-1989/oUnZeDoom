@@ -25,25 +25,27 @@ Make one folder per game inside sdmc:/switch/raze/games/ (any name you like) and
 The launcher recognises each game the same way Raze does on PC (file size and checksum), so you do not need to rename
 anything. Copy whole folders: music, movies and add-ons that sit next to the game are found automatically.
 
-  Blood (Fresh Supply, Steam or GOG)
-      Copy EVERYTHING in the game's install folder into   games/Blood/
-      (BLOOD.RFF, GUI.RFF, SOUNDS.RFF, TILES000-017.ART, SURFACE.DAT, VOXEL.DAT, BLOOD.INI, the music .ogg files,
-      the movie folder and the folder "addons" with Cryptic Passage inside).
-      The launcher then shows two entries: "BLOOD: One Unit Whole Blood" and "BLOOD: Cryptic Passage".
+  Blood: Refreshed Supply (GOG, the edition this port is built and tested around)
+      Make the folder   games/Blood/   and copy into it, from the game's install folder
+      (for example E:\UZDoom\Blood\Blood Refreshed Supply v3.1\):
+          BLOOD.RFF  GUI.RFF  sounds.rff  surface.dat  tables.dat  voxel.dat  blood.ini
+          tiles000.art ... tiles018.art
+          blood02.ogg ... blood09.ogg          (the CD music)
+          the whole folder  addons            (Cryptic Passage, Death Wish, MARROW; about 410 MB)
+      Do NOT copy DOS, movie, vault, app, SC-55, __redist, commonappdata, the .exe/.dll files or the .kpf files:
+      Raze does not use them (DOS alone is 3.4 GB). Total on the SD: about 500 MB.
+      The launcher then shows four entries:
+          BLOOD: One Unit Whole Blood     the original four episodes and Plasma Pak
+          BLOOD: Cryptic Passage          from addons/Cryptic Passage (found the way Raze finds it on PC)
+          BLOOD: Death Wish               from addons/Death Wish (started with its dw.ini)
+          BLOOD: MARROW                   from addons/MARROW (started with its MARROW.ini)
+      Death Wish and Marrow are classic Build maps; their new cutscenes are .ogv videos, which Raze cannot play
+      (they are skipped), and some episode titles may show as a raw name such as "dw_ep1".
 
-  Blood (Refreshed Supply, Nightdive 2025)
-      Its new engine data (KEX) cannot be read by Raze. The install also carries the classic DOS version:
-      copy everything inside   DOS\BLOOD121\   into   games/Blood/
-      and also the music files blood02.ogg ... blood09.ogg from the main install folder into the same games/Blood/.
-      If the launcher shows the folder as "Not recognized", Raze still tries to start it; please send the log
-      (see 5) so the detection can be fixed.
-
-  Blood fan episodes: Marrow, Death Wish (free downloads on ModDB; the same campaigns Refreshed Supply includes)
-      Unzip each into its own folder in   mods/   (for example mods/MARROW/ and mods/Death Wish/), keeping the
-      episode's .INI file inside its folder (MARROW.INI, DW.INI). In the launcher choose Blood, then tick the
-      episode in the add-on list. The launcher passes the folder and its .INI to Raze.
-      Untested on the console: these episodes were made for NBlood/Fresh Supply; their authors report that Raze
-      plays them, with a few small Raze-specific issues.
+  Blood: Fresh Supply (Steam or GOG)
+      Copy everything in the install folder into   games/Blood/   (the same files as above; Cryptic Passage is in
+      addons/Cryptic Passage). Fresh Supply has no Marrow or Death Wish: their free ModDB releases can be unzipped
+      into games/Blood/addons/<name>/ (each with its .INI) and show up the same way.
 
   Duke Nukem 3D (20th Anniversary World Tour on Steam, Atomic Edition on GOG)
       Copy everything in the install folder into   games/Duke3D/

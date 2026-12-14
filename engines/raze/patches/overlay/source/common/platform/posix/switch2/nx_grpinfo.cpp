@@ -292,6 +292,45 @@ vector<Entry> ScanFolder(const string &folder)
 			for (auto &fn : a.mustcontain) if (!file_exists_ci(dir_of(m.file) + "/" + fn)) { all = false; break; }
 			if (all) add(a, m.file, true);
 		}
+		// Blood episodes beside the game in addons/<name>/ with their own .INI, as Blood: Refreshed Supply ships
+		// Marrow and Death Wish (classic Build maps; Cryptic Passage is the grpinfo add-on above).
+		if (FamilyOf(m.info->flags) == F_BLOOD)
+		{
+			string addons = dir_of(m.file) + "/addons";
+			if (DIR *d = opendir(addons.c_str()))
+			{
+				vector<string> names;
+				while (dirent *e = readdir(d)) if (e->d_name[0] != '.') names.push_back(e->d_name);
+				closedir(d);
+				std::sort(names.begin(), names.end());
+				for (auto &n : names)
+				{
+					string sub = addons + "/" + n;
+					DIR *sd = opendir(sub.c_str());
+					if (!sd) continue;
+					string ini;
+					while (dirent *e = readdir(sd))
+					{
+						string fn = e->d_name;
+						if (fn.size() > 4 && !strcasecmp(fn.c_str() + fn.size() - 4, ".ini") && strcasecmp(fn.c_str(), "CRYPTIC.INI")) { ini = fn; break; }
+					}
+					closedir(sd);
+					if (ini.empty()) continue;
+					string key = lower("episode:" + n);
+					if (seen.count(key)) continue;
+					seen.insert(key);
+					Entry e;
+					e.name = "BLOOD: " + n;
+					e.gameid = m.info->gameid;
+					e.file = m.file; e.folder = folder;
+					e.flags = m.info->flags; e.crc = m.info->crc; e.dependency = m.info->crc;
+					e.addon = true;
+					e.family = F_BLOOD;
+					e.episodeDir = sub; e.episodeIni = ini;
+					out.push_back(e);
+				}
+			}
+		}
 	}
 	// Base games first, then their add-ons, each group by name.
 	std::stable_sort(out.begin(), out.end(), [](const Entry &a, const Entry &b) {
