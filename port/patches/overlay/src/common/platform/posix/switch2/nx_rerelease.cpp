@@ -87,7 +87,9 @@ bool IsPatch(const std::string &file) { return !patch_key(file).empty(); }
 bool IsHidden(const std::string &file)
 {
 	std::string l = lower(file);
-	return l == "hextest.wad" || l == "doom64.wad";
+	// Doom 64 CE: the installer's DOOM64.IWAD and the CE add-on pk3s load with DOOM64.CE.ipk3, not on their own.
+	return l == "hextest.wad" || l == "doom64.wad" || l == "doom64.iwad" ||
+		l.compare(0, 16, "doom64.ce.addon.") == 0 || l.compare(0, 15, "doom64.ce.maps.") == 0;
 }
 
 void ClearPatches() { g_patches.clear(); }

@@ -420,7 +420,7 @@ string rerelease_check(const Combo &c)
 			for (size_t p; (p = miss.find(" | ")) != string::npos;) miss.replace(p, 3, " / ");
 			if (!miss.empty()) return F("{0} needs the community patch {1} in mods/ (see SD-GUIDE.txt)", { T(cp->title), miss });
 		}
-	if (nxrr::IsDoom64CE(c.iwad) && !beside_game(c, "doom64.wad"))
+	if (nxrr::IsDoom64CE(c.iwad) && !beside_game(c, "doom64.iwad") && !beside_game(c, "doom64.wad"))
 		return T("Doom 64 CE needs DOOM64.WAD in games/, patched by the Doom 64 CE installer on a PC (see SD-GUIDE.txt)");
 	Item *g = find_game(c.iwad);
 	if (g && g->info.title == "Strife: Veteran Edition" && !beside_game(c, "strife1.wad"))

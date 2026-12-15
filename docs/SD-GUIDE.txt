@@ -22,9 +22,10 @@ On first launch it creates these folders in sdmc:/switch/uzdoom/
                 Quest for the Sigil, and VE starts with both files.
                 Doom 64 CE (needs UZDoom 5.0 or later; this port is 5.1): run
                 the Doom 64 CE installer on a PC first. Copy DOOM64.CE.ipk3
-                and the DOOM64.WAD it patched (and the Lost Levels file it made,
-                if any: that one goes in levels/). The add-on pk3s of CE go in
-                mods/. DOOM64.WAD is not listed on its own: CE loads it.
+                and the DOOM64.IWAD it made from your DOOM64.WAD to games/,
+                together with the DOOM64.CE.Addon.*.pk3 files and the
+                DOOM64.CE.Maps.LostLevels.pk3 it made: CE loads them all by
+                itself from beside DOOM64.CE.ipk3, so none is listed on its own.
 
   Heretic + Hexen (2025 re-release, Steam/GOG): copy HERETIC.WAD and HEXEN.WAD
                 to games/, and heretic_ex.wad, heretic_fr.wad (Faith Renewed),
