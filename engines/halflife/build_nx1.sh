@@ -34,6 +34,18 @@ for g in valve gearbox bshift; do
   case $g in valve) c=$HLSDK_VALVE ;; gearbox) c=$HLSDK_GEARBOX ;; bshift) c=$HLSDK_BSHIFT ;; esac
   fetch $HLSDK_URL $c $SRC/hlsdk1-$g >> $L/s1-fetch.log 2>&1 || fail "hlsdk $g" $L/s1-fetch.log
 done
+# The PC builds in MSYS2: the native compiler writes Windows paths into its .d files, which waf's gccdeps cannot map
+# back to the tree (a build-system change only, in the engine's and each hlsdk's wscript).
+nogccdeps() {
+  python3 - "$1" <<'EOF2'
+import sys
+p = sys.argv[1]; s = open(p).read()
+s = s.replace("\t\tconf.load('gccdeps')\n", "\t\tpass # gccdeps off: Windows paths in .d files (MSYS2)\n")
+open(p, 'w').write(s)
+EOF2
+}
+nogccdeps $X/wscript
+for g in valve gearbox bshift; do nogccdeps $SRC/hlsdk1-$g/wscript; done
 [ -d $SRC/libsolder/.git ] || git clone -q --depth 1 $LIBSOLDER_URL $SRC/libsolder >> $L/s1-fetch.log 2>&1 || fail "libsolder" $L/s1-fetch.log
 
 step "libsolder (local prefix)"
