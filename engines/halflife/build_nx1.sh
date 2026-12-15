@@ -38,7 +38,7 @@ done
 
 step "libsolder (local prefix)"
 if [ ! -f $B/solder/lib/libsolder.a ]; then
-  make -C $SRC/libsolder DESTDIR=$B/solder install > $L/s1-solder.log 2>&1 || fail "libsolder" $L/s1-solder.log
+  mkdir -p $B/solder/include && make -C $SRC/libsolder DESTDIR=$B/solder install > $L/s1-solder.log 2>&1 || fail "libsolder" $L/s1-solder.log
   sed -i "s|^prefix=.*|prefix=$B/solder|" $B/solder/lib/pkgconfig/solder.pc
 fi
 export PKG_CONFIG_PATH=$B/solder/lib/pkgconfig
