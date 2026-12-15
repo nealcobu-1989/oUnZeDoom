@@ -38,17 +38,18 @@ def flush():
     with open(man, 'w') as h: h.write('\n'.join(sorted(_cache)) + '\n')
 def nl(s, ref):  # keep the file's own line endings
     return s.replace('\n', '\r\n') if '\r\n' in ref else s
+def has_tag(s, tag): return re.search(re.escape(tag) + r'(?![\w-])', s) is not None   # whole tag, not a prefix
 def rep(f, old, new, tag):
     global ok
     s = rd(f)
-    if tag in s: return
+    if has_tag(s, tag): return
     o = nl(old, s); n = nl(new, s)
     if s.count(o) != 1:
         print(f'FAILED {f}: {tag} ({s.count(o)} matches)'); ok = False; return
     wr(f, s.replace(o, n)); print(f'ok {f}: {tag}')
 def append(f, text, tag):
     s = rd(f)
-    if tag in s: return
+    if has_tag(s, tag): return
     wr(f, s + nl(text, s)); print(f'ok {f}: {tag}')
 
 SC = 'source/CMakeLists.txt'
@@ -87,8 +88,8 @@ rep('CMakeLists.txt', 'add_subdirectory( libraries/discordrpc EXCLUDE_FROM_ALL )
     'if( NOT NINTENDO_SWITCH ) # NX2PORT nodiscord-dir\n\tadd_subdirectory( libraries/discordrpc EXCLUDE_FROM_ALL )\nendif()\n',
     'NX2PORT nodiscord-dir')
 rep('CMakeLists.txt', 'set( DRPC_LIBRARIES discord-rpc )\nset( DRPC_LIBRARY discord-rpc )\n',
-    'if( NINTENDO_SWITCH ) # NX2PORT nodiscord\n\tset( DRPC_LIBRARIES "" )\n\tset( DRPC_LIBRARY "" )\nelse()\n'
-    '\tset( DRPC_LIBRARIES discord-rpc )\n\tset( DRPC_LIBRARY discord-rpc )\nendif()\n', 'NX2PORT nodiscord')
+    'if( NINTENDO_SWITCH ) # NX2PORT nodrpc-lib\n\tset( DRPC_LIBRARIES "" )\n\tset( DRPC_LIBRARY "" )\nelse()\n'
+    '\tset( DRPC_LIBRARIES discord-rpc )\n\tset( DRPC_LIBRARY discord-rpc )\nendif()\n', 'NX2PORT nodrpc-lib')
 rp = 'source/common/thirdparty/richpresence.cpp'
 s = rd(rp)
 if 'NX2PORT nodiscord-src' not in s:
