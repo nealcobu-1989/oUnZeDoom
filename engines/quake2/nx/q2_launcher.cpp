@@ -315,7 +315,8 @@ void read_mapdb()
 	if (text.empty() && pack_find(base + "Q2Game.kpf", "mapdb.json", text)) where = "Q2Game.kpf";
 	if (text.empty()) { nxhal_log("launcher: no mapdb.json, using the built-in list of campaigns\n"); return; }
 	Json root;
-	JsonParser jp{ text.data(), text.data() + text.size() };
+	size_t bom = text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;   // a UTF-8 byte order mark
+	JsonParser jp{ text.data() + bom, text.data() + text.size() };
 	if (!jp.value(root) || root.kind != Json::OBJ) { nxhal_log("launcher: mapdb.json (%s) could not be read\n", where); return; }
 	const Json *eps = root.get("episodes"), *maps = root.get("maps");
 	if (!eps || eps->kind != Json::ARR) return;
