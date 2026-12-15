@@ -46,8 +46,10 @@ rep(X, "\t\tcflags += ['-D__SWITCH__', '-march=armv8-a+crc+crypto', '-mtune=cort
     "\t\t\tcflags += ['-D__SWITCH__', '-march=armv8-a+crc+crypto', '-mtune=cortex-a57', '-mtp=soft', '-ftls-model=local-exec', '-fPIE']\n",
     'NX2PORT xc-cflags')
 rep(X, "\t\tcflags += ['-isystem %s/include' % self.libnx_dir, '-isystem %s/include' % self.portlibs_dir]\n",
-    "\t\tcflags += ['-isystem %s/include' % self.libnx_dir, '-isystem %s/include' % self.portlibs_dir]\n"
-    "\t\tif self.nx2: cflags += ['-isystem %s/include' % self.portlibs1_dir] # NX2PORT xc-inc\n", 'NX2PORT xc-inc')
+    "\t\tif self.nx2: # NX2PORT xc-inc: '-isystem' and its directory as two arguments (one string is one argv entry)\n"
+    "\t\t\tcflags += ['-isystem', '%s/include' % self.libnx_dir, '-isystem', '%s/include' % self.portlibs_dir] # no Switch 1 portlibs: old mbedTLS headers there\n"
+    "\t\telse:\n"
+    "\t\t\tcflags += ['-isystem %s/include' % self.libnx_dir, '-isystem %s/include' % self.portlibs_dir]\n", 'NX2PORT xc-inc')
 rep(X, "\t\tlinkflags = ['-fPIE', '-specs=%s/switch.specs' % self.libnx_dir]\n",
     "\t\tif self.nx2: # NX2PORT xc-link: one static program, nothing loaded at run time\n"
     "\t\t\treturn ['-fPIC', '-specs=%s/switch.specs' % self.libnx_dir]\n"
