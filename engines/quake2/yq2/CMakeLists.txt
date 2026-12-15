@@ -38,6 +38,8 @@ if(NOT rc EQUAL 0)
 	message(FATAL_ERROR "yq2_sources.py failed")
 endif()
 include(${CMAKE_BINARY_DIR}/yq2_sources.cmake)
+# Configure again when the source lists change (our patches add files to upstream's CMakeLists.txt).
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${YQ2_DIR}/CMakeLists.txt ${HERE}/yq2_sources.py)
 
 set(NX_INC ${DEVKITPRO}/portlibs/switch2/include ${DEVKITPRO}/portlibs/switch/include
 	${DEVKITPRO}/portlibs/switch/include/freetype2)
