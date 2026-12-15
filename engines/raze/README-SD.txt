@@ -95,7 +95,7 @@ Shareware and old versions also work if Raze knows them.
   OPTIONS      language (11 languages), frame rate, TV resolution, gyro, logging
   -            leave
 
-Quitting from the game's menu returns to the homebrew menu (see "Test switches" for returning to the launcher).
+Quitting from the game's menu brings the launcher back (see "Test switches" to return to the homebrew menu instead).
 
 
 4. Controls in the game
@@ -120,7 +120,7 @@ Quitting from the game's menu returns to the homebrew menu (see "Test switches" 
 6. Test switches (empty files you create in sdmc:/switch/raze/)
 -----------------------------------------------------------------
 
-  relaunch.txt              after quitting a game, start the launcher again instead of the homebrew menu
+  no-relaunch.txt           after quitting a game, return to the homebrew menu instead of the launcher
   no-sound.txt              start without sound (tells whether a problem is in the audio)
   exit-kill.txt             end the whole process at quit (for a crash after quitting)
   exit-skip-dtors.txt       skip the static destructors at quit

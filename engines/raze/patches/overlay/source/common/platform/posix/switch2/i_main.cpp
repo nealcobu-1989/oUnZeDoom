@@ -88,7 +88,7 @@ int main(int argc, char **argv)
 	nxhal_trace("Exit: GameMain result %d", result);
 	NX_LauncherEndSession();
 	I_ShutdownInput();
-	// Quitting a game (not an error): back to the homebrew menu, or to a fresh launcher with relaunch.txt.
+	// Quitting a game (not an error): back to a fresh launcher, or to the homebrew menu with no-relaunch.txt.
 	if (result == 0 && nxhal_relaunch(argc > 0 ? argv[0] : nullptr))
 		nxhal_trace("Exit: back to the launcher (the loader starts the NRO again)");
 	nxhal_exit();

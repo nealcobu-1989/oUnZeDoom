@@ -187,7 +187,7 @@ bool nxhal_test_switch(const char *name)
 }
 
 static const char *const s_test_switches[] = {
-	"relaunch.txt", "no-sound.txt", "exit-release-layer.txt", "exit-skip-dtors.txt", "exit-kill.txt",
+	"no-relaunch.txt", "no-sound.txt", "exit-release-layer.txt", "exit-skip-dtors.txt", "exit-kill.txt",
 };
 
 static void log_test_switches(void)
@@ -411,15 +411,16 @@ void nxhal_exit(void)
 	fflush(stderr);
 }
 
-// Leaving a game: by default the NRO simply returns to the homebrew menu, which is the proven path (starting an NRO
-// again through envSetNextLoad is not proven on Switch 2 yet). Test switch relaunch.txt: ask the homebrew loader to
-// start this NRO again once it closes, which brings back a fresh launcher.
+// Leaving a game goes back to the launcher: the homebrew loader is asked to start this NRO again once it closes
+// (a fresh start: the engine is not made to run twice in one process). Not available when started some other way.
+// Test switch no-relaunch.txt: return to the homebrew menu instead (tells whether a crash after quitting comes from
+// the relaunch request or from returning to the loader at all).
 bool nxhal_relaunch(const char *self)
 {
 	if (!envHasNextLoad()) return false;
-	if (!nxhal_test_switch("relaunch.txt"))
+	if (nxhal_test_switch("no-relaunch.txt"))
 	{
-		nxhal_trace("Exit: returning to the homebrew menu (relaunch.txt not present)");
+		nxhal_trace("Exit: no-relaunch.txt found, returning to the homebrew menu");
 		return false;
 	}
 	if (!self || strncmp(self, "sdmc:/", 6) != 0) self = NX_ROOT NX_APP ".nro";
