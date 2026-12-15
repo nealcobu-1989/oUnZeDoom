@@ -194,13 +194,19 @@ elf2nro $B/halflife.elf $SD/halflife.nro --icon=$X/engine/platform/nswitch/icon.
 cp $(find $XO -name extras.pk3 | head -1) $SD/valve/extras.pk3 || echo "WARNING: extras.pk3 not built"
 cp $R/README-SD.txt $SD/README.txt
 LIC=$SD/licenses
+rm -f $LIC/*
 cp $R/LICENSE-NOTICE.txt $LIC/README-LICENSES.txt
-cp $X/COPYING $LIC/Xash3D-FWGS-GPL-3.0.txt 2>/dev/null || cp $X/LICENSE $LIC/Xash3D-FWGS-GPL-3.0.txt 2>/dev/null
-cp $X/3rdparty/mainui/COPYING $LIC/mainui-GPL.txt 2>/dev/null || cp $X/3rdparty/mainui/LICENSE $LIC/mainui-LICENSE.txt 2>/dev/null
-cp $SRC/hlsdk-valve/LICENSE $LIC/HLSDK-LICENSE.txt
-cp $SRC/hlsdk-valve/freevgui/LICENSE* $LIC/ 2>/dev/null
-cp $SDLS/LICENSE.txt $LIC/SDL2-zlib.txt
+cp $R/licenses/* $LIC/                                     # GPL-3.0 (Xash3D FWGS, mainui, ours), FreeType, HarfBuzz, libpng, zlib, bzip2, OunceVK/Mesa
+cp $SRC/hlsdk-valve/LICENSE $LIC/HLSDK-LICENSE.txt         # Valve's Half Life 1 SDK licence (game code)
+lic() { for f in "$2"/COPYING* "$2"/LICENSE* "$2"/LICENCE*; do [ -f "$f" ] && { cp "$f" "$LIC/$1-$(basename "$f").txt"; return; }; done; echo "note: no licence file in $2"; }
+lic FreeVGUI $SRC/hlsdk-valve/freevgui
+lic SDL2 $SDLS
+lic opus $X/3rdparty/opus/opus; lic ogg $X/3rdparty/libogg/libogg; lic vorbis $X/3rdparty/vorbis/vorbis-src
+lic opusfile $X/3rdparty/opusfile/opusfile; lic mpg123 $X/3rdparty/mpg123/mpg123; lic bzip2-bundled $X/3rdparty/bzip2/bzip2
+lic libbacktrace $X/3rdparty/libbacktrace/libbacktrace; lic mbedtls $X/3rdparty/mbedtls/mbedtls
+lic MultiEmulator $X/3rdparty/MultiEmulator; lic miniutl $X/3rdparty/mainui/miniutl
 cp $R/romfs/launcher/OFL-*.txt $LIC/
 cp $DEVKITPRO/libounce/licenses/*.txt $LIC/ 2>/dev/null
+ls $LIC
 ls -la $SD $SD/valve
 echo "BUILD_OK $(date +%T)"

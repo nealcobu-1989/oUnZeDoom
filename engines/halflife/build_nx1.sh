@@ -1,6 +1,6 @@
 #!/bin/bash
 # build_nx1.sh - Half-Life for the original Switch: upstream Xash3D FWGS's own Switch port (fgsfds, built on its CI),
-# unchanged, at the commit in pins.sh, with hlsdk-portable's game libraries for Half-Life, Opposing Force and Blue
+# code unchanged, at the commit in pins.sh, with hlsdk-portable's game libraries for Half-Life, Opposing Force and Blue
 # Shift. Same steps as upstream's scripts/gha/build_nswitch_docker.sh, with two differences so nothing on the PC
 # outside this folder changes: libsolder is installed into build/s1/solder (not devkitPro's portlibs), and devkitPro's
 # switch-mbedtls package is left installed (upstream's CI removes it; the engine builds its own mbedTLS).
@@ -41,7 +41,27 @@ if [ ! -f $B/solder/lib/libsolder.a ]; then
   mkdir -p $B/solder/include && make -C $SRC/libsolder DESTDIR=$B/solder install > $L/s1-solder.log 2>&1 || fail "libsolder" $L/s1-solder.log
   sed -i "s|^prefix=.*|prefix=$B/solder|" $B/solder/lib/pkgconfig/solder.pc
 fi
-export PKG_CONFIG_PATH=$B/solder/lib/pkgconfig
+# devkitPro's pkg-config wrapper only looks in portlibs: a wrapper of ours adds the local libsolder, and the engine's
+# xcompile.py is pointed at it (XASH_PKGCONFIG, a two-line change applied to the S1 tree below).
+mkdir -p $B/bin
+cat > $B/bin/aarch64-none-elf-pkg-config <<EOF2
+#!/usr/bin/env bash
+export PKG_CONFIG_DIR= PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR=
+export PKG_CONFIG_LIBDIR=$B/solder/lib/pkgconfig:\${DEVKITPRO}/portlibs/switch/lib/pkgconfig
+[[ "\$1" == '--version' ]] && exec pkg-config --version
+exec pkg-config --static "\$@"
+EOF2
+chmod +x $B/bin/aarch64-none-elf-pkg-config
+export XASH_PKGCONFIG=$B/bin/aarch64-none-elf-pkg-config
+git -C $X checkout -q -- scripts/waifulib/xcompile.py
+python3 - $X/scripts/waifulib/xcompile.py <<'EOF2'
+import sys
+p = sys.argv[1]; s = open(p).read()
+old = "\t\treturn os.path.join(self.portlibs_dir, 'bin', self.gen_toolchain_prefix() + 'pkg-config')\n"
+assert s.count(old) == 1
+s = s.replace(old, "\t\treturn os.getenv('XASH_PKGCONFIG') or os.path.join(self.portlibs_dir, 'bin', self.gen_toolchain_prefix() + 'pkg-config')\n")
+open(p, 'w').write(s)
+EOF2
 
 step "engine"
 ( cd $X && unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS LIBS &&
