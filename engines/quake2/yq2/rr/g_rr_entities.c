@@ -60,9 +60,18 @@ use_target_healthbar(edict_t *ent, edict_t *other, edict_t *activator)
 
 	target = G_PickTarget(ent->target);
 
-	if (!target)
+	if (!target || (ent->health != target->spawn_count))
 	{
-		gi.dprintf("%s at %s: no target\n", ent->classname, vtos(ent->s.origin));
+		if (target)
+		{
+			gi.dprintf("%s at %s: target %s changed from what it used to be\n",
+					ent->classname, vtos(ent->s.origin), target->classname);
+		}
+		else
+		{
+			gi.dprintf("%s at %s: no target\n", ent->classname, vtos(ent->s.origin));
+		}
+
 		G_FreeEdict(ent);
 		return;
 	}
@@ -107,6 +116,9 @@ check_target_healthbar(edict_t *ent)
 		G_FreeEdict(ent);
 		return;
 	}
+
+	/* just for sanity check */
+	ent->health = target->spawn_count;
 }
 
 void
@@ -191,10 +203,8 @@ G_EncodeHealthBar(int bar)
 	/* enemy dead */
 	if (!enemy->inuse || (enemy->health <= 0))
 	{
-		/* Jorg dies before the Makron comes out: keep the bar
-		   (the re-release marks him AI_DOUBLE_TROUBLE) */
-		if (enemy->inuse && enemy->classname &&
-			!strcmp(enemy->classname, "monster_jorg"))
+		/* hack for Makron: Jorg dies before the Makron comes out */
+		if (enemy->monsterinfo.aiflags & AI_DOUBLE_TROUBLE)
 		{
 			return 1;
 		}
@@ -737,6 +747,7 @@ RR_TryLandmarkSpawn(const edict_t *ent, vec3_t origin, vec3_t angles)
 	return true;
 }
 
+/* called by PutClientInServer once the client has been cleared */
 void
 RR_LandmarkRestoreVelocity(edict_t *ent)
 {
@@ -746,4 +757,11 @@ RR_LandmarkRestoreVelocity(edict_t *ent)
 	}
 
 	landmark_velocity_set = false;
+
+	/* give us one free fall ticket even if we didn't spawn from landmark:
+	   the first landing does no damage and makes no noise */
+	if (ent && ent->client && !deathmatch->value)
+	{
+		ent->client->landmark_free_fall = true;
+	}
 }

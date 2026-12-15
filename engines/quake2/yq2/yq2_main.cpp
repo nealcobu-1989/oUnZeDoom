@@ -15,6 +15,7 @@
 #include "nx_hal.h"
 #include "q2_nx.h"
 #include "q2_launcher.h"
+#include "nx_i18n.h"
 
 extern "C" {
 int nxq2_edition = NXQ2_RERELEASE;
@@ -99,6 +100,22 @@ int main(int argc, char **argv)
 	// joy_confirm 1: EAST (the A button) confirms, 0: SOUTH (B) confirms
 	snprintf(buf, sizeof buf, "set joy_confirm %d\nset skill %d\n", nxq2_opt.abxy ? 0 : 1, L.skill);
 	launch += buf;
+	// The re-release's texts (localization/loc_<language>.txt) and cinematic subtitles (video/*_<code>.srt) exist in
+	// these languages; the launcher's language picks one, the others get English.
+	{
+		const char *lang = "english";
+		switch (nxi18n_lang())
+		{
+			case NXL_ES: lang = "spanish"; break;
+			case NXL_FR: lang = "french"; break;
+			case NXL_DE: lang = "german"; break;
+			case NXL_IT: lang = "italian"; break;
+			case NXL_RU: lang = "russian"; break;
+			default: break;
+		}
+		snprintf(buf, sizeof buf, "set language %s\n", lang);
+		launch += buf;
+	}
 	write_file(home + "baseq2/nx_launch.cfg", launch);
 
 	// The engine runs in the edition's folder: its baseq2 (and Q2Game.kpf for the re-release) are found there.

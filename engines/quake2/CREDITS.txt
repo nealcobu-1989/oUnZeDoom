@@ -9,11 +9,13 @@ Vulkan build (ounze-quake2.nro)
   (Vulkan on the console's window, audout, input) and our six-axis gyro sensors (sdl2/apply_sdl_gyro.py).
   NXQuake2 (fgsfds): the single-player time-out change and the if_nametoindex stub follow its Switch port.
   Re-release features added to it (yq2/rr/, apply_rr.py, g_rr_entities.c): the game logic of target_healthbar,
-  func_eye, info_world_text, target_poi, info_landmark and the Guardian's attacks is ported from id Software's
+  func_eye, info_world_text, target_poi, info_landmark (with its free first landing) and the Guardian's attacks
+  (laser, blaster, heat-seeking rockets) is ported from id Software's
   re-release game source (https://github.com/id-Software/quake2-rerelease-dll, Copyright (c) ZeniMax Media Inc.,
   GPL-2.0) through its C port q2pro-rerelease-dll (Andrey Nazarov, GPL-2.0); the Arachnid and Shambler frame lists
   come from its m_arachnid.h and m_shambler.h; the health bar drawing follows Q2PRO's SCR_DrawHealthBar (Andrey
-  Nazarov, GPL-2.0). Cinematics (.ogv) are decoded by FFmpeg (LGPL) through the engine's own avdecode.h.
+  Nazarov, GPL-2.0). Cinematics (.ogv) are decoded by FFmpeg (LGPL) through the engine's own avdecode.h; their
+  subtitles (cl_subtitles.c) are our own code.
 
 OpenGL build (ounze-quake2-gl.nro)
   Q2PRO - Copyright (C) 2003-2025 Andrey Nazarov and contributors; based on Quake II by id Software. GPL-2.0-or-later.

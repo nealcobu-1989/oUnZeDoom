@@ -7,6 +7,7 @@
 # Media Inc., GPL-2.0) through its C port q2pro-rerelease-dll (Andrey Nazarov, GPL-2.0); the health bar drawing
 # from Q2PRO's client (Andrey Nazarov, GPL-2.0). Each change replaces one exact piece of text and is marked "RRFEAT",
 # so running it again changes nothing. Copies this folder's new files into the tree. Prints ALL_OK last.
+# Cinematic subtitles (cl_subtitles.c) are our own code.
 import os
 import shutil
 import sys
@@ -97,7 +98,9 @@ rep('src/game/header/local.h', '\tqboolean is_n64;\n\tqboolean story_active;\n} 
     'RRFEAT level')
 rep('src/game/header/local.h', '\t/* ReRelease landmark */\n\tconst char* landmark_name;\n};',
     '\t/* ReRelease landmark */\n\tconst char* landmark_name;\n'
-    '\tvec3_t landmark_rel_pos; /* RRFEAT client: position relative to the landmark, un-rotated */\n};',
+    '\tvec3_t landmark_rel_pos; /* RRFEAT client: position relative to the landmark, un-rotated */\n'
+    '\tqboolean landmark_free_fall; /* the first landing after a level change does no damage */\n'
+    '\tfloat landmark_noise_time; /* and makes no noise until this time */\n};',
     'RRFEAT client')
 rep('src/game/header/local.h', '\tint weight;//JABot\n} spawn_temp_t;',
     '\tint weight;//JABot\n\n'
@@ -113,6 +116,16 @@ rep('src/game/header/local.h', 'void monster_dabeam(edict_t *self);\n',
     'qboolean RR_TryLandmarkSpawn(const edict_t *ent, vec3_t origin, vec3_t angles);\n'
     'void RR_LandmarkRestoreVelocity(edict_t *ent);\n',
     'RRFEAT protos')
+
+rep('src/game/header/local.h', '\tint last_node;\n\tfloat last_update;\n};',
+    '\tint last_node;\n\tfloat last_update;\n\n'
+    '\t/* RRFEAT spawncount: ReRelease, tells apart the entities that used the same slot */\n'
+    '\tint spawn_count;\n};',
+    'RRFEAT spawncount')
+rep('src/game/header/local.h', '#define AI_BLOCKED 0x04000000 ',
+    '#define AI_DOUBLE_TROUBLE 0x08000000        /* RRFEAT doubletrouble: Jorg, whose health bar goes on to the Makron */\n'
+    '#define AI_BLOCKED 0x04000000 ',
+    'RRFEAT doubletrouble')
 
 # ------------------------------------------------------------------------------------------------ game: tables
 
@@ -182,9 +195,9 @@ rep(T + 'gamefunc_list.h', '\t{"target_earthquake_use", (byte *)target_earthquak
 # The level and client structs grew, so saves written before these changes cannot be read: give the save format a
 # name of its own, so such a save is refused with a message instead of being read wrongly.
 rep('src/game/savegame/savegame.c', '#define SAVEGAMEVER "YQ2-6"\n',
-    '#define SAVEGAMEVER "YQ2-6RR1" /* RRFEAT savever */\n', 'RRFEAT savever')
+    '#define SAVEGAMEVER "YQ2-6RR2" /* RRFEAT savever */\n', 'RRFEAT savever')
 rep('src/game/savegame/savegame.c', '\t\t{"YQ2-6", 6},\n',
-    '\t\t{"YQ2-6RR1", 6}, /* RRFEAT savemap */\n', 'RRFEAT savemap')
+    '\t\t{"YQ2-6RR2", 6}, /* RRFEAT savemap */\n', 'RRFEAT savemap')
 
 # ------------------------------------------------------------------------------------------------ game: hooks
 
@@ -204,6 +217,21 @@ rep('src/game/player/hud.c',
     '\t/* RRFEAT hudstat: ReRelease boss health bars */\n'
     '\tif (!deathmatch->value)\n\t{\n\t\tent->client->ps_rrstats[STAT_HEALTH_BARS] = RR_HealthBarStat();\n\t}\n}\n',
     'RRFEAT hudstat')
+rep('src/game/g_utils.c',
+    '\tG_ScreenFader_Remove(ed);\n\n\tmemset(ed, 0, sizeof(*ed));\n\ted->classname = "freed";\n',
+    '\tG_ScreenFader_Remove(ed);\n\n'
+    '\t{\n\t\t/* RRFEAT freespawncount: the next entity in this slot gets the next number */\n'
+    '\t\tint spawn_count = ed->spawn_count + 1;\n\n'
+    '\t\tmemset(ed, 0, sizeof(*ed));\n\t\ted->spawn_count = spawn_count;\n\t}\n'
+    '\ted->classname = "freed";\n',
+    'RRFEAT freespawncount')
+rep('src/game/g_monster.c', '\tself->monsterinfo.aiflags &= AI_GOOD_GUY;\n',
+    '\tself->monsterinfo.aiflags &= (AI_GOOD_GUY | AI_DOUBLE_TROUBLE); /* RRFEAT deathmask */\n', 'RRFEAT deathmask')
+rep('src/game/monster/boss3/boss31.c',
+    '\tself->monsterinfo.currentmove = &jorg_move_stand;\n\tself->monsterinfo.scale = MODEL_SCALE;\n\n\twalkmonster_start(self);\n}',
+    '\tself->monsterinfo.currentmove = &jorg_move_stand;\n\tself->monsterinfo.scale = MODEL_SCALE;\n\n\twalkmonster_start(self);\n'
+    '\tself->monsterinfo.aiflags |= AI_DOUBLE_TROUBLE; /* RRFEAT jorgflag */\n}',
+    'RRFEAT jorgflag')
 # Jorg's bar goes over to the Makron he throws out (the re-release does the same in MakronToss).
 rep('src/game/monster/boss3/boss32.c', '\tent->think = MakronSpawn;\n',
     '\tent->think = MakronSpawn;\n\tRR_HealthBarRetarget(self, ent); /* RRFEAT makronbar */\n', 'RRFEAT makronbar')
@@ -224,6 +252,28 @@ rep('src/game/player/client.c', '\tVectorCopy(maxs, ent->maxs);\n\tVectorClear(e
     '\tVectorCopy(maxs, ent->maxs);\n\tVectorClear(ent->velocity);\n'
     '\tRR_LandmarkRestoreVelocity(ent); /* RRFEAT landmark-velocity */\n',
     'RRFEAT landmark-velocity')
+
+# The first landing after a level change (or a level start) does no damage and makes no noise, as in the ReRelease
+# (p_view.c, p_weapon.c): RR_LandmarkRestoreVelocity hands out the ticket.
+rep('src/game/player/view.c', '\tif (delta < 15)\n\t{\n\t\tent->s.event = EV_FOOTSTEP;',
+    '\t/* RRFEAT freefall */\n\tif (ent->client->landmark_free_fall)\n\t{\n'
+    '\t\tdelta = Q_min(30, delta);\n\t\tent->client->landmark_free_fall = false;\n'
+    '\t\tent->client->landmark_noise_time = level.time + 0.1f;\n\t}\n\n'
+    '\tif (delta < 15)\n\t{\n\t\tent->s.event = EV_FOOTSTEP;',
+    'RRFEAT freefall')
+rep('src/game/player/view.c', '\tP_FallingDamage(ent);\n\n\t/* apply all the damage taken this frame */',
+    '\tP_FallingDamage(ent);\n\n'
+    '\t/* RRFEAT freefall-ground */\n\tif (ent->client->landmark_free_fall && ent->groundentity)\n\t{\n'
+    '\t\tent->client->landmark_free_fall = false;\n'
+    '\t\tent->client->landmark_noise_time = level.time + 0.1f;\n\t}\n\n'
+    '\t/* apply all the damage taken this frame */',
+    'RRFEAT freefall-ground')
+rep('src/game/player/weapon.c', '\tif (who->flags & FL_NOTARGET)\n\t{\n\t\treturn;\n\t}\n',
+    '\tif (who->flags & FL_NOTARGET)\n\t{\n\t\treturn;\n\t}\n\n'
+    '\t/* RRFEAT freefall-noise */\n'
+    '\tif ((type == PNOISE_SELF) && (who->client->landmark_free_fall ||\n'
+    '\t\t(who->client->landmark_noise_time >= level.time)))\n\t{\n\t\treturn;\n\t}\n',
+    'RRFEAT freefall-noise')
 
 # ------------------------------------------------------------------------------------------------ game: Guardian
 
@@ -276,7 +326,63 @@ rep_span(G, 'static void\nguardian_fire_blaster(edict_t *self)\n{\n',
          '\tmonster_fire_blaster(self, start, forward, 3, 1100, id, (self->s.frame % 4) ? 0 : EF_HYPERBLASTER);\n',
          'RRFEAT guardian-blaster')
 
+# The Guardian's heat-seeking rockets (and its blind fire with them), as in the ReRelease.
+with open(os.path.join(HERE, 'guardian_rockets.c.in'), encoding='utf-8') as f:
+    rockets = f.read()
+rep_span(G, 'void\nguardian_attack(edict_t *self)\n{\n',
+         '\t\tself->monsterinfo.currentmove = &guardian_move_atk1_in;\n\t}\n}\n', rockets, 'RRFEAT guardian-rockets')
+rep(G, '\tsound_laser = gi.soundindex("weapons/laser2.wav");\n',
+    '\tsound_laser = gi.soundindex("weapons/laser2.wav");\n'
+    '\tsound_pew = gi.soundindex("makron/blaster.wav"); /* RRFEAT guardian-precache */\n', 'RRFEAT guardian-precache')
+rep(G, '\tself->monsterinfo.attack = guardian_attack;\n',
+    '\tself->monsterinfo.attack = guardian_attack;\n'
+    '\tself->monsterinfo.blindfire = true; /* RRFEAT guardian-blindfire */\n', 'RRFEAT guardian-blindfire')
+rep(G, '\tself->monsterinfo.currentmove = &guardian_move_run;\n}',
+    '\tself->monsterinfo.aiflags &= ~AI_MANUAL_STEERING; /* RRFEAT guardian-steering: rockets fired blind */\n'
+    '\tself->monsterinfo.currentmove = &guardian_move_run;\n}', 'RRFEAT guardian-steering')
+rep(T + 'gamefunc_decs.h', 'extern void guardian_die (edict_t *, edict_t *, edict_t *, int, const vec3_t);\n',
+    'extern void guardian_die (edict_t *, edict_t *, edict_t *, int, const vec3_t);\n'
+    'extern void guardian_heat_die (edict_t *, edict_t *, edict_t *, int, const vec3_t); /* RRFEAT heatdecs */\n'
+    'extern void heat_guardian_think (edict_t *);\n', 'RRFEAT heatdecs')
+rep(T + 'gamefunc_list.h', '\t{"guardian_die", (byte *)guardian_die},\n',
+    '\t{"guardian_die", (byte *)guardian_die},\n'
+    '\t{"guardian_heat_die", (byte *)guardian_heat_die}, /* RRFEAT heatdie */\n', 'RRFEAT heatdie')
+rep(T + 'gamefunc_list.h', '\t{"target_earthquake_think", (byte *)target_earthquake_think},\n',
+    '\t{"target_earthquake_think", (byte *)target_earthquake_think},\n'
+    '\t{"heat_guardian_think", (byte *)heat_guardian_think}, /* RRFEAT heatthink */\n', 'RRFEAT heatthink')
+rep(T + 'gamemmove_decs.h', 'extern mmove_t guardian_move_atk1_in;\n',
+    'extern mmove_t guardian_move_atk1_in;\nextern mmove_t guardian_move_rocket; /* RRFEAT rocketmmove */\n',
+    'RRFEAT rocketmmove')
+rep(T + 'gamemmove_list.h', '{"guardian_move_atk1_in", &guardian_move_atk1_in},\n',
+    '{"guardian_move_atk1_in", &guardian_move_atk1_in},\n'
+    '{"guardian_move_rocket", &guardian_move_rocket}, /* RRFEAT rocketmmovelist */\n', 'RRFEAT rocketmmovelist')
+
 # ------------------------------------------------------------------------------------------------ client
+
+# Subtitles for the cinematics (the ReRelease's video/<name>[_<code>].srt), in the "language" cvar's language.
+copy('cl_subtitles.c', 'src/client/cl_subtitles.c')
+rep('CMakeLists.txt', '\t${CLIENT_SRC_DIR}/cl_cin.c\n',
+    '\t${CLIENT_SRC_DIR}/cl_cin.c\n\t# RRFEAT subtitles-build\n\t${CLIENT_SRC_DIR}/cl_subtitles.c\n', 'RRFEAT subtitles-build')
+s = read('Makefile')
+if 'cl_subtitles' not in s:
+    write('Makefile', s.replace('\tsrc/client/cl_cin.o \\\n', '\tsrc/client/cl_cin.o \\\n\tsrc/client/cl_subtitles.o \\\n', 1))
+    print('ok   Makefile: RRFEAT subtitles-build')
+rep('src/client/header/screen.h', 'void SCR_FinishCinematic(void);\n',
+    'void SCR_FinishCinematic(void);\n'
+    '/* RRFEAT subtitles-decl: cl_subtitles.c */\n'
+    'void SCR_LoadSubtitles(const char *name);\n'
+    'void SCR_FreeSubtitles(void);\n'
+    'void SCR_DrawSubtitles(int time, int x, int y, int w, int h);\n', 'RRFEAT subtitles-decl')
+rep('src/client/cl_cin.c', 'void\nSCR_StopCinematic(void)\n{\n\tcl.cinematictime = 0; /* done */\n',
+    'void\nSCR_StopCinematic(void)\n{\n\tcl.cinematictime = 0; /* done */\n\tSCR_FreeSubtitles(); /* RRFEAT subtitles-free */\n',
+    'RRFEAT subtitles-free')
+rep('src/client/cl_cin.c', '\t\t\tcin.video_type = video_av;\n\t\t\treturn;\n',
+    '\t\t\tcin.video_type = video_av;\n\t\t\tSCR_LoadSubtitles(namewe); /* RRFEAT subtitles-load */\n\t\t\treturn;\n',
+    'RRFEAT subtitles-load')
+rep('src/client/cl_cin.c', '\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, cin.pic, cin.color_bits);\n',
+    '\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, cin.pic, cin.color_bits);\n'
+    '\tSCR_DrawSubtitles(cls.realtime - cl.cinematictime, x, y, w, h); /* RRFEAT subtitles-draw */\n',
+    'RRFEAT subtitles-draw')
 
 # "health_bars <stat> <configstring>": the boss name, centred, and up to two bars under it (from Q2PRO's
 # SCR_DrawHealthBar, by Andrey Nazarov).
