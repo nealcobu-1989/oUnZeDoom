@@ -101,5 +101,7 @@ target_link_options(ounze-quake2 PRIVATE
 	-Wl,-u,vkGetInstanceProcAddr
 	-Wl,-Map=${CMAKE_BINARY_DIR}/ounze-quake2.map)
 # libEGL.a (OunceVK's EGL/GL, which SDL's Switch video driver needs) also holds the Vulkan driver: no -lvulkan beside it.
-target_link_libraries(ounze-quake2 PRIVATE -Wl,--start-group -lSDL2 -lEGL -lpng -ljpeg -lfreetype -lharfbuzz -lbz2 -lz
+# Our SDL2 by its full path: the toolchain puts devkitPro's Switch portlibs (with their own libSDL2.a, without
+# Vulkan or gyro) on the library path before ours.
+target_link_libraries(ounze-quake2 PRIVATE -Wl,--start-group ${SDL2_DIR}/lib/libSDL2.a -lEGL -lpng -ljpeg -lfreetype -lharfbuzz -lbz2 -lz
 	-lstdc++ -lm -lnx -Wl,--end-group)
