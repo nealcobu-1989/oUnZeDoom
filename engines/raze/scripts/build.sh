@@ -149,7 +149,7 @@ if [ ! -f "$BUILD/build.ninja" ] || [[ " $* " == *" configure "* ]]; then
 fi
 
 step "Building (log: $LOGS/ninja$SFX.log)"
-ninja -C "$BUILD" -k 0 -j"${JOBS:-$(nproc)}" raze > "$LOGS/ninja$SFX.log" 2>&1; rc=$?
+ninja -C "$BUILD" -k 0 -j"${JOBS:-$(nproc)}" raze raze_pk3 > "$LOGS/ninja$SFX.log" 2>&1; rc=$?
 grep -E "^FAILED|error:|undefined reference|multiple definition" "$LOGS/ninja$SFX.log" | head -300 > "$LOGS/errors$SFX.txt"
 echo "errors: $(grep -c 'error:' "$LOGS/errors$SFX.txt")  failed: $(grep -c '^FAILED' "$LOGS/ninja$SFX.log")  undefined: $(grep -c 'undefined reference' "$LOGS/ninja$SFX.log")"
 tail -3 "$LOGS/ninja$SFX.log"
@@ -163,7 +163,7 @@ ELF=$(ls -t "$BUILD/raze.elf" "$BUILD/raze" 2>/dev/null | head -1)
 step "Packaging $ELF"
 ROMFS=$BUILD/romfs
 rm -rf "$ROMFS" && mkdir -p "$ROMFS/soundfonts" "$ROMFS/launcher" "$DEST"
-cp "$BUILD"/*.pk3 "$ROMFS/"                                 # raze.pk3 (engine resources built from wadsrc)
+cp "$BUILD"/*.pk3 "$ROMFS/" || exit 19                        # raze.pk3 (engine resources built from wadsrc)
 cp "$SRC"/soundfont/*.sf2 "$ROMFS/soundfonts/"              # Raze's own soundfont (raze.sf2)
 cp "$HERE"/launcher/* "$ROMFS/launcher/"                    # launcher art and fonts (OFL texts included)
 cp "$SRC/wadsrc/static/engine/grpinfo.txt" "$ROMFS/launcher/grpinfo.txt"   # game detection table for the launcher
