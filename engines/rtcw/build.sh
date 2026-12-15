@@ -117,7 +117,7 @@ ls -la "$ELF"
 
 step "NRO and SD folder"
 mkdir -p "$SDOUT/licenses" "$SDOUT/main"
-$DEVKITPRO/tools/bin/nacptool --create "ounze-rtcw" "iortcw team; Switch port: oUnZe" "1.51c" "$B/rtcw.nacp" || exit 6
+$DEVKITPRO/tools/bin/nacptool --create "oUnZe RTCW" "iortcw team; Switch port: oUnZe" "1.51c" "$B/rtcw.nacp" || exit 6
 $DEVKITPRO/tools/bin/elf2nro "$ELF" "$SDOUT/rtcw.nro" --icon="$ICON" --nacp="$B/rtcw.nacp" || exit 6
 cp "$P/sd/README-SD.txt" "$SDOUT/README.txt"
 cp "$P/sd/PUT-GAME-FILES-HERE.txt" "$SDOUT/main/"
