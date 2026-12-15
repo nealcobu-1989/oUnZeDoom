@@ -19,7 +19,7 @@
 #   isolate_core.sh does). Not safe for two C++ modules that share class names; fine for C.
 # --resettable: the module's writable data goes into its own sections, and dlopen after dlclose restores it, so the
 #   module starts as if loaded again (Quake II reloads its game library when a new game starts).
-import argparse, os, re, subprocess, sys, tempfile
+import argparse, os, re, shutil, subprocess, sys
 
 STD_KEEP = [r'_ZNSt', r'_ZNKSt', r'_ZSt', r'_ZTVNSt', r'_ZTINSt', r'_ZTSNSt', r'_ZTVSt', r'_ZTISt', r'_ZTSSt',
             r'_ZGVZNSt', r'_ZN9__gnu_cxx', r'_ZNK9__gnu_cxx', r'_ZTIN10__cxxabiv', r'_ZNSa', r'_ZNKSa', r'_ZdlPv',
@@ -53,7 +53,9 @@ def main():
     a = ap.parse_args()
     prefix = a.prefix or ident(a.name) + '__'
     sec = ident(a.name)
-    tmp = tempfile.mkdtemp(prefix='ounze-isolate-')
+    # Work files beside the output (native Windows compilers called from MSYS2 do not see its /tmp).
+    tmp = a.out + '.work'
+    os.makedirs(tmp, exist_ok=True)
     t1, t2 = os.path.join(tmp, 'linked.o'), os.path.join(tmp, 'kept.o')
 
     # 1. One relocatable object: the whole first input, and what it needs from the rest.
@@ -131,6 +133,7 @@ def main():
             f.write('\t0, 0, 0, 0, 0,\n')
         f.write('\t0, 0, 0\n};\n\n')
         f.write(f'__attribute__((constructor)) static void {sec}_register(void) {{ ounze_dl_register(&{sec}_module); }}\n')
+    shutil.rmtree(tmp, ignore_errors=True)
     print(f'{a.out}: module {a.name}, {len(renamed)} symbols renamed ({a.mode}), {len(names)} exported, '
           f'{os.path.getsize(a.out) // 1024} KiB{", resettable" if a.resettable else ""}')
 

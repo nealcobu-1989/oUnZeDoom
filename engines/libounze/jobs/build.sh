@@ -69,8 +69,8 @@ fi
 step "SD folders"
 T2=$W/sd/switch/ounze-test; T1=$W/sd1/switch/ounze-test
 mkdir -p $T2 $T1
-for n in chain_a chain_b hellovk hellovk-sdl glinfo; do [ -f $W/build2/$n.nro ] && cp $W/build2/$n.nro $T2/; done
-for n in chain_a chain_b; do [ -f $W/build1/$n.nro ] && cp $W/build1/$n.nro $T1/; done
+for n in chain_a chain_b hellovk hellovk-sdl glinfo isotest; do [ -f $W/build2/$n.nro ] && cp $W/build2/$n.nro $T2/; done
+for n in chain_a chain_b isotest; do [ -f $W/build1/$n.nro ] && cp $W/build1/$n.nro $T1/; done
 cp $S/tests/README-SD.txt $T2/README.txt; cp $S/tests/README-SD.txt $T1/README.txt
 cp $S/LICENSE $T2/LICENSE-libounze.txt; cp $S/LICENSE $T1/LICENSE-libounze.txt
 ls -la $T2 $T1
