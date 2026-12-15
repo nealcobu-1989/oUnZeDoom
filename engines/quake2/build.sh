@@ -76,6 +76,10 @@ cp $UP/xatrix/LICENSE $SD/licenses/yquake2-xatrix-GPL-2.0.txt
 cp $UP/rogue/LICENSE $SD/licenses/yquake2-rogue-GPL-2.0.txt
 cp $HERE/CREDITS.txt $SD/licenses/CREDITS.txt
 cp $REPO/port/launcher/OFL-*.txt $SD/licenses/
-[ -d /opt/devkitpro/libounce/licenses ] && [ $TARGET = switch2 ] && cp /opt/devkitpro/libounce/licenses/*.txt $SD/licenses/
+cp $HERE/sd/THIRD-PARTY.txt $SD/licenses/THIRD-PARTY.txt
+if [ $TARGET = switch2 ]; then
+  cp /opt/devkitpro/libounce/licenses/*.txt $SD/licenses/ 2>/dev/null
+  cp /opt/devkitpro/portlibs/switch2/share/licenses/ouncevk/mesa-license.rst $SD/licenses/OunceVK-Mesa-license.rst 2>/dev/null
+fi
 ls -la $SD/ounze-quake2.nro $B/ounze-quake2.elf
 echo "SD folder: $SD"

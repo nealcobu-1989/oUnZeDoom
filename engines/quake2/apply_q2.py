@@ -92,5 +92,15 @@ rep('src/common/files.c',
     '    { extern void nxq2_exec_defaults(bool); nxq2_exec_defaults(!init); }\n#endif\n',
     'NXQ2 pad-defaults')
 
+# Absolute paths on the console start with a device ("sdmc:/..."): the folders are made from after it, or the first
+# mkdir("sdmc:") fails and no config, save or screenshot could be written.
+rep('src/common/files.c',
+    '    // skip leading slash(es)\n    for (; *ofs == \'/\'; ofs++)\n',
+    '#ifdef __SWITCH__ // NXQ2 sdmc-path\n'
+    '    {\n        char *colon = strchr(path, \':\');\n        if (colon && colon[1] == \'/\')\n            ofs = colon + 1;\n    }\n'
+    '#endif\n\n'
+    '    // skip leading slash(es)\n    for (; *ofs == \'/\'; ofs++)\n',
+    'NXQ2 sdmc-path')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
