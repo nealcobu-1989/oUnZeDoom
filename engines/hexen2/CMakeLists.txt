@@ -75,7 +75,7 @@ target_include_directories(hexen2 PRIVATE ${FT_INCLUDE_DIRS})
 # The thread tracker and the exit trace wrap libnx/libounce functions at link time (nx_threads.c, nx_hal.c).
 target_link_options(hexen2 PRIVATE
 	-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create
-	-Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/hexen2.map)
+	-Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll -Wl,-Map=hexen2.map)   # relative: the link runs in the build directory
 if(NINTENDO_SWITCH2)
 	target_link_options(hexen2 PRIVATE -Wl,--wrap=__nx_gpu_exit)
 endif()
