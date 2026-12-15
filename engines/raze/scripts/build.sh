@@ -169,7 +169,7 @@ cp "$HERE"/launcher/* "$ROMFS/launcher/"                    # launcher art and f
 cp "$SRC/wadsrc/static/engine/grpinfo.txt" "$ROMFS/launcher/grpinfo.txt"   # game detection table for the launcher
 cp "$HERE"/data/*.grpinfo "$ROMFS/launcher/" 2>/dev/null   # extra add-on entries (Marrow, Death Wish)
 VERSION=$(cat "$HERE/VERSION" 2>/dev/null || echo 0.1.0)
-"$DEVKITPRO/tools/bin/nacptool" --create "ounze-raze" "Raze team / Switch port" "$VERSION" "$BUILD/raze.nacp"
+"$DEVKITPRO/tools/bin/nacptool" --create "oUnZe Raze" "Raze team / Switch port" "$VERSION" "$BUILD/raze.nacp"
 "$DEVKITPRO/tools/bin/elf2nro" "$ELF" "$DEST/raze.nro" --icon="$HERE/icon.jpg" --nacp="$BUILD/raze.nacp" --romfsdir="$ROMFS" || exit 20
 mkdir -p "$DEST/licenses" "$DEST/games" "$DEST/mods"
 cp "$HERE"/licenses/* "$DEST/licenses/"
