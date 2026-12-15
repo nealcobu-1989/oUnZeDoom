@@ -90,11 +90,7 @@ else
   GL_LIBS=$( ($PKGC --static --libs egl glesv2 2>/dev/null || echo "-lEGL -lglapi -ldrm_nouveau") | tr ' ' ';');
   GL_LIBS="$GL_LIBS;-lnx;-lm"
 fi
-FTPKGC=$DEVKITPRO/portlibs/switch/bin/aarch64-none-elf-pkg-config
-FT_INC=$DEVKITPRO/portlibs/switch/include/freetype2
-FT_LIBS=$($FTPKGC --static --libs freetype2 2>/dev/null | tr ' ' ';')
-[ -n "$FT_LIBS" ] || FT_LIBS="-lfreetype;-lpng16;-lbz2;-lz"
-echo "SDL: $SDL_LIBS"; echo "GL: $GL_LIBS"; echo "FreeType: $FT_LIBS"
+echo "SDL: $SDL_LIBS"; echo "GL: $GL_LIBS"
 
 step "game modules"
 if [ ! -f "$B/modules/build.ninja" ]; then
@@ -112,7 +108,7 @@ done
 step "engine"
 if [ ! -f "$B/engine/build.ninja" ] || [ "$P/CMakeLists.txt" -nt "$B/engine/build.ninja" ]; then
   cmake -S "$P" -B "$B/engine" $COMMON -DSTAGE=engine -DIORTCW="$IORTCW" -DRTCW_TARGET=$TARGET \
-    -DSDL2_INCLUDE_DIR="$SDL_INC" "-DSDL2_LIBS=$SDL_LIBS" "-DGL_LIBS=$GL_LIBS" -DFT_INCLUDE_DIR="$FT_INC" "-DFT_LIBS=$FT_LIBS" \
+    -DSDL2_INCLUDE_DIR="$SDL_INC" "-DSDL2_LIBS=$SDL_LIBS" "-DGL_LIBS=$GL_LIBS" \
     "-DMODULE_OBJECTS=$B/core_qagame.o;$B/core_cgame.o;$B/core_ui.o" > "$L/engine.cfg" 2>&1 || fail "engine configure" "$L/engine.cfg"
 fi
 ninja -C "$B/engine" -k 0 > "$L/engine.log" 2>&1 || fail "engine" "$L/engine.log"
@@ -128,11 +124,19 @@ cp "$P/sd/PUT-GAME-FILES-HERE.txt" "$SDOUT/main/"
 cp "$S/iortcw/SP/COPYING.txt" "$SDOUT/licenses/iortcw-COPYING-GPL-3.0.txt"
 cp "$S/iortcw/LICENCE.md" "$SDOUT/licenses/iortcw-LICENCE.md" 2>/dev/null
 cp "$P/CREDITS.txt" "$SDOUT/licenses/CREDITS.txt"
+# SDL (zlib licence; on Switch devkitPro's build of the same source), libnx/libounce (ISC), Mesa/OunceVK (MIT),
+# FreeType (FTL, the launcher's text; iortcw's copy carries no licence file, so it is fetched).
+cp "$S/sdl2/LICENSE.txt" "$SDOUT/licenses/SDL2-zlib.txt" 2>/dev/null
 if [ "$TARGET" = switch2 ]; then
-  cp "$S/sdl2/LICENSE.txt" "$SDOUT/licenses/SDL2-zlib.txt"
   cp /opt/devkitpro/libounce/licenses/*.txt "$SDOUT/licenses/" 2>/dev/null
-  cp $DEVKITPRO/portlibs/switch2/share/licenses/*/* "$SDOUT/licenses/" 2>/dev/null
+  cp $DEVKITPRO/portlibs/switch2/share/licenses/ouncevk/* "$SDOUT/licenses/" 2>/dev/null
+  rm -f "$SDOUT/licenses/README.md"
+else
+  cp /opt/devkitpro/libounce/licenses/libnx-ISC.txt "$SDOUT/licenses/" 2>/dev/null
+  cp $DEVKITPRO/portlibs/switch2/share/licenses/ouncevk/mesa-license.rst "$SDOUT/licenses/" 2>/dev/null
 fi
+[ -f "$S/FTL.TXT" ] || curl -fsSL -o "$S/FTL.TXT" https://raw.githubusercontent.com/freetype/freetype/VER-2-9/docs/FTL.TXT || rm -f "$S/FTL.TXT"
+cp "$S/FTL.TXT" "$SDOUT/licenses/FreeType-FTL.txt" 2>/dev/null
 ls -la "$SDOUT" "$SDOUT/rtcw.nro"
 md5sum "$SDOUT/rtcw.nro"
 echo "BUILD_OK $TARGET"

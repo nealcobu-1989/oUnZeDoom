@@ -4,7 +4,7 @@
 #   STAGE=modules  the game modules qagame, cgame and ui as static libraries (then isolated by tools/isolate_module.sh)
 #   STAGE=engine   the program: engine, OpenGL 1 renderer, the isolated modules, the console layer, the launcher
 # Inputs: IORTCW (patched iortcw tree), RTCW_TARGET (switch2 | switch1), and for the engine SDL2_INCLUDE_DIR,
-# SDL2_LIBS, GL_LIBS, FT_INCLUDE_DIR, FT_LIBS, MODULE_OBJECTS (lists separated by ;).
+# SDL2_LIBS, GL_LIBS, MODULE_OBJECTS (lists separated by ;).
 cmake_minimum_required(VERSION 3.13)
 project(ounze_rtcw C CXX)
 set(CMAKE_C_STANDARD 11)
@@ -104,9 +104,23 @@ if(RTCW_NATIVE_TEST)   # a compile and link check on a PC: the console layer is 
 	set(PORT_SRC ${C}/switch/nx_rtcw.c ${CMAKE_CURRENT_SOURCE_DIR}/tools/native_stubs.c)
 endif()
 
+# FreeType for the launcher's text: iortcw's own copy (2.9), with its default modules and no outside libraries.
+set(FT ${C}/freetype-2.9/src)
+set(FT_SRC base/ftsystem.c base/ftdebug.c base/ftinit.c base/ftbase.c base/ftbbox.c base/ftbdf.c base/ftbitmap.c
+	base/ftcid.c base/ftfntfmt.c base/ftfstype.c base/ftgasp.c base/ftglyph.c base/ftgxval.c base/ftlcdfil.c base/ftmm.c
+	base/ftotval.c base/ftpatent.c base/ftpfr.c base/ftstroke.c base/ftsynth.c base/fttype1.c base/ftwinfnt.c
+	truetype/truetype.c type1/type1.c cff/cff.c cid/type1cid.c pfr/pfr.c type42/type42.c winfonts/winfnt.c pcf/pcf.c
+	bdf/bdf.c sfnt/sfnt.c autofit/autofit.c pshinter/pshinter.c raster/raster.c smooth/smooth.c cache/ftcache.c
+	gzip/ftgzip.c lzw/ftlzw.c bzip2/ftbzip2.c psaux/psaux.c psnames/psnames.c)
+list(TRANSFORM FT_SRC PREPEND ${FT}/)
+add_library(rtcw_freetype STATIC ${FT_SRC})
+target_include_directories(rtcw_freetype PUBLIC ${C}/freetype-2.9/include)
+target_compile_definitions(rtcw_freetype PRIVATE FT2_BUILD_LIBRARY)
+target_compile_options(rtcw_freetype PRIVATE -O2 -w)
+
 add_executable(rtcw ${CLIENT_SRC} ${BOTLIB_SRC} ${SPLINES_SRC} ${RENDERER_SRC} ${JPEG_SRC} ${PORT_SRC} ${MODULE_OBJECTS})
 set_target_properties(rtcw PROPERTIES OUTPUT_NAME rtcw SUFFIX ".elf" LINKER_LANGUAGE CXX)
-target_include_directories(rtcw PRIVATE ${SDL2_INCLUDE_DIR} ${C}/zlib-1.2.11 ${C}/jpeg-8c ${FT_INCLUDE_DIR})
+target_include_directories(rtcw PRIVATE ${SDL2_INCLUDE_DIR} ${C}/zlib-1.2.11 ${C}/jpeg-8c)
 target_compile_definitions(rtcw PRIVATE ${BASE_DEFS} USE_ICON USE_INTERNAL_JPEG NO_GZIP OUNZE_STATIC_VMS IOAPI_NO_64
 	$<$<COMPILE_LANGUAGE:C>:_GNU_SOURCE>)
 # iortcw: OPTIMIZE = -O3 -ffast-math for the engine and renderer.
@@ -123,4 +137,4 @@ target_link_options(rtcw PRIVATE
 	-Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll
 	-Wl,-Map,${CMAKE_BINARY_DIR}/rtcw.map)
 endif()
-target_link_libraries(rtcw PRIVATE ${SDL2_LIBS} ${FT_LIBS} ${GL_LIBS})
+target_link_libraries(rtcw PRIVATE rtcw_freetype ${SDL2_LIBS} ${GL_LIBS})

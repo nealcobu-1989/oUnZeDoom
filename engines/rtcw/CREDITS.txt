@@ -22,4 +22,7 @@ The 2020 Switch 1 single-player port of iortcw by capsterx (github.com/capsterx-
 Switch source code was never published (only a binary pre-release), so nothing from it is used here. Its notes about
 the data files (sp_pak4.pk3) and its problems (slow loading, text entry, aspect) informed this port.
 
+FreeType (launcher text): portions of this software are copyright (C) 2018 The FreeType Project
+(www.freetype.org). All rights reserved. Used under the FreeType License (FreeType-FTL.txt), from iortcw's copy.
+
 Port: oUnZe contributors, 2026. GNU GPL version 3 or later.
