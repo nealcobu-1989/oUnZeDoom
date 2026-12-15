@@ -198,7 +198,7 @@ rm -f $LIC/*
 cp $R/LICENSE-NOTICE.txt $LIC/README-LICENSES.txt
 cp $R/licenses/* $LIC/                                     # GPL-3.0 (Xash3D FWGS, mainui, ours), FreeType, HarfBuzz, libpng, zlib, bzip2, OunceVK/Mesa
 cp $SRC/hlsdk-valve/LICENSE $LIC/HLSDK-LICENSE.txt         # Valve's Half Life 1 SDK licence (game code)
-lic() { for f in "$2"/COPYING* "$2"/LICENSE* "$2"/LICENCE*; do [ -f "$f" ] && { cp "$f" "$LIC/$1-$(basename "$f").txt"; return; }; done; echo "note: no licence file in $2"; }
+lic() { for f in "$2"/COPYING* "$2"/LICENSE* "$2"/LICENCE*; do [ -f "$f" ] && { b=$(basename "$f"); cp "$f" "$LIC/$1-${b%.*}.txt"; return; }; done; echo "note: no licence file in $2"; }
 lic FreeVGUI $SRC/hlsdk-valve/freevgui
 lic SDL2 $SDLS
 lic opus $X/3rdparty/opus/opus; lic ogg $X/3rdparty/libogg/libogg; lic vorbis $X/3rdparty/vorbis/vorbis-src

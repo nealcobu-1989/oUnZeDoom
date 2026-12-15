@@ -37,7 +37,7 @@ done
 [ -d $SRC/libsolder/.git ] || git clone -q --depth 1 $LIBSOLDER_URL $SRC/libsolder >> $L/s1-fetch.log 2>&1 || fail "libsolder" $L/s1-fetch.log
 
 step "libsolder (local prefix)"
-if [ ! -f $B/solder/lib/libsolder.a ]; then
+if [ ! -f $B/solder/lib/pkgconfig/solder.pc ] || [ ! -f $B/solder/include/solder.h ]; then
   mkdir -p $B/solder/include && make -C $SRC/libsolder DESTDIR=$B/solder install > $L/s1-solder.log 2>&1 || fail "libsolder" $L/s1-solder.log
   sed -i "s|^prefix=.*|prefix=$B/solder|" $B/solder/lib/pkgconfig/solder.pc
 fi
