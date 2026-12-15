@@ -30,7 +30,6 @@ IN THE GAME
 LOGS (send these after a test)
   sdmc:/switch/halflife/halflife.log, halflife-err.log   this session
   sdmc:/switch/halflife/logs/                             the three sessions before, crash.txt, exit-trace.txt
-  sdmc:/switch/halflife/valve/engine.log (if the engine writes one)
 
 TEST SWITCHES (empty files in sdmc:/switch/halflife/)
   no-relaunch.txt       quitting a game returns to the homebrew menu instead of the launcher

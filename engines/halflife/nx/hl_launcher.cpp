@@ -37,9 +37,12 @@ const string ASSETS = "romfs:/launcher/";
 const char *SETTINGS = NX_ROOT "profiles/_launcher.txt";
 const char *PLAYTIME = NX_ROOT "profiles/_playtime.txt";
 
+// The engine's names for the three renderers built into the program (-ref ...).
+const char *const RENDERERS[3] = { "gl", "gles3compat", "soft" };
+
 struct Settings
 {
-	int renderer = 0;     // 0 OpenGL (ref_gl through Zink), 1 software (ref_soft)
+	int renderer = 0;     // 0 OpenGL (ref_gl through Zink), 1 OpenGL ES 3 (ref_gles3compat), 2 software (ref_soft)
 	int fps = 0;          // 0 = 60, 1 = 30
 	int gyro = 1;
 	int gametext = 0;     // 0 = the launcher's language when the game has it, 1 = English
@@ -151,7 +154,7 @@ void save_settings()
 {
 	FILE *f = fopen(SETTINGS, "w");
 	if (!f) return;
-	fprintf(f, "renderer=%s\nfps=%d\ngyro=%d\ngametext=%d\nlang=%s\nlog=%d\nlast=%s\n", g_set.renderer ? "soft" : "gl",
+	fprintf(f, "renderer=%s\nfps=%d\ngyro=%d\ngametext=%d\nlang=%s\nlog=%d\nlast=%s\n", RENDERERS[g_set.renderer],
 		g_set.fps ? 30 : 60, g_set.gyro, g_set.gametext, nxi18n_code(g_set.lang), g_set.log, g_set.last.c_str());
 	fclose(f);
 }
@@ -278,7 +281,7 @@ void screen_options(uint32_t k)
 	{
 		switch (g_opt)
 		{
-		case 0: g_set.renderer ^= 1; break;
+		case 0: g_set.renderer = (g_set.renderer + step + 3) % 3; break;
 		case 1: g_set.fps ^= 1; break;
 		case 2: g_set.gyro ^= 1; break;
 		case 3: g_set.gametext ^= 1; break;
@@ -290,7 +293,7 @@ void screen_options(uint32_t k)
 	const string keys[rows] = { T("Renderer"), T("Frame limit"), T("Gyro aiming"), T("Game text"), T("Launcher language"), T("Logging") };
 	const string logs[3] = { T("Off"), T("Normal"), T("Verbose") };
 	const string vals[rows] = {
-		g_set.renderer ? T("Software") : T("OpenGL (Zink)"),
+		g_set.renderer == 2 ? T("Software") : g_set.renderer == 1 ? string("OpenGL ES 3 (gl2_shim)") : T("OpenGL (Zink)"),
 		F("{0} fps", { g_set.fps ? "30" : "60" }),
 		g_set.gyro ? T("On") : T("Off"),
 		g_set.gametext ? T("English") : T("Same as the launcher, when the game has it"),
@@ -322,7 +325,7 @@ void HL_LoadSettings()
 			if (!v) continue;
 			*v++ = 0;
 			v[strcspn(v, "\r\n")] = 0;
-			if (!strcmp(line, "renderer")) g_set.renderer = !strcmp(v, "soft");
+			if (!strcmp(line, "renderer")) g_set.renderer = !strcmp(v, "soft") ? 2 : !strcmp(v, "gles3compat") ? 1 : 0;
 			else if (!strcmp(line, "fps")) g_set.fps = atoi(v) == 30;
 			else if (!strcmp(line, "gyro")) g_set.gyro = atoi(v) != 0;
 			else if (!strcmp(line, "gametext")) g_set.gametext = atoi(v) != 0;
@@ -386,7 +389,7 @@ void HL_ApplySettings(vector<string> &args)
 	string game = "valve";
 	for (size_t i = 0; i + 1 < args.size(); i++) if (args[i] == "-game") game = args[i + 1];
 	bool has = [&](const char *a) { for (auto &s : args) if (s == a) return true; return false; }("-ref");
-	if (!has) { args.push_back("-ref"); args.push_back(g_set.renderer ? "soft" : "gl"); }
+	if (!has) { args.push_back("-ref"); args.push_back(RENDERERS[g_set.renderer]); }
 	args.push_back("+fps_max"); args.push_back(g_set.fps ? "30" : "60");
 	args.push_back("+joy_gyro_enable"); args.push_back(g_set.gyro ? "1" : "0");
 	// The game's own text in the launcher's language, when the game folder has that translation (valve_spanish...).

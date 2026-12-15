@@ -82,9 +82,9 @@ step "engine (waf)"
   unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS LIBS
   export XASH_NX2=1
   cd $X || exit 1
-  CONF_V="nx2-2 $XASH_COMMIT"   # bump when a patch changes the waf configuration
+  CONF_V="nx2-3 $XASH_COMMIT"   # bump when a patch changes the waf configuration
   if [ "$(cat $B/xash/.nx2conf 2>/dev/null)" != "$CONF_V" ] || [ ! -f $B/xash/c4che/_cache.py ]; then
-    python3 waf configure -T release --nswitch --enable-soft --disable-werror --sdl2=$B/sdl-install \
+    python3 waf configure -T release --nswitch --enable-soft --enable-gles3compat --disable-werror --sdl2=$B/sdl-install \
       --skip-sdl2-sanity-check -o $B/xash > $L/waf.cfg 2>&1 || { echo "FAILED: waf configure"; tail -40 $L/waf.cfg; tail -60 $B/xash/config.log 2>/dev/null; exit 5; }
     echo "$CONF_V" > $B/xash/.nx2conf
   fi
@@ -93,9 +93,10 @@ step "engine (waf)"
 XO=$B/xash
 ar_of() { find $XO -name "$1" | head -1; }
 ENG=$(ar_of libxash.a); FS=$(ar_of libfilesystem_stdio.a); RGL=$(ar_of libref_gl.a); RSOFT=$(ar_of libref_soft.a); MENU=$(ar_of libmenu.a)
-for v in ENG FS RGL RSOFT MENU; do [ -f "${!v}" ] || { echo "FAILED: $v archive not built"; ls -R $XO | grep "\.a$"; exit 6; }; done
-SUPPORT=$(find $XO -name 'lib*.a' ! -path "$ENG" ! -path "$FS" ! -path "$RGL" ! -path "$RSOFT" ! -path "$MENU" | sort)
-echo "engine archives: $(echo $ENG $FS $RGL $RSOFT $MENU | wc -w), support: $(echo $SUPPORT | wc -w)"
+RG3=$(ar_of libref_gles3compat.a)
+for v in ENG FS RGL RG3 RSOFT MENU; do [ -f "${!v}" ] || { echo "FAILED: $v archive not built"; ls -R $XO | grep "\.a$"; exit 6; }; done
+SUPPORT=$(find $XO -name 'lib*.a' ! -path "$ENG" ! -path "$FS" ! -path "$RGL" ! -path "$RG3" ! -path "$RSOFT" ! -path "$MENU" | sort)
+echo "engine archives: $(echo $ENG $FS $RGL $RG3 $RSOFT $MENU | wc -w), support: $(echo $SUPPORT | wc -w)"
 
 step "game code (hlsdk)"
 for g in valve gearbox bshift; do
@@ -113,13 +114,15 @@ xm() { python3 $R/tools/xmod.py "$@" >> $L/xmod.log 2>&1 || fail "xmod $1" $L/xm
 : > $L/xmod.log
 xm nx2fs exports $M/fs.o $M/fs_tab.c $FS $SUPPORT
 xm nx2gl exports $M/gl.o $M/gl_tab.c $RGL $SUPPORT
+xm nx2gles3 exports $M/gles3.o $M/gles3_tab.c $RG3 $SUPPORT
 xm nx2soft exports $M/soft.o $M/soft_tab.c $RSOFT $SUPPORT
 xm nx2menu exports $M/menu.o $M/menu_tab.c $MENU $SUPPORT
 TABLE="{ \"filesystem\", 0, nx2fs_exports, nx2fs_funcs },
 	{ \"ref_gl\", 0, nx2gl_exports, nx2gl_funcs },
+	{ \"ref_gles3compat\", 0, nx2gles3_exports, nx2gles3_funcs },
 	{ \"ref_soft\", 0, nx2soft_exports, nx2soft_funcs },
 	{ \"menu\", 0, nx2menu_exports, nx2menu_funcs },"
-DECL="extern const nx2_sym_t nx2fs_exports[], nx2fs_funcs[], nx2gl_exports[], nx2gl_funcs[], nx2soft_exports[], nx2soft_funcs[], nx2menu_exports[], nx2menu_funcs[];"
+DECL="extern const nx2_sym_t nx2fs_exports[], nx2fs_funcs[], nx2gl_exports[], nx2gl_funcs[], nx2gles3_exports[], nx2gles3_funcs[], nx2soft_exports[], nx2soft_funcs[], nx2menu_exports[], nx2menu_funcs[];"
 for g in valve gearbox bshift; do
   # hlsdk names its archives like its libraries (hl_<platform>.a, client_<platform>.a); the rest are support (vgui...).
   SV=$(find $B/hl-$g/dlls -maxdepth 1 -name '*.a' | head -1); CL=$(find $B/hl-$g/cl_dll -maxdepth 1 -name '*.a' | head -1)
@@ -160,7 +163,7 @@ done
 FT=$(${P}pkg-config --static --libs freetype2 2>/dev/null); [ -n "$FT" ] || FT="-lfreetype -lpng16 -lbz2 -lz"
 LIBDIRS="-L$DEVKITPRO/portlibs/switch2/lib -L$DEVKITPRO/portlibs/switch/lib -L$DEVKITPRO/libounce/lib"
 WRAP="-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create -Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll"
-${P}g++ -specs=$DEVKITPRO/libounce/switch.specs $ARCH -o $B/halflife.elf $OBJ/*.o $M/fs.o $M/gl.o $M/soft.o $M/menu.o \
+${P}g++ -specs=$DEVKITPRO/libounce/switch.specs $ARCH -o $B/halflife.elf $OBJ/*.o $M/fs.o $M/gl.o $M/gles3.o $M/soft.o $M/menu.o \
   $M/sv_valve.o $M/cl_valve.o $M/sv_gearbox.o $M/cl_gearbox.o $M/sv_bshift.o $M/cl_bshift.o \
   -Wl,--whole-archive $ENG -Wl,--no-whole-archive -Wl,--start-group $SUPPORT $B/sdl-install/lib/libSDL2.a -Wl,--end-group \
   $LIBDIRS $FT -lEGL -lvulkan -lstdc++ -lm -lnx $WRAP -Wl,-Map,$B/halflife.map >> $L/link.log 2>&1 || fail "link" $L/link.log
