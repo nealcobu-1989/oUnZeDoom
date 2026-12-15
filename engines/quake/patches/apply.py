@@ -60,6 +60,27 @@ rep('Quake/renderer/video_sdl.c',
     'static qboolean VID_ValidMode (int width, int height, float refreshrate, qboolean fullscreen)\n{\n'
     '#ifdef __SWITCH__ // NXPORT anymode\n	return width >= 320 && height >= 200;\n#endif\n', 'NXPORT anymode')
 
+# Quitting: on the PC the process ends and the driver goes with it; on the console the program returns into the
+# homebrew loader, which opens the GPU again for the next program. So the GPU is made idle and the swapchain (the
+# window's images), the device, the surface and the instance are destroyed, each step in the exit trace, as oUnZeDoom
+# does for UZDoom (its "Vulkan teardown order"). Objects still alive go with the device. Test switch
+# exit-keep-vulkan.txt skips this, to compare.
+rep('Quake/renderer/video_sdl.c',
+    'void VID_Shutdown (void)\n{\n	if (vid_initialized)\n	{\n',
+    'void VID_Shutdown (void)\n{\n'
+    '#ifdef __SWITCH__ // NXPORT vk-teardown\n'
+    '	if (vid_initialized && vulkan_globals.device != VK_NULL_HANDLE && !nxhal_test_switch ("exit-keep-vulkan.txt"))\n	{\n'
+    '		nxhal_trace ("Vulkan exit: waiting for the GPU, then render targets, pipelines and swapchain");\n'
+    '		if (render_resources_created)\n			GL_DestroyRenderResources ();\n		else\n			GL_WaitForDeviceIdle ();\n'
+    '		nxhal_trace ("Vulkan exit: vkDestroyDevice...");\n		vkDestroyDevice (vulkan_globals.device, NULL);\n'
+    '		vulkan_globals.device = VK_NULL_HANDLE;\n'
+    '		nxhal_trace ("Vulkan exit: vkDestroySurfaceKHR...");\n'
+    '		if (vulkan_surface != VK_NULL_HANDLE && fpDestroySurfaceKHR)\n			fpDestroySurfaceKHR (vulkan_instance, vulkan_surface, NULL);\n'
+    '		vulkan_surface = VK_NULL_HANDLE;\n'
+    '		nxhal_trace ("Vulkan exit: vkDestroyInstance...");\n		vkDestroyInstance (vulkan_instance, NULL);\n'
+    '		vulkan_instance = VK_NULL_HANDLE;\n		nxhal_trace ("Vulkan exit: done");\n	}\n#endif\n'
+    '	if (vid_initialized)\n	{\n', 'NXPORT vk-teardown')
+
 # ---------------------------------------------------------------- 4. task workers: pinned to the cores, joined at exit
 # libnx starts every pthread on the process's default core; Sys_PinCurrentThread (sys_nx.c) moves each worker to its
 # own core. Tasks_Shutdown stops and joins them, so that no thread outlives the program inside the homebrew loader.

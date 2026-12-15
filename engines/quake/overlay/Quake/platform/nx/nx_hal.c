@@ -190,7 +190,7 @@ bool nxhal_test_switch(const char *name)
 }
 
 static const char *const s_test_switches[] = {
-	"no-relaunch.txt", "no-sound.txt", "exit-release-layer.txt", "exit-skip-dtors.txt", "exit-kill.txt",
+	"no-relaunch.txt", "exit-release-layer.txt", "exit-skip-dtors.txt", "exit-kill.txt", "exit-keep-vulkan.txt",
 };
 
 static void log_test_switches(void)

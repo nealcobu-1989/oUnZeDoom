@@ -70,6 +70,7 @@ Quitting the game from its menu returns to the launcher.
     exit-kill.txt            quitting ends the whole process at once
     exit-skip-dtors.txt      quitting skips the C++ static destructors
     exit-release-layer.txt   releases the display layer after Vulkan closes
+    exit-keep-vulkan.txt     quitting leaves the Vulkan device to the driver's own exit (no teardown)
 
 What is not in this version: network play (single player only), downloading add-ons from the internet
 (copy them from the PC), ray-traced shadows (turned off).
