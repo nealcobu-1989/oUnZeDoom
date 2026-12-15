@@ -23,3 +23,5 @@ Third-party code in this folder keeps its own licence:
 - sdl2/: files of SDL 2 (Sam Lantinga and contributors) and devkitPro's Switch port of it, zlib licence, as marked
   in each file.
 - openal/nxaudio.cpp, nxaudio.h: an OpenAL Soft backend, LGPL-2.0-or-later like OpenAL Soft itself.
+- s1gpl/: the optional Switch 1 add-on (libounze_s1gpl.a), GPL-3.0-or-later, code from RDoom NX and UZDoom NX2.
+  It is not part of libounze and not under this licence; see s1gpl/LICENSE-GPL-3.0.

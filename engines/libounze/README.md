@@ -2,7 +2,8 @@
 
 The shared platform layer of the oUnZe engines for Nintendo Switch 2 (libounce, OunceVK) and Switch (libnx). It
 grew out of oUnZeDoom's `port/patches/overlay/src/common/platform/posix/switch2/`, rewritten as a static library
-with a C API (C++ inside) under the **zlib licence**, so GPL-2.0-only engines can link it. See `LICENSE-AUDIT.md` for
+with a C API (C++ inside) under the **zlib licence** (Alejandro's decision, 2026-12-14), so every engine, GPL-2.0-only
+ones included, can link it. See `LICENSE-AUDIT.md` for
 what was relicensed, what was left out and why.
 
 | Part | Header | Library |
@@ -18,6 +19,7 @@ what was relicensed, what was left out and why.
 | SDL2 for Switch 2 with `SDL_Vulkan_*` | `sdl2/` (patches for devkitPro's SDL 2.28) | `libSDL2.a` |
 | Static-module tool | `tools/ounze-isolate.py` | - |
 | OpenAL Soft audout backend (LGPL) | `openal/` | - |
+| **Optional, GPL-3.0:** Switch 1 add-on (TPIDR_EL0 bridge, window reset) | `ounze/ounze_s1compat.h` | `libounze_s1gpl.a` |
 
 ## Build
 
@@ -281,6 +283,31 @@ or misplaced with a photo.
 **GL info (glinfo.nro).** Open it; it cycles through the GL versions (a few coloured frames each) and returns to the
 homebrew menu. Report `glinfo.txt`.
 
+## Switch 1 GPL add-on (libounze_s1gpl)
+
+Switch 1 programs that use Mesa (EGL/OpenGL or NVK Vulkan from the Mesa SDK) need two things libounze's zlib core
+does not have, because they are RDoom NX code (patches 0013/0014/0016, kept in UZDoom NX2), GPL-3.0:
+
+- the **TPIDR_EL0 bridge** (Mesa's Rust shader compiler reads the hardware thread pointer libnx leaves at 0);
+- the **window reset** after the launcher's framebuffer (else the compositor never shows the GL/Vulkan image).
+
+They are in a separate library, `libounze_s1gpl.a` (`s1gpl/`, GPL-3.0-or-later, built for Switch 1 only), credited
+to RDoom NX (Renan, Aeon) and UZDoom NX2 (DidierSardine). Use: link it with libounze, call
+`ounze_s1compat_install()` first in `main()`, and `ounze_window_prepare()` before the renderer takes the window.
+On Switch 2 neither is needed. Alejandro has asked Renan and Didier to allow them under zlib; until they agree in
+writing, the add-on stays separate.
+
+| Engine (Switch 1 build) | Its licence | May link libounze_s1gpl? |
+|---|---|---|
+| UZDoom (oUnZeDoom), iortcw (RTCW) | GPL-3.0 | **Yes** |
+| vkQuake, uHexen2, Yamagi Quake II, Quake3e, Q2PRO | GPL-2.0-or-later where every file says "or later" | **Only if the whole program is distributed as GPL-3**: check that no file is GPL-2.0-only first |
+| Engines with GPL-2.0-only files (some id Tech code is "version 2" only), Raze (GPLv2 + BUILDLIC: Build code has its own terms) | GPL-2.0-only / mixed | **No** |
+| Xash3D + HLSDK (Half-Life), anything with non-GPL game code | mixed | **No** |
+| Switch 2 builds of any engine | - | Not needed |
+
+Engines that may not link it can run on Switch 1 only without Mesa (software rendering through the framebuffer),
+or must wait for the relicence.
+
 ## Status and gaps
 
 - Built on the PC (jobs libounze-1 to -4, rc 0): `libounze.a`, `libounze_vk.a`, `libounze_sdl.a` and our
@@ -288,6 +315,6 @@ homebrew menu. Report `glinfo.txt`.
   for both consoles; hellovk, hellovk-sdl, glinfo for Switch 2). The ELFs define `userAppExit`,
   `__libnx_exception_handler` and the `__wrap_*` functions (checked with nm in the job). Nothing has run on a
   console yet.
-- Switch 1 with Mesa (GL or NVK) needs the TPIDR_EL0 bridge and the window reset after the framebuffer; both are
-  RDoom NX code (GPLv3) and are not in libounze (see `LICENSE-AUDIT.md`). Use the hooks once we may.
+- Switch 1 with Mesa (GL or NVK) needs the TPIDR_EL0 bridge and the window reset: they are in the optional GPL-3.0
+  add-on `libounze_s1gpl.a`, not in the zlib core (see above and `LICENSE-AUDIT.md`).
 - The launcher has no thumbnails or per-game art: engines can pass fonts; a drawn, neutral look is the default.

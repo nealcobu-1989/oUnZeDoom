@@ -9,3 +9,5 @@ OUNZE_LDFLAGS := -Wl,--wrap=threadCreate,--wrap=threadClose,--wrap=threadExit,--
 OUNZE_LIBS    := -L$(OUNZE_PREFIX)/lib -lounze -lstdc++
 OUNZE_VK_LIBS := -L$(OUNZE_PREFIX)/lib -lounze_vk
 OUNZE_SDL_LIBS := -L$(OUNZE_PREFIX)/lib -lounze_sdl
+# Switch 1 only, GPL-3.0 add-on: link only from GPL-3 programs (README.md).
+OUNZE_S1GPL_LIBS := -L$(OUNZE_PREFIX)/lib -lounze_s1gpl

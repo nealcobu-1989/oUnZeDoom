@@ -66,8 +66,8 @@ written from OunceVK's documented API (`vkCreateViSurfaceNN` on `nwindowGetDefau
 | File / part | Source | What libounze does instead |
 |---|---|---|
 | `nx_governor.cpp/.h`, `nx_lights.cpp/.h` | Ported from NX2 patch 0010 (frame-rate stabilizer, light budget); 36 of 54 and 28 of 35 lines match. Doom renderer data anyway. | Not in libounze. Each engine writes its own stabilizer if it wants one. |
-| `nx_threads.c`: the TPIDR_EL0 bridge (`tls_bridge()`, the constructor on the main thread, `untracked_trampoline`) | RDoom NX patch 0014 via NX2 (`nx_tls_bridge.c`, "Copyright 2026 RDoom contributors. GPLv3"). Our untracked trampoline follows its `NXTlsThreadEntry` closely. | Left out. `threads.c` was rewritten without it (records for every thread, heap records when the table is full, no untracked path) and offers `ounze_threads_set_start_hook()`, so an engine can run its own per-thread code. **Decision needed, see below.** |
-| `nx_hal.c`: `nxhal_window_prepare()` (Switch 1: `nwindowReleaseBuffers`, `format = ~0u`, `usage = 0` after the launcher's framebuffer) | RDoom NX (NX2 patches 0013/0016), commit `c5f38c2`. | Left out. `ounze_set_window_prepare_hook()` / `ounze_window_prepare()` let the engine supply it. **Decision needed.** |
+| `nx_threads.c`: the TPIDR_EL0 bridge (`tls_bridge()`, the constructor on the main thread, `untracked_trampoline`) | RDoom NX patch 0014 via NX2 (`nx_tls_bridge.c`, "Copyright 2026 RDoom contributors. GPLv3"). Our untracked trampoline follows its `NXTlsThreadEntry` closely. | Left out. `threads.c` was rewritten without it (records for every thread, heap records when the table is full, no untracked path) and offers `ounze_threads_set_start_hook()`, so an engine can run its own per-thread code. Now in the separate GPL-3.0 add-on `libounze_s1gpl` (see Decisions). |
+| `nx_hal.c`: `nxhal_window_prepare()` (Switch 1: `nwindowReleaseBuffers`, `format = ~0u`, `usage = 0` after the launcher's framebuffer) | RDoom NX (NX2 patches 0013/0016), commit `c5f38c2`. | Left out. `ounze_set_window_prepare_hook()` / `ounze_window_prepare()` let the engine supply it. Now in the GPL-3.0 add-on `libounze_s1gpl`. |
 | `nx_hal.c`: shader cache in the program's folder (`MESA_SHADER_CACHE_DIR`) | An idea from NX2 patch 0070. Their line is `setenv("MESA_SHADER_CACHE_DIR", RDOOM_SD_ROOT "/cache/ouncevk", 1)`; ours was written independently. | Kept (one `setenv` of an environment variable; no expression copied), with credit in the code comment and here. |
 | `nx_i18n.cpp`: the lookup table (`kStrings[]` filled by `#include`, `Table()` building an `unordered_map<string_view, const Entry*>` in a lambda) and the header's wording ("written in English in the source and goes through ...; a string without a translation is shown in English") | Didier's launcher `launcher/src/core/i18n.cpp` and `i18n.h` (GPLv3). Our header already credited the idea. | `src/i18n.cpp` is new: tables from any number of callers, merged into one sorted index searched with `std::lower_bound`, newest table first. Plural rules, the console-language map and `{n}` placeholders were ours and were rewritten anyway. |
 
@@ -97,9 +97,10 @@ and its header already says LGPL-2.0-or-later. **No relicensing is needed**: LGP
 GPL-2.0-only programs (LGPL 2 section 3 allows converting to the GPL, version 2 or later). libounze carries an
 unchanged copy in `openal/` under that licence.
 
-## Recommendation: the zlib licence
+## Decision: the zlib licence
 
-libounze's own code is released under the **zlib licence** (`LICENSE`).
+**Decided by Alejandro on 2026-12-14: zlib** ("whatever lets us develop most freely"). libounze's own code is
+released under the zlib licence (`LICENSE`). The reasons it was recommended:
 
 1. **It links with every engine on the list.** zlib-licensed code can be combined with GPL-2.0-only (vkQuake,
    Yamagi Quake II, uHexen2, Quake3e), GPL-2.0-or-later, GPL-3.0 (UZDoom, iortcw), Raze's GPLv2 plus BUILDLIC, and
@@ -121,10 +122,16 @@ links with all the GPL engines, but point 2 above then matters for Half-Life.
 Who can relicense: every commit is by Alejandro (with Claude). The current headers say "UZDoom for Switch 2
 contributors". libounze's headers say "oUnZe contributors" and SPDX `Zlib`.
 
-## Decisions needed from Alejandro
+## Decisions
 
-1. **Licence:** approve zlib, or choose MIT or GPL-2.0-or-later. Changing it now is a header and `LICENSE` edit.
-2. **Two small pieces from RDoom NX / UZDoom NX2 that Switch 1 engines need** for Mesa GL or Vulkan: the TPIDR_EL0
+1. **Licence: zlib** (Alejandro, 2026-12-14). Final in `LICENSE` and every header.
+2. **The two RDoom NX / UZDoom NX2 pieces** (Alejandro, 2026-12-14): he has asked Renan (RDoom NX) and Didier
+   (UZDoom NX2) to allow them under zlib. Until they confirm in writing, they live in a separate, optional
+   **GPL-3.0-or-later add-on, `libounze_s1gpl.a`** (`s1gpl/ounze_s1compat.c`), credited to them, built for Switch 1
+   only and linked only by GPL-3 programs (README.md lists which engines may). The zlib core keeps only the hooks.
+   If they agree, the two functions move into the core and the add-on goes away.
+
+   Background, as first written: the Switch 1 engines need them for Mesa GL or Vulkan: the TPIDR_EL0
    bridge (about 4 lines, run at the start of every thread) and the window reset after the launcher's framebuffer
    (3 lines). They are short and functional, but we saw their code. The clean way is to **ask Renan (Aeon) and Didier
    for permission to use those two snippets under zlib**, with credit. Didier already offered to share code. Until

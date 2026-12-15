@@ -7,7 +7,7 @@ get_filename_component(_ounze_prefix "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 set(OUNZE_LDFLAGS
 	-Wl,--wrap=threadCreate -Wl,--wrap=threadClose -Wl,--wrap=threadExit -Wl,--wrap=pthread_create
 	-Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll)
-foreach(_l ounze vk sdl)
+foreach(_l ounze vk sdl s1gpl)
 	if(_l STREQUAL ounze)
 		set(_file "${_ounze_prefix}/lib/libounze.a")
 		set(_t ounze::ounze)
