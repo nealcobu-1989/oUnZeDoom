@@ -5,6 +5,9 @@ WHAT GOES WHERE (SD card)
   sdmc:/switch/halflife/halflife.nro      the program (open it from the homebrew menu)
   sdmc:/switch/halflife/valve/            Half-Life: copy here EVERYTHING inside your Steam "Half-Life\valve" folder.
                                           Keep the extras.pk3 that comes with this port inside it.
+  sdmc:/switch/halflife/valve_hd/         optional: Steam's "valve_hd" folder (the high-definition models and sounds).
+                                          It is used when valve/vfs.cfg has the line  fs_mount_hd "1"  (create that
+                                          file if it is not there; without it the classic models are used).
   sdmc:/switch/halflife/gearbox/          Opposing Force, if you own it: Steam "Half-Life\gearbox" (whole folder)
   sdmc:/switch/halflife/bshift/           Blue Shift, if you own it: Steam "Half-Life\bshift" (whole folder)
   sdmc:/switch/halflife/valve_<language>/ optional: Steam's translations (valve_spanish...), used when the launcher's
