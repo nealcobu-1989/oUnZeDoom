@@ -46,6 +46,11 @@ for s in $XASH_SUBMODULES; do
     git -C $X submodule update --init --depth 1 -- $s >> $L/fetch.log 2>&1 || git -C $X submodule update --init -- $s >> $L/fetch.log 2>&1 || fail "submodule $s" $L/fetch.log
   fi
 done
+# mainui's own submodule (miniutl).
+if [ -z "$(ls -A $X/3rdparty/mainui/miniutl 2>/dev/null)" ]; then
+  git -C $X/3rdparty/mainui submodule update --init --depth 1 -- miniutl >> $L/fetch.log 2>&1 || \
+    git -C $X/3rdparty/mainui submodule update --init -- miniutl >> $L/fetch.log 2>&1 || fail "submodule miniutl" $L/fetch.log
+fi
 # Upstream state for every tracked file (submodules included), then our patches.
 git -C $X submodule foreach -q 'git checkout -q -f . 2>/dev/null; true' >> $L/fetch.log 2>&1
 python3 $R/patches/patch_xash.py $X > $L/patch.log 2>&1

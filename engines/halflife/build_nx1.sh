@@ -29,6 +29,7 @@ for s in $XASH_SUBMODULES; do
   [ -n "$(ls -A $X/$s 2>/dev/null)" ] || git -C $X submodule update --init --depth 1 -- $s >> $L/s1-fetch.log 2>&1 || \
     git -C $X submodule update --init -- $s >> $L/s1-fetch.log 2>&1 || fail "submodule $s" $L/s1-fetch.log
 done
+[ -n "$(ls -A $X/3rdparty/mainui/miniutl 2>/dev/null)" ] || git -C $X/3rdparty/mainui submodule update --init -- miniutl >> $L/s1-fetch.log 2>&1 || fail "miniutl" $L/s1-fetch.log
 for g in valve gearbox bshift; do
   case $g in valve) c=$HLSDK_VALVE ;; gearbox) c=$HLSDK_GEARBOX ;; bshift) c=$HLSDK_BSHIFT ;; esac
   fetch $HLSDK_URL $c $SRC/hlsdk1-$g >> $L/s1-fetch.log 2>&1 || fail "hlsdk $g" $L/s1-fetch.log
