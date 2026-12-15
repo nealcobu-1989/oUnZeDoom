@@ -181,6 +181,30 @@ Sys_LoadLibrary(const char *path, const char *sym, void **handle)
 	return sym ? s_refvk.entry : NULL;
 }
 
+// The Switch's C library declares basename() (libgen.h) but has no code for it; filesystem.c uses it on pak names.
+// The last part of the path, trailing slashes removed (as POSIX's).
+char *
+basename(char *path)
+{
+	static char dot[] = ".";
+	size_t l;
+	char *r;
+
+	if (!path || !*path)
+	{
+		return dot;
+	}
+
+	l = strlen(path);
+	while (l > 1 && path[l - 1] == '/')
+	{
+		path[--l] = '\0';
+	}
+
+	r = strrchr(path, '/');
+	return r && r[1] ? r + 1 : path;
+}
+
 /* ================================================================ general routines */
 
 void
