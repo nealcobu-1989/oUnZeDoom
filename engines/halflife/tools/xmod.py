@@ -15,9 +15,10 @@
 #   3. the table lists, by original name, the module's exports (default visibility, not C++) - what dlsym finds on
 #      Linux - and, for a server library, every function, which save games store by name (think/touch functions).
 # Usage: xmod.py PREFIX MODE OUT_O OUT_C MAIN_ARCHIVE [SUPPORT_ARCHIVES...]
-#   MODE: exports | server
+#   MODE: exports | server | keep=REGEX (a support library linked as is: global names matching REGEX keep their
+#         names, everything else is renamed - used for FreeType and its zlib/libpng/bzip2 next to the engine's miniz)
 # Tools from the environment: CC (gcc), READELF, OBJCOPY, NM, CXX (to find libstdc++.a).
-import os, subprocess, sys
+import os, re, subprocess, sys
 
 def tool(var, default):
     return os.environ.get(var, default)
@@ -74,6 +75,7 @@ def main():
         cmd += ['-Wl,--start-group'] + support + ['-Wl,--end-group']
     run(cmd)
     keep = stdlib_names()
+    keep_re = re.compile(mode[5:]) if mode.startswith('keep=') else None
     syms = symbols(tmp)
     rename = {}
     exports = []
@@ -83,6 +85,8 @@ def main():
             continue   # $x/$d: AArch64 mapping symbols
         if name in keep and bind == 'WEAK':
             continue   # a C++ library instantiation (COMDAT): the same code everywhere, kept shared
+        if keep_re and bind in ('GLOBAL', 'WEAK') and keep_re.match(name):
+            continue   # mode keep=REGEX: a library's API keeps its names, its internals (and its zlib...) do not
         rename[name] = prefix + '__' + name
         if bind in ('GLOBAL', 'WEAK') and typ in ('FUNC', 'OBJECT'):
             if vis == 'DEFAULT' and not name.startswith('_Z'):

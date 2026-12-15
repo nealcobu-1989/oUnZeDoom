@@ -165,13 +165,25 @@ for f in $R/nx/*.c $R/nx/*.cpp $M/*_tab.c $M/nx2_modules.c; do
     *.c) ${P}gcc $CF -std=gnu11 -c $f -o $o >> $L/link.log 2>&1 || fail "compile $(basename $f)" $L/link.log ;;
   esac
 done
-FT=$(${P}pkg-config --static --libs freetype2 2>/dev/null); [ -n "$FT" ] || FT="-lfreetype -lpng16 -lbz2 -lz"
+# FreeType (the launcher's text) from devkitPro's Switch portlibs, with its zlib, libpng and bzip2, as one isolated
+# object: only FT_* keeps its name, so its real zlib cannot collide with the engine's bundled miniz.
+FTL=$(${P}pkg-config --static --libs-only-l freetype2 2>/dev/null); [ -n "$FTL" ] || FTL="-lfreetype -lpng16 -lbz2 -lz"
+FTA=""
+for l in $FTL; do
+  a=$DEVKITPRO/portlibs/switch/lib/lib${l#-l}.a
+  [ "$l" = "-lm" ] && continue
+  [ -f $a ] && FTA="$FTA $a" || echo "note: no $a"
+done
+echo "FreeType archives:$FTA"
+set -- $FTA
+xm nx2ft 'keep=^FT_' $M/freetype.o $M/freetype_tab.c "$@"
+rm -f $M/freetype_tab.c
 LIBDIRS="-L$DEVKITPRO/portlibs/switch2/lib -L$DEVKITPRO/portlibs/switch/lib -L$DEVKITPRO/libounce/lib"
 WRAP="-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create -Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll"
 ${P}g++ -specs=$DEVKITPRO/libounce/switch.specs $ARCH -o $B/halflife.elf $OBJ/*.o $M/fs.o $M/gl.o $M/gles3.o $M/soft.o $M/menu.o \
   $M/sv_valve.o $M/cl_valve.o $M/sv_gearbox.o $M/cl_gearbox.o $M/sv_bshift.o $M/cl_bshift.o \
   -Wl,--whole-archive $ENG -Wl,--no-whole-archive -Wl,--start-group $SUPPORT $B/sdl-install/lib/libSDL2.a -Wl,--end-group \
-  $LIBDIRS $FT -lEGL -lvulkan -lstdc++ -lm -lnx $WRAP -Wl,-Map,$B/halflife.map >> $L/link.log 2>&1 || fail "link" $L/link.log
+  $M/freetype.o $LIBDIRS -lEGL -lvulkan -lstdc++ -lm -lnx $WRAP -Wl,-Map,$B/halflife.map >> $L/link.log 2>&1 || fail "link" $L/link.log
 ls -la $B/halflife.elf
 
 step "NRO and SD folder"
