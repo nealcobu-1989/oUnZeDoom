@@ -10,6 +10,7 @@ set(VORBIS_DIR "" CACHE PATH "ogg/vorbis prefix")
 set(STB_DIR "" CACHE PATH "folder with third_party/stb_image.h")
 set(FT_INCLUDE "" CACHE PATH "FreeType headers")
 set(FT_LIBS "-lfreetype -lpng16 -lbz2 -lz" CACHE STRING "FreeType link flags")
+set(OUNZE_DIR "" CACHE PATH "libounze install prefix (out/switch1 of its build)")
 
 set(Q ${QS_SRC}/Quake)
 set(SOURCES
@@ -27,12 +28,12 @@ set(SOURCES
 	glad/glad.c
 	# the port: main_qs_nx.c replaces main_sdl.c, net_qs_nx.c replaces net_bsd.c and net_udp.c (no network play)
 	nx/main_qs_nx.c nx/net_qs_nx.c
-	nx/nx_hal.c nx/nx_threads.c nx/nx_i18n.cpp nx/nx_ui.cpp nx/nxq_launcher.cpp
+	nx/nx_hal_ounze.c nx/nx_s1_window.c nx/nx_i18n.cpp nx/nx_ui.cpp nx/nxq_launcher.cpp
 )
 list(TRANSFORM SOURCES PREPEND "${Q}/")
 
 add_executable(quake ${SOURCES})   # quake.elf
-target_include_directories(quake PRIVATE "${Q}" "${VORBIS_DIR}/include" "${FT_INCLUDE}")
+target_include_directories(quake PRIVATE "${Q}" "${VORBIS_DIR}/include" "${FT_INCLUDE}" "${OUNZE_DIR}/include")
 set_source_files_properties("${Q}/nx/nx_ui.cpp" PROPERTIES INCLUDE_DIRECTORIES "${STB_DIR}")
 target_compile_definitions(quake PRIVATE NDEBUG NXQ_QS USE_SDL2 SDL_FRAMEWORK USE_CODEC_WAVE USE_CODEC_VORBIS USE_CODEC_UMX)
 set(Q_CFLAGS -std=gnu11 -O3 -g -Wall -fno-strict-aliasing -Wno-unused-function)
@@ -44,4 +45,4 @@ target_link_options(quake PRIVATE
 separate_arguments(FT_LIST UNIX_COMMAND "${FT_LIBS}")
 target_link_libraries(quake
 	"${VORBIS_DIR}/lib/libvorbisfile.a" "${VORBIS_DIR}/lib/libvorbis.a" "${VORBIS_DIR}/lib/libogg.a"
-	-lSDL2 -lEGL -lglapi -ldrm_nouveau ${FT_LIST} -lnx -lm -lstdc++)
+	"${OUNZE_DIR}/lib/libounze.a" -lSDL2 -lEGL -lglapi -ldrm_nouveau ${FT_LIST} -lnx -lm -lstdc++)

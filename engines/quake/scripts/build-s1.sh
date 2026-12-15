@@ -48,13 +48,19 @@ git -C "$W/src/quakespasm" checkout -q -f "$QS_COMMIT" 2>/dev/null || git -C "$W
 python3 "$E/s1/apply_qs.py" "$W/src/quakespasm" > "$L/s1-apply.log" 2>&1
 tail -1 "$L/s1-apply.log" | grep -q ALL_OK || { cat "$L/s1-apply.log"; fail "patches"; }
 
+step "libounze"
+OUNZE_SRC=${OUNZE_SRC:-/e/UZDoom/ounze/libounze/out/switch1}
+[ -f "$OUNZE_SRC/lib/libounze.a" ] || fail "libounze is not built at $OUNZE_SRC"
+rm -rf "$B/libounze" && cp -r "$OUNZE_SRC" "$B/libounze" || fail "libounze copy"
+ls -la "$B/libounze/lib/libounze.a"
+
 step "QuakeSpasm"
 PKGC=$(command -v aarch64-none-elf-pkg-config || echo "$DEVKITPRO/portlibs/switch/bin/aarch64-none-elf-pkg-config")
 FT=$("$PKGC" --libs --static freetype2 2>/dev/null) || FT="-lfreetype -lpng16 -lbz2 -lz"
 FTI=$("$PKGC" --cflags-only-I freetype2 2>/dev/null | sed "s/^ *-I//; s/ .*//")
 [ -d "$FTI" ] || FTI=$DEVKITPRO/portlibs/switch/include/freetype2
 cmake -S "$E/s1" -B "$B/quake" $CM -DQS_SRC="$W/src/quakespasm" -DVORBIS_DIR="$V" -DSTB_DIR="$W/src/vkquake/Quake" \
-  -DFT_INCLUDE="$FTI" -DFT_LIBS="$FT" > "$L/s1-cfg.log" 2>&1 || fail "configure" "$L/s1-cfg.log"
+  -DFT_INCLUDE="$FTI" -DFT_LIBS="$FT" -DOUNZE_DIR="$B/libounze" > "$L/s1-cfg.log" 2>&1 || fail "configure" "$L/s1-cfg.log"
 ninja -C "$B/quake" -k 0 > "$L/s1-quake.log" 2>&1 || fail "QuakeSpasm build" "$L/s1-quake.log"
 tail -2 "$L/s1-quake.log"
 

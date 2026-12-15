@@ -71,6 +71,7 @@ static void NX_InitSDL (void)
 int main (int argc, char *argv[])
 {
 	nxhal_init ();
+	nxhal_set_args (argc, argv);
 	NXQ_ApplyEarlySettings ();
 	self_path = (argc > 0 && argv[0] && !strncmp (argv[0], "sdmc:/", 6)) ? argv[0] : NX_ROOT NX_NRO;
 	nxhal_log ("Started as %s\n", self_path);

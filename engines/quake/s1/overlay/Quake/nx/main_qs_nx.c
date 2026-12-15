@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 */
 // main_qs_nx.c -- QuakeSpasm on the original Switch (replaces main_sdl.c). Based on QuakeSpasm's main_sdl.c and
 // QuakespasmNX's main_sdl_nx.c (fgsfds): the memory size by what the system gives the program, the loop under
-// appletMainLoop. Added: nx_hal (logs, crash report, watchdog, exit trace), the port's launcher, and the exit path
+// appletMainLoop. Added: libounze through nx_hal.h (logs, crash report, watchdog, exit trace), the port's launcher, and the exit path
 // shared with the Switch 2 build (SDL closed so its audio thread is joined, then back to the launcher).
 
 #include "quakedef.h"
@@ -53,6 +53,7 @@ static int MemAvailable (void)
 int main (int argc, char *argv[])
 {
 	nxhal_init ();
+	nxhal_set_args (argc, argv);
 	NXQ_ApplyEarlySettings ();
 	self_path = (argc > 0 && argv[0] && !strncmp (argv[0], "sdmc:/", 6)) ? argv[0] : NX_ROOT NX_NRO;
 

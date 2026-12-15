@@ -68,6 +68,13 @@ tail -1 "$L/apply.log" | grep -q ALL_OK || { cat "$L/apply.log"; fail "patches";
 python3 "$E/scripts/bin2c.py" shaders "$E/gen/shaders" "$B/gen/shaders" || fail "shader C files"
 python3 "$E/scripts/bin2c.py" pak "$E/gen" "$B/gen/embedded_pak.c" || fail "embedded pak"
 
+step "libounze"
+# A copy of libounze's install (its own queue job builds it from the engine/libounze branch), as its README asks.
+OUNZE_SRC=${OUNZE_SRC:-/e/UZDoom/ounze/libounze/out/$TARGET}
+[ -f "$OUNZE_SRC/lib/libounze.a" ] || fail "libounze is not built at $OUNZE_SRC"
+rm -rf "$B/libounze" && cp -r "$OUNZE_SRC" "$B/libounze" || fail "libounze copy"
+ls -la "$B/libounze/lib/libounze.a"
+
 step "graphics and font libraries"
 if [ "$TARGET" = switch2 ]; then
   GFX="$DEVKITPRO/portlibs/switch2/lib/libouncevk.a"
@@ -86,7 +93,7 @@ FTI=$("$PKGC" --cflags-only-I freetype2 2>/dev/null | sed "s/^ *-I//; s/ .*//")
 
 step "vkQuake"
 cmake -S "$E" -B "$B/quake" $CM -DVKQ_SRC="$W/src/vkquake" -DGEN_C="$B/gen" -DSDL2_DIR="$B/sdl-install" \
-  -DVORBIS_DIR="$B/vorbis-install" -DGFX_LIBS="$GFX" -DFT_LIBS="$FT" -DFT_INCLUDE="$FTI" > "$L/quake-cfg-$TARGET.log" 2>&1 ||
+  -DVORBIS_DIR="$B/vorbis-install" -DGFX_LIBS="$GFX" -DFT_LIBS="$FT" -DFT_INCLUDE="$FTI" -DOUNZE_DIR="$B/libounze" > "$L/quake-cfg-$TARGET.log" 2>&1 ||
   fail "vkQuake configure" "$L/quake-cfg-$TARGET.log"
 ninja -C "$B/quake" -k 0 > "$L/quake-$TARGET.log" 2>&1 || fail "vkQuake build" "$L/quake-$TARGET.log"
 tail -2 "$L/quake-$TARGET.log"

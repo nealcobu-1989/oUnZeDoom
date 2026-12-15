@@ -1,9 +1,8 @@
 // Copyright 2026 UZDoom for Switch 2 contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // nx_hal.h - a thin layer over libounce (libnx), for the oUnZe engines.
-// Copied from oUnZeDoom (port/patches/overlay/src/common/platform/posix/switch2/) for the vkQuake port, until
-// the shared library (libounze) lands. Changes: the folder, log and NRO names are parameters (NX_ROOT, NX_LOGNAME,
-// NX_NRO, NX_APPNAME); fps mode 3 (30 fps).
+// The API the Quake port's code calls (from oUnZeDoom's nx_hal.h, with the folder, log and NRO names as parameters
+// and fps mode 3 = 30 fps). Implemented over libounze by nx_hal_ounze.c.
 // Engine files include this instead of <switch.h>, so that libnx names
 // (Event, Mutex, Thread...) don't clash with engine names.
 #pragma once
@@ -61,6 +60,7 @@ typedef struct nx_pad
 
 // Startup and shutdown
 void nxhal_init(void);          // romfs, folders, log, services
+void nxhal_set_args(int argc, char **argv);   // argv[0]: the NRO, for the relaunch
 void nxhal_exit(void);
 bool nxhal_applet_loop(void);   // false = the system asks the app to close
 bool nxhal_docked(void);

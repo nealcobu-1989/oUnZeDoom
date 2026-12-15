@@ -12,6 +12,7 @@ set(GEN_C "" CACHE PATH "generated C files")
 set(SDL2_DIR "" CACHE PATH "SDL2 prefix")
 set(VORBIS_DIR "" CACHE PATH "ogg/vorbis prefix")
 set(GFX_LIBS "" CACHE STRING "Vulkan driver archives")
+set(OUNZE_DIR "" CACHE PATH "libounze install prefix (out/switch2 of its build)")
 set(FT_LIBS "-lfreetype -lpng16 -lbz2 -lz" CACHE STRING "FreeType link flags")
 set(FT_INCLUDE "" CACHE PATH "FreeType headers (the folder with ft2build.h)")
 
@@ -39,7 +40,7 @@ set(SOURCES
 	sound/mix.c sound/umx.c sound/wave.c sound/vorbis.c
 	# the port (overlay/): replaces platform/main.c, sys_sdl_unix.c, linux.c and net/bsd.c, udp.c
 	platform/nx/main_nx.c platform/nx/sys_nx.c platform/nx/net_nx.c
-	platform/nx/nx_hal.c platform/nx/nx_threads.c
+	platform/nx/nx_hal_ounze.c
 	platform/nx/nx_i18n.cpp platform/nx/nx_ui.cpp platform/nx/nxq_launcher.cpp
 )
 list(TRANSFORM SOURCES PREPEND "${Q}/")
@@ -47,13 +48,13 @@ file(GLOB SHADER_C "${GEN_C}/shaders/*.c")
 list(APPEND SOURCES ${SHADER_C} "${GEN_C}/embedded_pak.c")
 
 add_executable(quake ${SOURCES})   # quake.elf (the toolchain adds .elf)
-target_include_directories(quake PRIVATE "${Q}" "${Q}/third_party/mimalloc" "${SDL2_DIR}/include/SDL2" "${VORBIS_DIR}/include" "${FT_INCLUDE}")
+target_include_directories(quake PRIVATE "${Q}" "${Q}/third_party/mimalloc" "${SDL2_DIR}/include/SDL2" "${VORBIS_DIR}/include" "${FT_INCLUDE}" "${OUNZE_DIR}/include")
 target_compile_definitions(quake PRIVATE NDEBUG _FILE_OFFSET_BITS=64 USE_CODEC_WAVE USE_CODEC_VORBIS USE_CODEC_UMX)
 set_source_files_properties(${SHADER_C} "${GEN_C}/embedded_pak.c" PROPERTIES COMPILE_OPTIONS "-w")
 set(Q_CFLAGS -std=gnu11 -O3 -g -fno-omit-frame-pointer -Wall -Wno-trigraphs -Wno-unused-function -fno-common)
 set(Q_CXXFLAGS -std=gnu++17 -O2 -g -Wall -fno-rtti -fno-exceptions)
 target_compile_options(quake PRIVATE "$<$<COMPILE_LANGUAGE:C>:${Q_CFLAGS}>" "$<$<COMPILE_LANGUAGE:CXX>:${Q_CXXFLAGS}>")
-# Every thread is counted (nx_threads.c), and the three last steps of libounce's exit are logged (nx_hal.c).
+# libounze's required link flags: every thread is counted, and the three last steps of the system's exit are logged.
 target_link_options(quake PRIVATE
 	-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create
 	-Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll)
@@ -62,4 +63,4 @@ separate_arguments(GFX_LIST UNIX_COMMAND "${GFX_LIBS}")
 target_link_libraries(quake
 	"${SDL2_DIR}/lib/libSDL2.a"
 	"${VORBIS_DIR}/lib/libvorbisfile.a" "${VORBIS_DIR}/lib/libvorbis.a" "${VORBIS_DIR}/lib/libogg.a"
-	${FT_LIST} ${GFX_LIST} -lnx -lm -lstdc++)
+	"${OUNZE_DIR}/lib/libounze.a" ${FT_LIST} ${GFX_LIST} -lnx -lm -lstdc++)

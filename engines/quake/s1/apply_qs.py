@@ -106,7 +106,8 @@ rep(Q + 'pl_linux.c', 'void PL_ErrorDialog (const char *errorMsg)\n{\n',
     '#ifdef __SWITCH__ /* NXPORT errdialog */\n#include "nx/nx_hal.h"\n#endif\nvoid PL_ErrorDialog (const char *errorMsg)\n{\n'
     '#ifdef __SWITCH__\n	nxhal_show_error(errorMsg);\n	return;\n#endif\n', 'NXPORT errdialog')
 
-# Files: s1/overlay (glad, main, net), then the port's shared platform files into Quake/nx.
+# Files: s1/overlay (glad, main, net, Switch 1 window reset), then the port's shared files into Quake/nx (libounze
+# through nx_hal_ounze.c, the launcher).
 n = 0
 def copy(a, b):
     global n
@@ -118,7 +119,7 @@ for d, _, files in os.walk(src):
     for f in files:
         copy(os.path.join(d, f), os.path.join(ROOT, os.path.relpath(os.path.join(d, f), src)))
 shared = os.path.join(HERE, '..', 'overlay', 'Quake', 'platform', 'nx')
-for f in ('nx_hal.c', 'nx_hal.h', 'nx_threads.c', 'nx_i18n.cpp', 'nx_i18n.h', 'nx_i18n_strings.inc', 'nx_ui.cpp', 'nx_ui.h',
+for f in ('nx_hal_ounze.c', 'nx_hal.h', 'nx_i18n.cpp', 'nx_i18n.h', 'nx_i18n_strings.inc', 'nx_ui.cpp', 'nx_ui.h',
           'nxq_launcher.cpp', 'nxq_launcher.h'):
     copy(os.path.join(shared, f), os.path.join(ROOT, 'Quake', 'nx', f))
 print('overlay:', n, 'file(s) updated')
