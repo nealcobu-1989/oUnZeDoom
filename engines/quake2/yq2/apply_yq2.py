@@ -62,5 +62,11 @@ rep('src/server/sv_main.c',
     '\tdroppoint = svs.realtime - 1000 * timeout->value;\n',
     'NXQ2 sp-timeout')
 
+# misc.c uses getcwd(), whose header it includes only for the systems it names.
+rep('src/backends/generic/misc.c',
+    '#if defined(__linux) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__sun) || defined(__APPLE__)\n#include <unistd.h>',
+    '#if defined(__linux) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__sun) || defined(__APPLE__) || defined(__SWITCH__) /* NXQ2 unistd */\n#include <unistd.h>',
+    'NXQ2 unistd')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

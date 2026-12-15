@@ -87,6 +87,9 @@ add_executable(ounze-quake2 ${ENGINE_SRC} ${PORT_SRC} ${MOD_OBJS})
 add_dependencies(ounze-quake2 modules)
 set_target_properties(ounze-quake2 PROPERTIES SUFFIX ".elf")
 set_source_files_properties(${ENGINE_SRC} PROPERTIES COMPILE_OPTIONS "${YQ2_FLAGS}")
+# network.c: headers the Switch's C library lacks (compat/), and IPv6 multicast names (forced in).
+set_source_files_properties(${BACKENDS_SRC_DIR}/unix/network.c PROPERTIES COMPILE_OPTIONS
+	"${YQ2_FLAGS};-I${HERE}/compat;-include;${HERE}/compat/nx_net_compat.h")
 target_include_directories(ounze-quake2 PRIVATE ${YQ2_INC} ${PORT}/nx ${STB_DIR})
 target_compile_definitions(ounze-quake2 PRIVATE NXQ2_YQ2=1)
 target_link_directories(ounze-quake2 PRIVATE ${SDL2_DIR}/lib ${NX_LIBDIRS})
