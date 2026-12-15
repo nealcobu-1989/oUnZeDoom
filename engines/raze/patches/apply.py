@@ -218,11 +218,11 @@ rep(SC, 'if( HAVE_MMX )\n\tadd_definitions( -DHAVE_MMX=1 )\n',
     '	endif()\n'
     'endif()\n\nif( HAVE_MMX )\n\tadd_definitions( -DHAVE_MMX=1 )\n', 'NX2PORT plat')
 # The PC launcher (ZWidget) and the ZWidget error and network windows are left out; widgetresourcedata.cpp stays
-# (it only loads the engine's fonts for them).
+# (it only loads the engine's fonts for them). FModule (i_module.cpp) comes from ZMusic 1.3's loader, the same code.
 rep(SC, 'set( GAME_NONPCH_SOURCES ${GAME_SOURCES} )\n',
     'if( NINTENDO_SWITCH ) # NX2PORT nolauncher\n'
-    '	list( FILTER GAME_SOURCES EXCLUDE REGEX "^launcher/.*\\\\.cpp$|^common/widgets/(errorwindow|netstartwindow)\\\\.cpp$" )\n'
-    '	list( FILTER PCH_SOURCES EXCLUDE REGEX "^launcher/.*\\\\.cpp$|^common/widgets/(errorwindow|netstartwindow)\\\\.cpp$" )\n'
+    '	list( FILTER GAME_SOURCES EXCLUDE REGEX "^launcher/.*\\\\.cpp$|^common/widgets/(errorwindow|netstartwindow)\\\\.cpp$|^common/utility/i_module\\\\.cpp$" )\n'
+    '	list( FILTER PCH_SOURCES EXCLUDE REGEX "^launcher/.*\\\\.cpp$|^common/widgets/(errorwindow|netstartwindow)\\\\.cpp$|^common/utility/i_module\\\\.cpp$" )\n'
     'endif()\n'
     'set( GAME_NONPCH_SOURCES ${GAME_SOURCES} )\n', 'NX2PORT nolauncher')
 # Linking: OunceVK (renamed copy, see build.sh) or Mesa (NX_GFX_LIBS), FreeType for the launcher, libnx/libounce.
