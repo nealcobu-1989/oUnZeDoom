@@ -3,7 +3,8 @@
 # Switch 1 build: QuakespasmNX (fgsfds) at its last commit, unchanged, with libogg/libvorbis built here (devkitPro's
 # portlibs have none) and without MP3 (no libmpg123 either). OpenGL through devkitPro's switch-mesa, SDL2 from
 # devkitPro's portlibs. Plays the classic data (id1/pak0.pak, pak1.pak, hipnotic, rogue); it predates the 2021
-# re-release, whose progs need newer engines.
+# re-release, whose progs need newer engines. -std=gnu11: GCC 16 defaults to C23, where QuakeSpasm 0.93's
+# "typedef enum { false, true } qboolean" no longer compiles.
 # Result: $OUT_ROOT/sd1/switch/quake/quakespasmnx.nro
 set -o pipefail
 E=$(cd "$(dirname "$0")/.." && pwd)
@@ -39,7 +40,7 @@ fi
 echo "== QuakespasmNX"
 cd "$W/src/qsnx/quakespasm" || fail "no quakespasm folder"
 make -f Makefile.nx -j"$(nproc)" \
-  DEFINES="-DUSE_SDL2 -DUSE_CODEC_VORBIS -DUSE_CODEC_WAVE -DSDL_FRAMEWORK" \
+  DEFINES="-std=gnu11 -DUSE_SDL2 -DUSE_CODEC_VORBIS -DUSE_CODEC_WAVE -DSDL_FRAMEWORK" \
   LIBS="-lSDL2 -lEGL -lglapi -ldrm_nouveau -lvorbisfile -lvorbis -logg -lnx -lm" \
   LIBDIRS="$DEVKITPRO/portlibs/switch $DEVKITPRO/libnx $V" > "$L/s1-qsnx.log" 2>&1 || fail "QuakespasmNX build" "$L/s1-qsnx.log"
 cp quakespasmnx.nro "$OUT/" || fail "no NRO"
