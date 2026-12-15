@@ -9,3 +9,9 @@ ROGUE_URL=https://github.com/yquake2/rogue.git
 ROGUE_COMMIT=9e7b3160ed27befd5c47872f8e151e5743d0a6ba          # 2026-11-11
 STB_URL=https://github.com/nothings/stb.git
 STB_COMMIT=21866938dc8288aec83f31bb02e655a0d3847cd7
+YQ2_URL=https://github.com/yquake2/yquake2remaster.git
+YQ2_COMMIT=cdee384a298069c617c659eec07aff8b2dcde384            # 2026-12-11 (8.71RR17 and later)
+# SDL2 for Switch 2: devkitPro's SDL 2.28 as PokeDaisy's port ships it (pd-sdl.tgz), patched by sdl2/apply_sdl.py
+# (copied from libounze, branch engine/libounze 211d22e) and sdl2/apply_sdl_gyro.py.
+SDL_TGZ="/e/PokeDaisy NX2/port/pd-sdl.tgz"
+SDL_PATCH_V=1

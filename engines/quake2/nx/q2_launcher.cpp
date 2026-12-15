@@ -580,6 +580,11 @@ void draw_frame(int tab)
 	Blit(art.bg, 0, 0);
 	Text(FONT_TITLE, 84, 70, 30, "QUAKE II", C_TITLE);
 	Text(FONT_TITLE, 26, 76, 140, T("F O R   S W I T C H   2"), C_EMBER);
+#ifdef NXQ2_YQ2
+	Text(FONT_TITLE, 26, 560, 140, "VULKAN", C_RR);
+#else
+	Text(FONT_TITLE, 26, 560, 140, "OPENGL", C_CL);
+#endif
 	int x = 1010;
 	Blit(art.btn["L"], x - 70, 72);
 	for (int i = 0; i < 3; i++)
@@ -742,10 +747,17 @@ bool screen_play(uint32_t k)
 		help = T("Opens the game's own menu: load a saved game, change the controls and video settings, or start a multiplayer game.");
 	else
 		help = F("Starts a new game at {0}.", { cur.command.substr(cur.command.find(' ') + 1) }) + "\n" + F("Skill: {0}", { T(SKILL[g_set.skill]) });
+#ifdef NXQ2_YQ2
+	if (cur.edition == NXQ2_RERELEASE)
+		help += "\n\n" + string(T("Vulkan. Yamagi Quake II Remaster's game code plays the re-release's units; it is still in development, so some effects and rare map features are missing. The OpenGL build (ounze-quake2-gl) uses the re-release's own game code."));
+	else
+		help += "\n\n" + string(T("Vulkan, with the original game code. Saved games of the two editions are kept apart."));
+#else
 	if (cur.edition == NXQ2_RERELEASE)
 		help += "\n\n" + string(T("The re-release's game code (q2pro-rerelease-dll) plays every unit of the enhanced edition."));
 	else
 		help += "\n\n" + string(T("The original game code. Saved games of the two editions are kept apart."));
+#endif
 	wrap_fit(FONT_BODY, 28, PX + 44, PY + 140, 600, 380, help, C_TEXT);
 	play_slab(PX, PY, cur.command.empty() ? T("OPEN") : T("PLAY"));
 	footer({ { OKN(), cur.command.empty() ? "Open" : "Play" }, { "X", "Skill" }, { "L", "Tabs" }, { "minus", "Exit" } });
@@ -824,13 +836,20 @@ bool screen_mods(uint32_t k)
 void screen_options(uint32_t k)
 {
 	enum { O_LANG, O_FPS, O_RES, O_GYRO, O_GSENS, O_LOOK, O_INV, O_ABXY, O_GL, O_AFTER, O_LOG, O_N };
-	const int N = O_N, SHOWN = 5;
+	// The rows this build shows: the Vulkan build has no resolution or GL choice (its renderer and SDL size the image).
+#ifdef NXQ2_YQ2
+	static const int ROWS[] = { O_LANG, O_FPS, O_GYRO, O_GSENS, O_LOOK, O_INV, O_ABXY, O_AFTER, O_LOG };
+#else
+	static const int ROWS[] = { O_LANG, O_FPS, O_RES, O_GYRO, O_GSENS, O_LOOK, O_INV, O_ABXY, O_GL, O_AFTER, O_LOG };
+#endif
+	const int N = int(sizeof ROWS / sizeof ROWS[0]), SHOWN = 5;
+	if (S.orow >= N) S.orow = 0;
 	if (k & NXB_UP) S.orow = (S.orow + N - 1) % N;
 	if (k & NXB_DOWN) S.orow = (S.orow + 1) % N;
 	int d = (k & (NXB_RIGHT | OK())) ? 1 : (k & NXB_LEFT) ? -1 : 0;
 	if (d)
 	{
-		switch (S.orow)
+		switch (ROWS[S.orow])
 		{
 		case O_LANG: g_set.lang = (g_set.lang + 1 + NXL_COUNT + 1 + d) % (NXL_COUNT + 1) - 1; nxi18n_set(g_set.lang); apply_cjk_style(); break;
 		case O_FPS: g_set.fps = (g_set.fps + 3 + d) % 3; break;
@@ -851,7 +870,7 @@ void screen_options(uint32_t k)
 	snprintf(ls, sizeof ls, "x%.2f", LOOK_SPEED[g_set.lookSpeed]);
 	string lang = g_set.lang == NXL_AUTO ? F("Auto ({0})", { nxi18n_name(nxi18n_console()) }) : string(nxi18n_name(g_set.lang));
 	struct Opt { string name, value, help; };
-	Opt opts[N] = {
+	Opt all[O_N] = {
 		{ nxi18n_lang() == NXL_EN ? string("Language") : string(T("Language")) + " / Language", lang,
 			T("The language of this launcher. The game itself is in English: Quake II's fonts have no other letters.") },
 		{ T("Frame rate"), T(FPS[g_set.fps]), T("120 fps uses the console screen's 120 Hz with VRR. 40/30 saves battery.") },
@@ -866,6 +885,8 @@ void screen_options(uint32_t k)
 			T("Coming back to the launcher starts the program again through the homebrew loader, which is not proven on Switch 2 yet.") },
 		{ T("Logging"), T(LOGS[g_set.log]), T("Normal keeps quake2.log and quake2-err.log, plus the last three sessions in logs/. Verbose adds more detail for bug reports. Off writes nothing except a crash report.") },
 	};
+	Opt opts[O_N];
+	for (int i = 0; i < N; i++) opts[i] = all[ROWS[i]];
 	static int top = 0;
 	if (S.orow < top) top = S.orow;
 	if (S.orow >= top + SHOWN) top = S.orow - SHOWN + 1;
@@ -884,8 +905,13 @@ void screen_options(uint32_t k)
 	Line(PX + 44, PY + 112, PX + 646, PY + 112, 2, C_LINE);
 	wrap_fit(FONT_BODY, 28, PX + 44, PY + 140, 600, 320, opts[S.orow].help, C_TEXT);
 	Text(FONT_TITLE, 20, PX + 44, PY + 470, T("CREDITS"), C_LABEL);
+#ifdef NXQ2_YQ2
+	Text(FONT_BODY, 22, PX + 44, PY + 500, Ellipsize(FONT_BODY, 22, T("Yamagi Quake II Remaster by the Yamagi Quake II team; Quake II game code by id Software (GPLv2)."), 600), C_DIM);
+	Text(FONT_BODY, 22, PX + 44, PY + 530, Ellipsize(FONT_BODY, 22, T("Vulkan renderer from vkQuake2 (Kondrak). Fonts: OFL."), 600), C_DIM);
+#else
 	Text(FONT_BODY, 22, PX + 44, PY + 500, Ellipsize(FONT_BODY, 22, T("Q2PRO by Andrey Nazarov and contributors; Quake II game code by id Software (GPLv2)."), 600), C_DIM);
 	Text(FONT_BODY, 22, PX + 44, PY + 530, Ellipsize(FONT_BODY, 22, T("Mission packs' original code from Yamagi Quake II. Fonts: OFL."), 600), C_DIM);
+#endif
 	Text(FONT_BODY, 22, PX + 44, PY + 560, Ellipsize(FONT_BODY, 22, F("{0} port built on {1}.", { NX_SYSTEM_NAME, T(NX_PORT_LIBS) }), 600), C_DIM);
 	footer({ { OKN(), "Change" }, { "L", "Tabs" }, { "minus", "Exit" } });
 }

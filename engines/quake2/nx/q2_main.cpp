@@ -55,12 +55,13 @@ int main(int argc, char **argv)
 	nxq2_edition = L.edition;
 	const char *ed = L.edition == NXQ2_RERELEASE ? "rerelease" : "classic";
 	snprintf(nxq2_basedir, sizeof nxq2_basedir, NX_ROOT "%s", ed);
-	snprintf(nxq2_homedir, sizeof nxq2_homedir, NX_ROOT "home/%s", ed);
+	mkdir(NX_ROOT "home", 0777);
+	snprintf(nxq2_homedir, sizeof nxq2_homedir, NX_ROOT "home/gl-%s", ed);
 	install_menu_script(nxq2_homedir);
 
 	// Q2PRO's command line: +set before the configs, then the command once everything is up.
 	std::vector<std::string> a;
-	a.push_back(argc > 0 ? argv[0] : NX_ROOT "ounze-quake2.nro");
+	a.push_back(argc > 0 ? argv[0] : NX_ROOT NX_NRO);
 	if (!L.game.empty()) { a.push_back("+set"); a.push_back("game"); a.push_back(L.game); }
 	a.push_back("+set"); a.push_back("skill"); a.push_back(std::to_string(L.skill));
 	if (nxhal_test_switch("no-sound.txt")) { a.push_back("+set"); a.push_back("s_enable"); a.push_back("0"); }

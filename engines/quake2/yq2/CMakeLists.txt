@@ -1,0 +1,100 @@
+# Copyright 2026 oUnZe contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Quake II for Switch 2 on Vulkan: Yamagi Quake II Remaster with its Vulkan renderer (ref_vk) and its game library,
+# both linked in and isolated, SDL2 for Switch 2 with Vulkan (libounze's patches, built by ../build.sh), OunceVK, and
+# the port's platform layer and launcher (../nx). Configured by ../build.sh with libounce's Switch2.cmake.
+#
+#   YQ2_DIR    Yamagi Quake II Remaster at its pinned commit, patched by apply_yq2.py
+#   SDL2_DIR   SDL2 for Switch 2 installed (include/SDL2, lib/libSDL2.a)
+#   STB_DIR    stb (stb_image.h for the launcher)
+cmake_minimum_required(VERSION 3.13)
+project(ounze_quake2_vk C CXX)
+
+set(YQ2_DIR "" CACHE PATH "Yamagi Quake II Remaster source")
+set(SDL2_DIR "" CACHE PATH "SDL2 for Switch 2, installed")
+set(STB_DIR "" CACHE PATH "stb source")
+set(YQ2_COMMIT "unknown" CACHE STRING "")
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+if(NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE Release)
+endif()
+
+set(PORT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(HERE ${CMAKE_CURRENT_SOURCE_DIR})
+set(SOURCE_DIR ${YQ2_DIR}/src)
+set(BACKENDS_SRC_DIR ${SOURCE_DIR}/backends)
+set(COMMON_SRC_DIR ${SOURCE_DIR}/common)
+set(GAME_SRC_DIR ${SOURCE_DIR}/game)
+set(SERVER_SRC_DIR ${SOURCE_DIR}/server)
+set(CLIENT_SRC_DIR ${SOURCE_DIR}/client)
+set(REF_SRC_DIR ${SOURCE_DIR}/client/refresh)
+
+# Upstream's source lists, copied out of its CMakeLists.txt.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+execute_process(COMMAND ${Python3_EXECUTABLE} ${HERE}/yq2_sources.py ${YQ2_DIR} ${CMAKE_BINARY_DIR}/yq2_sources.cmake
+	RESULT_VARIABLE rc)
+if(NOT rc EQUAL 0)
+	message(FATAL_ERROR "yq2_sources.py failed")
+endif()
+include(${CMAKE_BINARY_DIR}/yq2_sources.cmake)
+
+set(NX_INC ${DEVKITPRO}/portlibs/switch2/include ${DEVKITPRO}/portlibs/switch/include
+	${DEVKITPRO}/portlibs/switch/include/freetype2)
+set(NX_LIBDIRS ${DEVKITPRO}/portlibs/switch2/lib ${DEVKITPRO}/portlibs/switch/lib)
+
+# Upstream's flags (CMakeLists.txt) and definitions.
+set(YQ2_FLAGS -Wall -fno-strict-aliasing -fwrapv -Wno-format-truncation -Wno-format-overflow
+	-DYQ2OSTYPE="Switch2" -DYQ2ARCH="arm64" -DNOUNCRYPT -DIOAPI_NO_64)
+set(YQ2_INC ${SDL2_DIR}/include ${NX_INC} ${SOURCE_DIR})
+
+# ---------------------------------------------------------------- the game library and the renderer, isolated
+
+add_library(yq2game STATIC ${Game-Source})
+target_compile_options(yq2game PRIVATE ${YQ2_FLAGS})
+target_include_directories(yq2game PRIVATE ${YQ2_INC})
+
+list(FILTER VK-Source INCLUDE REGEX "\\.c$")
+add_library(refvk STATIC ${VK-Source} ${HERE}/yq2_hunk.c)
+target_compile_options(refvk PRIVATE ${YQ2_FLAGS})
+target_include_directories(refvk PRIVATE ${YQ2_INC})
+
+set(MOD_OBJS)
+foreach(M yq2game:GetGameAPI refvk:GetRefAPI)
+	string(REPLACE ":" ";" MP ${M})
+	list(GET MP 0 NAME)
+	list(GET MP 1 EXPORT)
+	set(OBJ ${CMAKE_BINARY_DIR}/q2g_${NAME}.o)
+	add_custom_command(OUTPUT ${OBJ}
+		COMMAND bash ${PORT}/isolate_game.sh ${NAME} $<TARGET_FILE:${NAME}> ${OBJ} ${CMAKE_C_COMPILER} ${CMAKE_OBJCOPY}
+			${CMAKE_NM} ${EXPORT}
+		DEPENDS ${NAME} ${PORT}/isolate_game.sh)
+	list(APPEND MOD_OBJS ${OBJ})
+endforeach()
+add_custom_target(modules ALL DEPENDS ${MOD_OBJS})
+set_source_files_properties(${MOD_OBJS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
+# ---------------------------------------------------------------- the engine
+
+list(FILTER Client-Source INCLUDE REGEX "\\.c$")
+list(FILTER Client-SDL-Source INCLUDE REGEX "\\.c$")
+set(ENGINE_SRC ${Client-Source} ${Client-SDL-Source} ${Backends-Generic-Source} ${BACKENDS_SRC_DIR}/unix/network.c
+	${HERE}/yq2_sys.c ${HERE}/yq2_hunk.c)
+set(PORT_SRC ${PORT}/nx/nx_hal.c ${PORT}/nx/nx_threads.c ${PORT}/nx/nx_ui.cpp ${PORT}/nx/nx_i18n.cpp ${PORT}/nx/stb_impl.c
+	${PORT}/nx/q2_launcher.cpp ${HERE}/yq2_main.cpp)
+
+add_executable(ounze-quake2 ${ENGINE_SRC} ${PORT_SRC} ${MOD_OBJS})
+add_dependencies(ounze-quake2 modules)
+set_target_properties(ounze-quake2 PROPERTIES SUFFIX ".elf")
+set_source_files_properties(${ENGINE_SRC} PROPERTIES COMPILE_OPTIONS "${YQ2_FLAGS}")
+target_include_directories(ounze-quake2 PRIVATE ${YQ2_INC} ${PORT}/nx ${STB_DIR})
+target_compile_definitions(ounze-quake2 PRIVATE NXQ2_YQ2=1)
+target_link_directories(ounze-quake2 PRIVATE ${SDL2_DIR}/lib ${NX_LIBDIRS})
+target_link_options(ounze-quake2 PRIVATE
+	-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create
+	-Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll
+	# SDL finds the Vulkan driver through a weak reference, which does not pull it out of its archive.
+	-Wl,-u,vkGetInstanceProcAddr
+	-Wl,-Map=${CMAKE_BINARY_DIR}/ounze-quake2.map)
+target_link_libraries(ounze-quake2 PRIVATE -Wl,--start-group -lSDL2 -lvulkan -lpng -ljpeg -lfreetype -lharfbuzz -lbz2 -lz
+	-lstdc++ -lm -lnx -Wl,--end-group)

@@ -48,6 +48,16 @@ char nxyq2_homedir[MAX_OSPATH];     // ends in '/'
 
 extern FILE *logfile;
 char cfgdir[MAX_OSPATH] = CFGDIRNAME;
+qboolean stdin_active = false;   // no terminal
+
+// network.c asks for an interface index for IPv6 multicast; the console has one interface. (libnx has no such call;
+// weak, in case a later one brings it. NXQuake2 by fgsfds does the same.)
+__attribute__((weak)) unsigned int
+if_nametoindex(const char *name)
+{
+	(void)name;
+	return 0;
+}
 
 static jmp_buf *s_quit_jmp;
 static int s_quit_code;

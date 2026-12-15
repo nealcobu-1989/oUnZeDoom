@@ -256,10 +256,54 @@ t("Tabs", "Pestañas", "Onglets", "Abas", "Reiter", "Schede", "Вкладки", 
 t("Play this map", "Jugar este mapa", "Jouer cette carte", "Jogar este mapa", "Diese Karte spielen", "Gioca questa mappa", "Играть на этой карте", "このマップで遊ぶ", "玩这张地图", "이 맵 플레이", "Deze map spelen")
 t("Back", "Atrás", "Retour", "Voltar", "Zurück", "Indietro", "Назад", "戻る", "返回", "뒤로", "Terug")
 t("Change", "Cambiar", "Modifier", "Mudar", "Ändern", "Cambia", "Изменить", "変更", "更改", "변경", "Wijzigen")
+t("Vulkan. Yamagi Quake II Remaster's game code plays the re-release's units; it is still in development, so some effects and rare map features are missing. The OpenGL build (ounze-quake2-gl) uses the re-release's own game code.",
+  "Vulkan. El código de juego de Yamagi Quake II Remaster juega las unidades de la reedición; aún está en desarrollo, así que faltan algunos efectos y detalles poco comunes de los mapas. La versión OpenGL (ounze-quake2-gl) usa el código de juego propio de la reedición.",
+  "Vulkan. Le code de jeu de Yamagi Quake II Remaster fait tourner les unités de la réédition ; il est encore en développement, donc certains effets et détails rares des cartes manquent. La version OpenGL (ounze-quake2-gl) utilise le code de jeu de la réédition.",
+  "Vulkan. O código de jogo do Yamagi Quake II Remaster roda as unidades do relançamento; ainda está em desenvolvimento, então faltam alguns efeitos e detalhes raros dos mapas. A versão OpenGL (ounze-quake2-gl) usa o código de jogo do próprio relançamento.",
+  "Vulkan. Der Spielcode von Yamagi Quake II Remaster spielt die Einheiten der Neuauflage; er ist noch in Entwicklung, daher fehlen einige Effekte und seltene Kartendetails. Die OpenGL-Version (ounze-quake2-gl) nutzt den Spielcode der Neuauflage selbst.",
+  "Vulkan. Il codice di gioco di Yamagi Quake II Remaster fa girare le unità della riedizione; è ancora in sviluppo, quindi mancano alcuni effetti e rari dettagli delle mappe. La versione OpenGL (ounze-quake2-gl) usa il codice di gioco della riedizione.",
+  "Vulkan. Игровой код Yamagi Quake II Remaster запускает части переиздания; он ещё в разработке, поэтому некоторых эффектов и редких деталей карт нет. Версия OpenGL (ounze-quake2-gl) использует игровой код самого переиздания.",
+  "Vulkan。Yamagi Quake II Remaster のゲームコードでリマスター版の各ユニットを遊べます。まだ開発中のため、一部の効果やまれなマップ要素がありません。OpenGL 版（ounze-quake2-gl）はリマスター版本来のゲームコードを使います。",
+  "Vulkan。Yamagi Quake II Remaster 的游戏代码可运行重制版的各单元；它仍在开发中，部分效果和少见的地图功能尚缺。OpenGL 版（ounze-quake2-gl）使用重制版自己的游戏代码。",
+  "Vulkan. Yamagi Quake II Remaster의 게임 코드로 리마스터의 유닛을 플레이합니다. 아직 개발 중이라 일부 효과와 드문 맵 기능이 빠져 있습니다. OpenGL 빌드(ounze-quake2-gl)는 리마스터 자체 게임 코드를 씁니다.",
+  "Vulkan. De spelcode van Yamagi Quake II Remaster speelt de units van de heruitgave; hij is nog in ontwikkeling, dus sommige effecten en zeldzame mapdetails ontbreken. De OpenGL-versie (ounze-quake2-gl) gebruikt de eigen spelcode van de heruitgave.")
+t("Vulkan, with the original game code. Saved games of the two editions are kept apart.",
+  "Vulkan, con el código de juego original. Las partidas guardadas de las dos ediciones van por separado.",
+  "Vulkan, avec le code de jeu d'origine. Les sauvegardes des deux éditions restent séparées.",
+  "Vulkan, com o código de jogo original. Os jogos salvos das duas edições ficam separados.",
+  "Vulkan, mit dem ursprünglichen Spielcode. Die Spielstände der beiden Ausgaben bleiben getrennt.",
+  "Vulkan, con il codice di gioco originale. I salvataggi delle due edizioni restano separati.",
+  "Vulkan, с оригинальным игровым кодом. Сохранения двух изданий хранятся отдельно.",
+  "Vulkan、オリジナルのゲームコードです。2つの版のセーブデータは別々に保存されます。",
+  "Vulkan，使用原版游戏代码。两个版本的存档分开保存。",
+  "Vulkan, 오리지널 게임 코드입니다. 두 판의 저장 데이터는 따로 보관됩니다.",
+  "Vulkan, met de originele spelcode. Opgeslagen spellen van de twee edities blijven gescheiden.")
+t("Yamagi Quake II Remaster by the Yamagi Quake II team; Quake II game code by id Software (GPLv2).",
+  "Yamagi Quake II Remaster del equipo de Yamagi Quake II; código de juego de Quake II de id Software (GPLv2).",
+  "Yamagi Quake II Remaster par l'équipe de Yamagi Quake II ; code de jeu de Quake II par id Software (GPLv2).",
+  "Yamagi Quake II Remaster da equipe do Yamagi Quake II; código de jogo de Quake II da id Software (GPLv2).",
+  "Yamagi Quake II Remaster vom Yamagi-Quake-II-Team; Quake-II-Spielcode von id Software (GPLv2).",
+  "Yamagi Quake II Remaster del team di Yamagi Quake II; codice di gioco di Quake II di id Software (GPLv2).",
+  "Yamagi Quake II Remaster: команда Yamagi Quake II; игровой код Quake II: id Software (GPLv2).",
+  "Yamagi Quake II Remaster：Yamagi Quake II チーム。Quake II のゲームコード：id Software（GPLv2）。",
+  "Yamagi Quake II Remaster：Yamagi Quake II 团队；Quake II 游戏代码：id Software（GPLv2）。",
+  "Yamagi Quake II Remaster: Yamagi Quake II 팀, Quake II 게임 코드: id Software (GPLv2).",
+  "Yamagi Quake II Remaster door het Yamagi Quake II-team; spelcode van Quake II door id Software (GPLv2).")
+t("Vulkan renderer from vkQuake2 (Kondrak). Fonts: OFL.",
+  "Renderizador Vulkan de vkQuake2 (Kondrak). Fuentes: OFL.",
+  "Moteur de rendu Vulkan issu de vkQuake2 (Kondrak). Polices : OFL.",
+  "Renderizador Vulkan do vkQuake2 (Kondrak). Fontes: OFL.",
+  "Vulkan-Renderer aus vkQuake2 (Kondrak). Schriften: OFL.",
+  "Renderer Vulkan da vkQuake2 (Kondrak). Caratteri: OFL.",
+  "Рендерер Vulkan из vkQuake2 (Kondrak). Шрифты: OFL.",
+  "Vulkan レンダラーは vkQuake2（Kondrak）より。フォント：OFL。",
+  "Vulkan 渲染器来自 vkQuake2（Kondrak）。字体：OFL。",
+  "Vulkan 렌더러는 vkQuake2(Kondrak)에서. 글꼴: OFL.",
+  "Vulkan-renderer uit vkQuake2 (Kondrak). Lettertypen: OFL.")
 
 def c(s):
     return '"' + s.replace('\n', '\\n') + '"'
-out = ["// Translations of the Quake II launcher's texts, keyed by the English text (see nx_i18n.h). Written by make_inc.py.",
+out = ["// Translations of the Quake II launcher's texts, keyed by the English text (see nx_i18n.h). Written by make_i18n.py.",
        "// Columns: English, Spanish (Latin America), French, Portuguese (Brazil), German, Italian, Russian, Japanese,",
        "// Simplified Chinese, Korean, Dutch. A '|' separates plural forms for N(): one|other, or one|few|many in Russian;",
        "// Japanese, Chinese and Korean have one form. Unit names (The Reckoning...) stay as the games call them.", ""]

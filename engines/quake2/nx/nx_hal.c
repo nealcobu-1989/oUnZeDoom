@@ -392,7 +392,7 @@ void nxhal_log_setup(int level)
 	setvbuf(stderr, NULL, _IONBF, 0);
 	s_log = stdout;
 	s_log_open = true;
-	nxhal_log("oUnZe Quake II (Q2PRO for " NX_SYSTEM_NAME "), log level %s\n", level >= 2 ? "verbose" : "normal");
+	nxhal_log("oUnZe Quake II (" NX_NRO " for " NX_SYSTEM_NAME "), log level %s\n", level >= 2 ? "verbose" : "normal");
 	{
 		// The console's own clock and time zone (the "Build" line below is when the NRO was compiled, on the PC).
 		time_t now = time(NULL);
@@ -422,7 +422,7 @@ bool nxhal_relaunch(const char *self)
 		nxhal_trace("Exit: no-relaunch.txt found, returning to the homebrew menu");
 		return false;
 	}
-	if (!self || strncmp(self, "sdmc:/", 6) != 0) self = NX_ROOT "ounze-quake2.nro";
+	if (!self || strncmp(self, "sdmc:/", 6) != 0) self = NX_ROOT NX_NRO;
 	static char path[512], args[600];
 	snprintf(path, sizeof path, "%s", self);
 	snprintf(args, sizeof args, "\"%s\"", self);
@@ -626,6 +626,20 @@ void nxhal_set_video_mode(int res_mode, int fps_mode)
 	nxhal_log("Video: %ux%u handheld, %ux%u TV (rc 0x%x), fps mode %d, docked %d\n", z[0], z[1], z[2], z[3], rc,
 		fps_mode, nxhal_docked());
 #endif
+}
+
+// fps_mode as in nxhal_set_video_mode, without touching the window's size.
+void nxhal_set_frame_rate(int fps_mode)
+{
+	NWindow *w = nwindowGetDefault();
+#ifdef __SWITCH2__
+	if (fps_mode == 1) nwindowSetFrameRates(w, 120, 60, true);
+	else if (fps_mode == 2) nwindowSetFrameRates(w, 40, 30, true);
+	else nwindowSetFrameRates(w, 60, 60, true);
+#else
+	nwindowSetSwapInterval(w, fps_mode == 2 ? 2 : 1);
+#endif
+	nxhal_log("Video: fps mode %d\n", fps_mode);
 }
 
 // Before the game's renderer takes the window. Nothing on Switch 2. (The original Switch build, if it comes, needs its

@@ -12,7 +12,14 @@ extern "C" {
 #endif
 
 #define NX_ROOT "sdmc:/switch/quake2/"
+// The two builds share the folder: the Vulkan one (Yamagi Quake II Remaster) logs to quake2.log and is
+// ounze-quake2.nro; the OpenGL one (Q2PRO) sets NX_LOGNAME "quake2-gl" and NX_NRO "ounze-quake2-gl.nro".
+#ifndef NX_LOGNAME
 #define NX_LOGNAME "quake2"
+#endif
+#ifndef NX_NRO
+#define NX_NRO "ounze-quake2.nro"
+#endif
 
 // The same code builds for Switch 2 (libounce, __SWITCH2__) and the original Switch (libnx).
 #ifdef __SWITCH2__
@@ -81,6 +88,7 @@ int nxhal_read_keyboard(uint8_t *keys, int max, uint32_t *modifiers);
 void *nxhal_window(void);                        // NWindow* of the default window
 void nxhal_window_prepare(void);                // before the renderer takes the window
 void nxhal_set_video_mode(int res_mode, int fps_mode);   // see nx_hal.c
+void nxhal_set_frame_rate(int fps_mode);                  // only the frame rate (the Vulkan build)
 void nxhal_window_size(int *w, int *h);
 
 // Text console (launcher)
