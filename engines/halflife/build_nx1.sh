@@ -91,7 +91,8 @@ done
 step "SD folder"
 rm -rf $OUT && mkdir -p $OUT/licenses
 cp -r $B/pkg/. $OUT/
-cp $X/COPYING $OUT/licenses/Xash3D-FWGS-GPL-3.0.txt 2>/dev/null
+cp $R/licenses/GPL-3.0.txt $OUT/licenses/Xash3D-FWGS-GPL-3.0.txt
+cp $R/README-SD1.txt $OUT/README.txt
 cp $SRC/hlsdk1-valve/LICENSE $OUT/licenses/HLSDK-LICENSE.txt
 find $OUT -maxdepth 3 | sort
 echo "BUILD_OK $(date +%T)"
