@@ -235,10 +235,20 @@ rep(SC, 'target_link_libraries( ${PROJECT_NAME} ${PROJECT_LIBRARIES} ${ZMUSIC_LI
     '	if( NOT NX_GFX_LIBS )\n'
     '		set( NX_GFX_LIBS "${CMAKE_BINARY_DIR}/nx2libs/libvulkan_nx.a" )\n'
     '	endif()\n'
-    '	target_link_libraries( ${PROJECT_NAME} ${NX_GFX_LIBS} freetype bz2 png z -lnx -lm )\n'
+    '	target_include_directories( ${PROJECT_NAME} PRIVATE "${DEVKITPRO}/portlibs/switch/include/freetype2" )\n'
+    '	# FreeType (launcher text) from the portlibs; it and HarfBuzz need each other.\n'
+    '	target_link_libraries( ${PROJECT_NAME} ${NX_GFX_LIBS} -Wl,--start-group freetype harfbuzz -Wl,--end-group png z bz2 -lnx -lm )\n'
     '	target_link_options( ${PROJECT_NAME} PRIVATE -Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create )\n'
     '	target_link_options( ${PROJECT_NAME} PRIVATE -Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll )\n'
     'endif()\n', 'NX2PORT link')
+# Precompiled header: the generated cmake_pch.hxx names g_pch.h by an MSYS path (/e/...) that devkitA64's Windows
+# compiler cannot open. The same header is force-included instead (the UZDoom port builds without PCH too).
+rep(SC, 'target_precompile_headers( ${PROJECT_NAME} PRIVATE g_pch.h )\n',
+    'if( NINTENDO_SWITCH ) # NX2PORT nopch\n'
+    '	target_compile_options( ${PROJECT_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include g_pch.h>" )\n'
+    'else()\n'
+    '	target_precompile_headers( ${PROJECT_NAME} PRIVATE g_pch.h )\n'
+    'endif()\n', 'NX2PORT nopch')
 # The Linux post-build step links "raze" next to the build; the console's executable is raze.elf. build.sh packages.
 rep(SC, 'if( NOT WIN32 AND NOT APPLE )\n\tFILE( WRITE ${CMAKE_CURRENT_BINARY_DIR}/link-make',
     'if( NOT WIN32 AND NOT APPLE AND NOT NINTENDO_SWITCH ) # NX2PORT no-link-make\n\tFILE( WRITE ${CMAKE_CURRENT_BINARY_DIR}/link-make',
