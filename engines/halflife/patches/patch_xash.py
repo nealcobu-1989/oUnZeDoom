@@ -63,6 +63,10 @@ rep(X, "\t\tconf.environ['STRIP'] = nswitch.strip()\n",
     "\t\t\tconf.environ['AR'] = nswitch.gen_gcc_toolchain_path() + 'ar'\n"
     "\t\t\tconf.env.NX2 = True\n", 'NX2PORT xc-env')
 
+# The PC builds in MSYS2: the native compiler writes Windows paths (E:/...) into its .d files, which waf's gccdeps
+# cannot map back to the source tree. Without it waf scans includes itself.
+rep('wscript', "\tif not conf.options.WAFCACHE:\n\t\tconf.load('gccdeps')\n",
+    "\tif not conf.options.WAFCACHE and not os.getenv('XASH_NX2'): # NX2PORT no-gccdeps\n\t\tconf.load('gccdeps')\n", 'NX2PORT no-gccdeps')
 rep('wscript', "\tif conf.env.DEST_OS == 'nswitch':\n\t\tconf.check_cfg(package='solder'",
     "\tif conf.env.DEST_OS == 'nswitch' and conf.env.NX2: # NX2PORT no-solder\n"
     "\t\tconf.check_cc(lib='m')\n"

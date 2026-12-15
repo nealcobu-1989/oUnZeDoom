@@ -82,7 +82,7 @@ step "engine (waf)"
   unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS LIBS
   export XASH_NX2=1
   cd $X || exit 1
-  CONF_V="nx2-1 $XASH_COMMIT"
+  CONF_V="nx2-2 $XASH_COMMIT"   # bump when a patch changes the waf configuration
   if [ "$(cat $B/xash/.nx2conf 2>/dev/null)" != "$CONF_V" ] || [ ! -f $B/xash/c4che/_cache.py ]; then
     python3 waf configure -T release --nswitch --enable-soft --disable-werror --sdl2=$B/sdl-install \
       --skip-sdl2-sanity-check -o $B/xash > $L/waf.cfg 2>&1 || { echo "FAILED: waf configure"; tail -40 $L/waf.cfg; tail -60 $B/xash/config.log 2>/dev/null; exit 5; }
