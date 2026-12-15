@@ -8,6 +8,13 @@ Part of oUnZeDoom's multi-engine work.
 program (see "Licences" below). The sources here (patches, scripts, our own files) can be shared; each person builds
 their own binary.
 
+## Status (2026-12-14)
+
+- Switch 2: builds and links on the PC (queue job halflife-15, `halflife.nro` 31.2 MB). Not run on a console yet.
+- Switch 1: upstream port builds (halflife-16): `xash.nro` 12.7 MB plus renderer, menu, file system and the three
+  games' libraries as separate `.so` files.
+- Half-Life data is not installed on the PC (none of the Steam libraries has it).
+
 ## Layout
 
 | Path | What |
