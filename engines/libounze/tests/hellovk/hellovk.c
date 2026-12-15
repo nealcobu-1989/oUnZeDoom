@@ -100,7 +100,8 @@ int main(int argc, char **argv)
 #endif
 	uint32_t ngpu = 1;
 	VkPhysicalDevice gpu;
-	CHECK(vkEnumeratePhysicalDevices(inst, &ngpu, &gpu));
+	VkResult er = vkEnumeratePhysicalDevices(inst, &ngpu, &gpu);
+	if ((er != VK_SUCCESS && er != VK_INCOMPLETE) || ngpu == 0) { ounze_log("Vulkan: no GPU (%d)\n", (int)er); goto fail; }
 	ounze_vk_log_device(inst, gpu, gipa);
 	uint32_t nq = 0;
 	vkGetPhysicalDeviceQueueFamilyProperties(gpu, &nq, NULL);
@@ -150,7 +151,9 @@ int main(int argc, char **argv)
 	sci.clipped = VK_TRUE;
 	CHECK(vkCreateSwapchainKHR(dev, &sci, NULL, &chain));
 	nimages = 8;
-	CHECK(vkGetSwapchainImagesKHR(dev, chain, &nimages, images));
+	VkResult ir = vkGetSwapchainImagesKHR(dev, chain, &nimages, images);
+	if (ir != VK_SUCCESS && ir != VK_INCOMPLETE) { ounze_log("Vulkan: swapchain images: %d\n", (int)ir); goto fail; }
+	ounze_log("Vulkan: swapchain with %u images, format %d\n", nimages, (int)sci.imageFormat);
 	VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
 	pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
 	pci.queueFamilyIndex = qfam;
