@@ -12,8 +12,10 @@ vkQuake at a pinned commit (`pin.sh`), patched by `patches/apply.py`, with the p
 - Shaders: SPIR-V in `gen/shaders` (made by `tools/gen_shaders.py` with glslangValidator; the PC has none), turned
   into C at build time by `scripts/bin2c.py`. Same for vkQuake's embedded pak (`gen/vkquake.pak.deflate`).
 - Launcher: `nxq_launcher.cpp` (GAMES, MODS, OPTIONS), drawn with `nx_ui`, texts in 11 languages (`tools/strings.py`).
-- `nx_hal`, `nx_threads`, `nx_ui`, `nx_i18n` are copies of oUnZeDoom's files (GPL-3.0-or-later; vkQuake is
-  GPL-2.0-or-later, so the NRO as a whole is GPLv3), with the names made parameters. They go away when libounze lands.
+- Platform: libounze (zlib), linked from a copy of its install. The port keeps calling `nx_hal.h`; `nx_hal_ounze.c`
+  implements it over libounze (start-up, logs, crash report, watchdog, thread tracker, exit trace, pads, window).
+  The launcher's `nx_ui` and `nx_i18n` are copies of oUnZeDoom's (GPL-3.0-or-later); with vkQuake and QuakeSpasm
+  (GPL-2.0-or-later) the NROs as a whole are GPLv3. Network play is left out (decided).
 
 ## Switch 1 (`s1/`, `scripts/build-s1.sh`)
 
