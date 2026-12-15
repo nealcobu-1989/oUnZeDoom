@@ -19,10 +19,12 @@ endif()
 
 set(RTCW_VERSION "1.51c-ounze" CACHE STRING "Version string")
 # Common to every part, as iortcw's Makefile sets them for Linux (BASE_CFLAGS), without x86 bits.
-set(BASE_FLAGS -Wall -fno-strict-aliasing -Wno-unused-but-set-variable -Wno-unused-variable -Wno-format-truncation
-	-Wno-stringop-truncation -Wno-misleading-indentation -Wno-dangling-pointer -Wno-array-bounds
-	-Wno-maybe-uninitialized -Wno-format-overflow -Wno-restrict -Wno-incompatible-pointer-types
-	-Wno-int-conversion -Wno-implicit-function-declaration)
+# -fsigned-char: id's code was written for x86, where char is signed; on AArch64 it is unsigned (vitaRTCW and other
+# ARM ports of this code build with it too).
+set(BASE_FLAGS -fsigned-char -Wall -fno-strict-aliasing -Wno-unused-but-set-variable -Wno-unused-variable
+	-Wno-format-truncation -Wno-stringop-truncation -Wno-misleading-indentation -Wno-dangling-pointer -Wno-array-bounds
+	-Wno-maybe-uninitialized -Wno-format-overflow -Wno-restrict -Wno-char-subscripts
+	$<$<COMPILE_LANGUAGE:C>:-Wno-incompatible-pointer-types -Wno-int-conversion -Wno-implicit-function-declaration>)
 set(BASE_DEFS NO_VM_COMPILED "PRODUCT_VERSION=\"${RTCW_VERSION}\"")
 
 if(STAGE STREQUAL "modules")
