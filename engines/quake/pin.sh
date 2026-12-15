@@ -12,3 +12,6 @@ PORT_VERSION=0.1.0
 # Switch 1: QuakespasmNX by fgsfds (QuakeSpasm 0.93.2 + SDL2 + Mesa OpenGL), built as it is (scripts/build-s1-qsnx.sh).
 QSNX_URL=https://github.com/fgsfdsfgs/QuakespasmNX
 QSNX_COMMIT=85af2dc50e680c85a2ea36ebb8d6e0e802d9b426     # 2021-05-20
+# Switch 1 (main build): QuakeSpasm with QuakespasmNX's Switch layer redone on it (s1/apply_qs.py).
+QS_URL=https://github.com/sezero/quakespasm
+QS_COMMIT=13f16f2b28f288ba29a0222c28bcf1e41d60cc5a       # 2026-11-20, 0.97.1 in progress (re-release + 2026 update)

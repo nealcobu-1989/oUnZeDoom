@@ -24,7 +24,11 @@ extern "C" {
 #define NX_NRO "quake.nro"
 #endif
 #ifndef NX_APPNAME
+#ifdef NXQ_QS
+#define NX_APPNAME "oUnZe Quake (QuakeSpasm)"
+#else
 #define NX_APPNAME "oUnZe Quake (vkQuake)"
+#endif
 #endif
 
 // The same code builds for Switch 2 (libounce, __SWITCH2__) and the original Switch (libnx).

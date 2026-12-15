@@ -26,8 +26,9 @@ A) Recommended: the 2021 re-release, copied as it is.
     sdmc:/switch/quake/rogue/pak0.pak       (Dissolution of Eternity)
     sdmc:/switch/quake/dopa/pak0.pak        (Dimension of the Past)
     sdmc:/switch/quake/mg1/pak0.pak         (Dimension of the Machine)
+    sdmc:/switch/quake/mg3/pak0.pak         (Dawn of the Machine, from the 2026 update)
 
-   You do not need the .exe, .dll or bink/video files. Music (the "music" folders) is used if present.
+   You do not need the .exe and .dll files, or ctf/ (Capture the Flag is online only). Music (the "music" folders) is used if present.
    Add-ons that the re-release downloaded (Quake 64 and others) live in your Windows user folder:
    "Saved Games\Nightdive Studios\Quake\" (for example the "q64" folder). Copy those folders next to id1 too:
     sdmc:/switch/quake/q64/...
@@ -40,7 +41,7 @@ B) Classic layout (the 1996 files): sdmc:/switch/quake/id1/pak0.pak and pak1.pak
    sdmc:/switch/quake/classic/ (classic/id1/pak0.pak, ...). The launcher then offers "Edition" in OPTIONS.
 
 Why the re-release is the default: it holds everything in one copy (Quake, both mission packs, Dimension of the
-Past, Dimension of the Machine, Quake 64 as an add-on), and mods made for classic Quake run on top of it too.
+Past, Dimension of the Machine, Dawn of the Machine, Quake 64 as an add-on), and mods made for classic Quake run on top of it too.
 A mod is simply another folder next to id1, exactly as on the PC.
 
 3. Mods
@@ -72,5 +73,5 @@ Quitting the game from its menu returns to the launcher.
     exit-release-layer.txt   releases the display layer after Vulkan closes
     exit-keep-vulkan.txt     quitting leaves the Vulkan device to the driver's own exit (no teardown)
 
-What is not in this version: network play (single player only), downloading add-ons from the internet
+What is not in this version: network play (single player only, by choice), downloading add-ons from the internet
 (copy them from the PC), ray-traced shadows (turned off).

@@ -47,8 +47,18 @@ struct Settings
 	std::string game = "id1", mod;
 };
 
+#ifdef NXQ_QS
+// QuakeSpasm (Switch 1): r_scale divides the 3D view's resolution by a whole number.
+const int kScales[] = { 100, 50, 33 };
+#else
 const int kScales[] = { 100, 90, 80, 70, 60, 50 };
+#endif
 const int kNumScales = int(sizeof kScales / sizeof kScales[0]);
+#ifdef __SWITCH2__
+const int kFpsModes = 3;   // 60, 40 (30 on a TV), 30
+#else
+const int kFpsModes = 2;   // 60, 30 (the original Switch has no 40 Hz mode)
+#endif
 
 struct Edition
 {
@@ -62,19 +72,20 @@ struct Game
 	const char *blurb;
 };
 
-// The re-release ships id1, hipnotic, rogue, dopa and mg1; q64 (Quake 64) is an add-on of the re-release.
+// The re-release ships id1, hipnotic, rogue, dopa, mg1 and (since its 2026 update) mg3; q64 (Quake 64) is an add-on.
 const Game kGames[] = {
 	{ "id1", "Quake", "", "The original four episodes, by id Software (1996)." },
 	{ "hipnotic", "Scourge of Armagon", "-hipnotic", "Mission pack 1, by Hipnotic Interactive (1997)." },
 	{ "rogue", "Dissolution of Eternity", "-rogue", "Mission pack 2, by Rogue Entertainment (1997)." },
 	{ "dopa", "Dimension of the Past", "", "Episode 5, by MachineGames (2016)." },
 	{ "mg1", "Dimension of the Machine", "", "The 2021 expansion, by MachineGames." },
+	{ "mg3", "Dawn of the Machine", "", "The 2026 expansion, by MachineGames." },
 	{ "q64", "Quake 64", "", "The Nintendo 64 version (1998), from the re-release's add-ons." },
 };
 const int kNumGames = int(sizeof kGames / sizeof kGames[0]);
 
 // Folders in the data folder that are not mods.
-const char *const kNotMods[] = { "id1", "hipnotic", "rogue", "dopa", "mg1", "q64", "logs", "profiles", "config", "cache",
+const char *const kNotMods[] = { "id1", "hipnotic", "rogue", "dopa", "mg1", "mg3", "q64", "ctf", "logs", "profiles", "config", "cache",
 	"classic", "launcher", "screenshots", "localization", "music", "gfx", "sound", "maps", "progs", nullptr };
 
 Settings S;
@@ -180,7 +191,7 @@ void load_settings()
 		const char *k = line, *v = eq + 1;
 		int n = atoi(v);
 		if (!strcmp(k, "lang")) S.lang = nxi18n_from_code(v);
-		else if (!strcmp(k, "fps")) S.fps = n < 0 || n > 2 ? 0 : n;
+		else if (!strcmp(k, "fps")) S.fps = n < 0 || n >= kFpsModes ? 0 : n;
 		else if (!strcmp(k, "scale")) S.scale = n < 0 || n >= kNumScales ? 0 : n;
 		else if (!strcmp(k, "tv")) S.tv = n < 0 || n > 2 ? 0 : n;
 		else if (!strcmp(k, "gfx")) S.gfx = n ? 1 : 0;
@@ -305,6 +316,9 @@ std::vector<int> option_rows()
 	for (int o = 0; o < OPT_COUNT; o++)
 	{
 		if (o == OPT_EDITION && editions.size() < 2) continue;
+#ifdef NXQ_QS
+		if (o == OPT_GFX) continue;   // QuakeSpasm: its own video menu has the few settings it has
+#endif
 #ifndef __SWITCH2__
 		if (o == OPT_TV) continue;
 #endif
@@ -329,7 +343,11 @@ void option_text(int o, std::string &label, std::string &value, std::string &not
 		note = editions[S.edition].basedir; break;
 	case OPT_FPS:
 		label = T("Frame rate");
+#ifdef __SWITCH2__
 		value = S.fps == 0 ? T("60 fps") : S.fps == 1 ? T("40 fps (30 on a TV)") : T("30 fps");
+#else
+		value = S.fps == 0 ? T("60 fps") : T("30 fps");
+#endif
 		note = T("Lower rates save battery and keep busy maps smooth."); break;
 	case OPT_SCALE:
 		label = T("Render resolution"); value = std::to_string(kScales[S.scale]) + " %";
@@ -347,7 +365,11 @@ void option_text(int o, std::string &label, std::string &value, std::string &not
 		note = T("Aim by moving the console or the right Joy-Con."); break;
 	case OPT_LANG:
 		label = T("Language"); value = S.lang == NXL_AUTO ? T("Console language") : nxi18n_name(S.lang);
+#ifdef NXQ_QS
+		note = T("Menus of this launcher (the game itself is in English here)."); break;
+#else
 		note = T("Menus of this launcher; the re-release's own texts where it has them."); break;
+#endif
 	case OPT_LOG:
 		label = T("Logging");
 		value = S.log == 0 ? T("Off") : S.log == 1 ? T("Normal") : T("Verbose");
@@ -365,7 +387,7 @@ void change_option(int o, int dir)
 		find_games();
 		cursor[TAB_GAMES] = cursor[TAB_MODS] = 0;
 		break;
-	case OPT_FPS: S.fps = wrap(S.fps + dir, 3); break;
+	case OPT_FPS: S.fps = wrap(S.fps + dir, kFpsModes); break;
 	case OPT_SCALE: S.scale = wrap(S.scale - dir, kNumScales); break;
 	case OPT_TV: S.tv = wrap(S.tv + dir, 3); break;
 	case OPT_GFX: S.gfx ^= 1; break;
@@ -388,7 +410,11 @@ std::vector<std::string> build_args(const Game &g)
 {
 	std::vector<std::string> a;
 	int w = 1920, h = 1080;
+#ifdef __SWITCH2__
 	nxhal_window_size(&w, &h);
+#else
+	if (!nxhal_docked()) { w = 1280; h = 720; }
+#endif
 	a.push_back("-basedir"); a.push_back(editions[S.edition].basedir);
 	if (g.flag[0]) a.push_back(g.flag);
 	else if (strcmp(g.dir, "id1")) { a.push_back("-game"); a.push_back(g.dir); }
@@ -398,9 +424,20 @@ std::vector<std::string> build_args(const Game &g)
 	a.push_back("-fullscreen");
 	// Frame rate: the display's rate (nxhal_set_video_mode) and vkQuake's own cap.
 	const bool docked = nxhal_docked();
+#ifdef __SWITCH2__
 	const int fps = S.fps == 0 ? 60 : S.fps == 1 ? (docked ? 30 : 40) : 30;
+#else
+	const int fps = S.fps == 0 ? 60 : 30;
+	(void)docked;
+#endif
 	a.push_back("+vid_vsync"); a.push_back("1");
 	a.push_back("+host_maxfps"); a.push_back(std::to_string(fps));
+#ifdef NXQ_QS
+	// Render resolution: QuakeSpasm's r_scale (1, 2 or 3).
+	a.push_back("+r_scale"); a.push_back(std::to_string(S.scale + 1));
+	a.push_back("+gyro_enable"); a.push_back(S.gyro ? "1" : "0");
+	// QuakeSpasm reads only the re-release's English texts.
+#else
 	// Render resolution (vkQuake's r_width / r_height; -1 = the screen's).
 	const int s = kScales[S.scale];
 	a.push_back("+r_width"); a.push_back(s == 100 ? "-1" : std::to_string(w * s / 100));
@@ -415,6 +452,7 @@ std::vector<std::string> build_args(const Game &g)
 	static const char *const kGameLang[NXL_COUNT] = { "english", "spanish", "french", "english", "german", "italian",
 		"english", "english", "english", "english", "english" };
 	a.push_back("+language"); a.push_back(kGameLang[nxi18n_lang()]);
+#endif
 	return a;
 }
 
@@ -574,7 +612,11 @@ extern "C" int NXQ_RunLauncher(nxq_launch_t *out, const char *self)
 
 	snprintf(out->basedir, sizeof out->basedir, "%s", editions[S.edition].basedir.c_str());
 	out->tv_res = S.tv;
+#ifdef __SWITCH2__
 	out->fps_mode = S.fps == 0 ? 0 : S.fps == 1 ? 2 : 3;
+#else
+	out->fps_mode = S.fps == 0 ? 0 : 2;   // nx_hal: swap interval 2 = 30 fps
+#endif
 	out->argc = 0;
 	out->argv[out->argc++] = strdup(self_path.c_str());
 	for (auto &s : args)

@@ -4,7 +4,9 @@ oUnZe Quake - credits
 - vkQuake: Axel Gneiting and contributors (https://github.com/Novum/vkQuake), GPL-2.0-or-later. Based on QuakeSpasm
   (Ozkan Sezer, Eric Wasylishen, Sander van Dijk, Steven Atkinson and others) and FitzQuake (John Fitzgibbons).
 - Ironwail (Andrei Drexler): the add-on catalogue and directory code that vkQuake took from it.
-- QuakespasmNX (fgsfds): the Nintendo-label button layout on the Switch (A confirms, B goes back) follows its in_sdl.c.
+- QuakespasmNX (fgsfds, GPLv2): the Switch 1 build redoes its Switch layer on the current QuakeSpasm (glad GL loader,
+  GL 3.2 context, window handling, gyro aiming, memory size); both builds use its Nintendo-label button layout.
+- QuakeSpasm (Ozkan Sezer, Eric Wasylishen and others), GPL-2.0-or-later: the Switch 1 engine.
 - SDL 2.28 for Switch with the audout driver: devkitPro (https://github.com/devkitPro/SDL), zlib licence.
 - libogg and libvorbis: Xiph.Org Foundation, BSD licence.
 - libounce, OunceVK: the Switch 2 homebrew toolchain and Vulkan driver.

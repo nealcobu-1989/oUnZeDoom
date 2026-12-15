@@ -15,4 +15,12 @@ vkQuake at a pinned commit (`pin.sh`), patched by `patches/apply.py`, with the p
 - `nx_hal`, `nx_threads`, `nx_ui`, `nx_i18n` are copies of oUnZeDoom's files (GPL-3.0-or-later; vkQuake is
   GPL-2.0-or-later, so the NRO as a whole is GPLv3), with the names made parameters. They go away when libounze lands.
 
-SD layout and use: `sd/README-SD.txt`.
+## Switch 1 (`s1/`, `scripts/build-s1.sh`)
+
+QuakeSpasm at a pinned commit (0.97.1 in progress: it plays the 2021 re-release and its 2026 update) with the Switch
+layer of QuakespasmNX (fgsfds) redone on it by `s1/apply_qs.py`: glad as the GL loader (devkitPro's switch-mesa has no
+libGL), a GL 3.2 compatibility context, no window moves, Nintendo-label buttons, gyro aiming, and the same launcher,
+`nx_hal` and exit path as the Switch 2 build (`NXQ_QS` selects QuakeSpasm's cvars). `scripts/build-s1-qsnx.sh` builds
+QuakespasmNX as it was (classic data only), kept for comparison.
+
+SD layout and use: `sd/README-SD.txt` (Switch 2), `sd/README-SD1.txt` (Switch 1).
