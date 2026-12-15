@@ -92,7 +92,9 @@ set_source_files_properties(${ENGINE_SRC} PROPERTIES COMPILE_OPTIONS "${YQ2_FLAG
 set_source_files_properties(${BACKENDS_SRC_DIR}/unix/network.c PROPERTIES COMPILE_OPTIONS
 	"${YQ2_FLAGS};-I${HERE}/compat;-include;${HERE}/compat/nx_net_compat.h")
 target_include_directories(ounze-quake2 PRIVATE ${YQ2_INC} ${PORT}/nx ${STB_DIR})
-target_compile_definitions(ounze-quake2 PRIVATE NXQ2_YQ2=1)
+# AVMEDIADECODE: cinematics through FFmpeg (devkitPro's Switch build: Theora/Vorbis in Ogg, so the re-release's
+# .ogv videos play; id's .cin files still go through the engine's own decoder when FFmpeg cannot open them).
+target_compile_definitions(ounze-quake2 PRIVATE NXQ2_YQ2=1 AVMEDIADECODE)
 target_link_directories(ounze-quake2 PRIVATE ${SDL2_DIR}/lib ${NX_LIBDIRS})
 target_link_options(ounze-quake2 PRIVATE
 	-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create
@@ -103,5 +105,6 @@ target_link_options(ounze-quake2 PRIVATE
 # libEGL.a (OunceVK's EGL/GL, which SDL's Switch video driver needs) also holds the Vulkan driver: no -lvulkan beside it.
 # Our SDL2 by its full path: the toolchain puts devkitPro's Switch portlibs (with their own libSDL2.a, without
 # Vulkan or gyro) on the library path before ours.
-target_link_libraries(ounze-quake2 PRIVATE -Wl,--start-group ${SDL2_DIR}/lib/libSDL2.a -lEGL -lpng -ljpeg -lfreetype -lharfbuzz -lbz2 -lz
+target_link_libraries(ounze-quake2 PRIVATE -Wl,--start-group ${SDL2_DIR}/lib/libSDL2.a -lEGL
+	-lavformat -lavcodec -ldav1d -lswscale -lswresample -lavutil -lpng -ljpeg -lfreetype -lharfbuzz -lbz2 -lz
 	-lstdc++ -lm -lnx -Wl,--end-group)

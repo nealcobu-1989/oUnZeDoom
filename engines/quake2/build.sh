@@ -56,6 +56,7 @@ fi
 if [ "$ONLY" != gl ]; then
   fetch yq2 $YQ2_URL $YQ2_COMMIT
   python3 $HERE/yq2/apply_yq2.py $UP/yq2 > $L/apply-yq2.log 2>&1; tail -1 $L/apply-yq2.log | grep -q ALL_OK || { cat $L/apply-yq2.log; exit 1; }
+  python3 $HERE/yq2/rr/apply_rr.py $UP/yq2 > $L/apply-rr.log 2>&1; tail -1 $L/apply-rr.log | grep -q ALL_OK || { cat $L/apply-rr.log; exit 1; }
 fi
 mkdir -p $SD/licenses $SD/rerelease $SD/classic
 

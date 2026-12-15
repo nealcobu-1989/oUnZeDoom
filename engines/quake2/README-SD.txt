@@ -6,7 +6,7 @@ Two programs share this folder and the game data:
   ounze-quake2.nro      VULKAN (recommended). Yamagi Quake II Remaster with its Vulkan renderer, running natively on
                         OunceVK, the console's Vulkan driver. Its game code plays the original game, both mission packs
                         and the re-release's units (Quake II 64, Call of the Machine), but it is still in development
-                        upstream: some re-release effects and a few rare map features are missing (see "Known gaps").
+                        upstream: a few re-release details are still missing (see "Known gaps").
   ounze-quake2-gl.nro   OPENGL. Q2PRO with the re-release's own game code (q2pro-rerelease-dll): the most faithful
                         re-release single player, drawn with OpenGL ES 3 / OpenGL through Zink on top of the same Vulkan
                         driver. Use it if a unit or map does not work in the Vulkan build.
@@ -95,10 +95,16 @@ screenshots and demos are in home/vk-rerelease/, home/vk-classic/ (Vulkan) and h
 (OpenGL): one per program and edition, so they never mix. In the Vulkan build, home/vk-*/baseq2/yq2.cfg (controller
 bindings) and nx_launch.cfg (the launcher's choices) are rewritten at every start; your own settings go in autoexec.cfg.
 
-Known gaps of the Vulkan build (Yamagi Quake II Remaster, upstream status Dec 2026): the re-release's cinematics
-(.ogv) do not play; target_healthbar (boss health bars), info_landmark, func_eye, info_world_text and target_poi are
-not implemented yet; the Guardian's fire effect and the Arachnid's death animation are wrong; saves may change format
-between upstream versions. Everything else of the five campaigns is expected to play; please report what does not.
+Re-release features added in our copy of the Vulkan build (not yet upstream; written to be offered upstream): the
+re-release's cinematics (.ogv, through FFmpeg), boss health bars (target_healthbar), seamless level changes
+(info_landmark), func_eye, info_world_text (logic only: the re-release shows its text only in a debug view),
+target_poi (accepted; there is no compass to show it on), the Guardian's laser and blaster as in the re-release, and
+correct Arachnid and Shambler animations (their frame numbers were off by one).
+Known gaps of the Vulkan build: the cinematics' subtitles (.srt) are not shown; the Guardian's heat-seeking rockets
+(a re-release attack) are missing; after a seamless level change the first landing can still hurt (the re-release
+forgives it); saves from the previous test build cannot be loaded (the save format changed; the game says so), and
+saves may change format between upstream versions. Everything else of the five campaigns is expected to play; please
+report what does not.
 
 
 5. TEST SWITCHES (empty files in sdmc:/switch/quake2/)
