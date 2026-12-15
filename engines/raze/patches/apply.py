@@ -268,6 +268,18 @@ rep(gl, '		#if defined(__sgi) || defined(__sun) || defined(__unix__) || defined(
     '			#define IntGetProcAddress(name) ((void*)0)\n'
     '		#elif defined(__sgi) || defined(__sun) || defined(__unix__) || defined(__HAIKU__)\n'
     '			void* SDL_GL_GetProcAddress(const char* proc);\n', 'NX2PORT glproc')
+# Switch 1 (OpenGL through Mesa's EGL): Raze's own EGL platform header comes before Mesa's and only knows X11 for
+# __unix__. The Switch types are the same as in Mesa's eglplatform.h for __SWITCH__ (same patch as the UZDoom port).
+ep = 'source/common/rendering/gles/glad/include/EGL/eglplatform.h'
+rep(ep, '#elif defined(__unix__) || defined(__APPLE__)\n\n/* X11 (tentative)  */\n',
+    '#elif defined(__SWITCH__) /* NX2PORT egl-switch */\n\n'
+    'typedef void            *EGLNativeDisplayType;\n'
+    'typedef khronos_uint8_t *EGLNativePixmapType;\n'
+    'typedef void            *EGLNativeWindowType;\n\n'
+    '#ifndef EGL_CAST /* Mesa\'s egl.h expects the newer header\'s EGL_CAST */\n'
+    '#if defined(__cplusplus)\n#define EGL_CAST(type, value) (static_cast<type>(value))\n#else\n#define EGL_CAST(type, value) ((type) (value))\n#endif\n#endif\n\n'
+    '#elif defined(__unix__) || defined(__APPLE__)\n\n/* X11 (tentative)  */\n', 'NX2PORT egl-switch')
+
 # NX2PORT devpath-abs: on the console a full path starts with a device ("sdmc:/switch/..."), not with "/".
 rep('source/common/utility/cmdlib.cpp',
     "    if (IsSeperator(name[0])) return true;\n",
