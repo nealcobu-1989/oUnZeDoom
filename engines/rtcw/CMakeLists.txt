@@ -105,7 +105,7 @@ endif()
 add_executable(rtcw ${CLIENT_SRC} ${BOTLIB_SRC} ${SPLINES_SRC} ${RENDERER_SRC} ${JPEG_SRC} ${PORT_SRC} ${MODULE_OBJECTS})
 set_target_properties(rtcw PROPERTIES OUTPUT_NAME rtcw SUFFIX ".elf" LINKER_LANGUAGE CXX)
 target_include_directories(rtcw PRIVATE ${SDL2_INCLUDE_DIR} ${C}/zlib-1.2.11 ${C}/jpeg-8c ${FT_INCLUDE_DIR})
-target_compile_definitions(rtcw PRIVATE ${BASE_DEFS} USE_ICON USE_INTERNAL_JPEG NO_GZIP OUNZE_STATIC_VMS
+target_compile_definitions(rtcw PRIVATE ${BASE_DEFS} USE_ICON USE_INTERNAL_JPEG NO_GZIP OUNZE_STATIC_VMS IOAPI_NO_64
 	$<$<COMPILE_LANGUAGE:C>:_GNU_SOURCE>)
 # iortcw: OPTIMIZE = -O3 -ffast-math for the engine and renderer.
 target_compile_options(rtcw PRIVATE ${BASE_FLAGS} -O3 -ffast-math
