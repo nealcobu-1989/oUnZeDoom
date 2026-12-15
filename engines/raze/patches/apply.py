@@ -7,14 +7,35 @@
 # Not carried over from the UZDoom port, on purpose: the abseil patches (Raze has no abseil), the menu patches written
 # for UZDoom's menus, and every patch that came from UZDoom NX2 / RDoom NX (perf-*, stab-*, s1vk-*).
 import sys, os, re, shutil
-if len(sys.argv) < 2: sys.exit('usage: apply.py <raze source tree>')
+if len(sys.argv) < 2: sys.exit('usage: apply.py <raze build tree> [<pristine raze tree>]')
 ROOT = sys.argv[1]
+# With a pristine tree, every patched file is rebuilt from the pristine copy and written to the build tree only when
+# its content changes, so later versions of a patch take effect and unchanged files keep their time stamps (the
+# build stays incremental). Files patched by an earlier run but not by this one are restored from the pristine copy.
+PRISTINE = sys.argv[2] if len(sys.argv) > 2 else None
 ok = True
+_cache = {}
 def P(path): return os.path.join(ROOT, path)
 def rd(f):
-    with open(P(f), 'r', encoding='utf-8', newline='') as h: return h.read()
+    if f in _cache: return _cache[f]
+    src = os.path.join(PRISTINE, f) if PRISTINE else P(f)
+    with open(src, 'r', encoding='utf-8', newline='') as h: return h.read()
 def wr(f, s):
+    if PRISTINE: _cache[f] = s; return
     with open(P(f), 'w', encoding='utf-8', newline='') as h: h.write(s)
+def flush():
+    if not PRISTINE: return
+    man = P('.nx2port-files')
+    old = set(open(man).read().split('\n')) - {''} if os.path.exists(man) else set()
+    for f, s in _cache.items():
+        cur = open(P(f), 'r', encoding='utf-8', newline='').read() if os.path.exists(P(f)) else None
+        if cur != s:
+            with open(P(f), 'w', encoding='utf-8', newline='') as h: h.write(s)
+            print('written', f)
+    for f in old - set(_cache):
+        if os.path.exists(os.path.join(PRISTINE, f)):
+            shutil.copyfile(os.path.join(PRISTINE, f), P(f)); print('restored', f)
+    with open(man, 'w') as h: h.write('\n'.join(sorted(_cache)) + '\n')
 def nl(s, ref):  # keep the file's own line endings
     return s.replace('\n', '\r\n') if '\r\n' in ref else s
 def rep(f, old, new, tag):
@@ -427,4 +448,5 @@ AddOptionMenu "OptionsMenu"
 }
 """, 'NX2PORT menu')
 
+if ok: flush()
 print('ALL_OK' if ok else 'SOME_FAILED')

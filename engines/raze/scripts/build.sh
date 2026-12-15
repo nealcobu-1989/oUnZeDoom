@@ -46,6 +46,14 @@ if [ ! -f "$ZM/libraries/ZMusic/CMakeLists.txt" ]; then
   git -C "$ZM" -c advice.detachedHead=false checkout -q FETCH_HEAD || exit 11
 fi
 if [ ! -d "$SRC/libraries/ZMusic" ]; then cp -r "$ZM/libraries/ZMusic" "$SRC/libraries/ZMusic" || exit 11; fi
+# A pristine copy (a git worktree of the same commit) that apply.py patches from, so the build tree only changes
+# where the patches change.
+PRIS=$WORK/raze-pristine
+if [ ! -f "$PRIS/CMakeLists.txt" ]; then
+  rm -rf "$PRIS"; git -C "$SRC" worktree prune
+  git -C "$SRC" worktree add -q --detach "$PRIS" "$RAZE_COMMIT" || exit 10
+fi
+if [ ! -d "$PRIS/libraries/ZMusic" ]; then cp -r "$ZM/libraries/ZMusic" "$PRIS/libraries/ZMusic" || exit 11; fi
 if [ ! -d "$OAL/.git" ]; then
   step "OpenAL Soft $OPENAL_TAG"
   git clone -q --depth 1 --branch "$OPENAL_TAG" "$OPENAL_URL" "$OAL" || exit 12
@@ -96,7 +104,7 @@ fi
 
 # ------------------------------------------------------------------ patches
 step "Patching $SRC"
-python3 "$HERE/patches/apply.py" "$SRC" > "$LOGS/apply.log" 2>&1
+python3 "$HERE/patches/apply.py" "$SRC" "$PRIS" > "$LOGS/apply.log" 2>&1
 grep -E "FAILED|Error|Traceback" "$LOGS/apply.log"; tail -1 "$LOGS/apply.log"
 grep -q ALL_OK "$LOGS/apply.log" || exit 15
 for a in "$@"; do [ "$a" = clean ] && rm -rf "$BUILD"; done
