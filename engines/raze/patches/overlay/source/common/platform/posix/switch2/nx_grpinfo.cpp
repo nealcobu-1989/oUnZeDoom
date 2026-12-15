@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
-#include <zlib.h>
+#include <miniz.h>   // Raze's miniz (its precompiled header has it too; zlib.h would clash with it)
 #include "nx_grpinfo.h"
 
 using std::string;
@@ -110,9 +110,9 @@ uint32_t file_crc(const string &path, long long size, long long mtime)
 	FILE *f = fopen(path.c_str(), "rb");
 	if (!f) return 0;
 	static unsigned char buf[1 << 16];
-	uLong crc = crc32(0L, Z_NULL, 0);
+	mz_ulong crc = MZ_CRC32_INIT;
 	size_t r;
-	while ((r = fread(buf, 1, sizeof buf, f)) > 0) crc = crc32(crc, buf, (uInt)r);
+	while ((r = fread(buf, 1, sizeof buf, f)) > 0) crc = mz_crc32(crc, buf, r);
 	fclose(f);
 	g_cache[path] = { size, mtime, (uint32_t)crc };
 	g_cacheDirty = true;
