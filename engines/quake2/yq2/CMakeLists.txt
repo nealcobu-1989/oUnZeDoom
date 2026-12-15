@@ -99,5 +99,6 @@ target_link_options(ounze-quake2 PRIVATE
 	# SDL finds the Vulkan driver through a weak reference, which does not pull it out of its archive.
 	-Wl,-u,vkGetInstanceProcAddr
 	-Wl,-Map=${CMAKE_BINARY_DIR}/ounze-quake2.map)
-target_link_libraries(ounze-quake2 PRIVATE -Wl,--start-group -lSDL2 -lvulkan -lpng -ljpeg -lfreetype -lharfbuzz -lbz2 -lz
+# libEGL.a (OunceVK's EGL/GL, which SDL's Switch video driver needs) also holds the Vulkan driver: no -lvulkan beside it.
+target_link_libraries(ounze-quake2 PRIVATE -Wl,--start-group -lSDL2 -lEGL -lpng -ljpeg -lfreetype -lharfbuzz -lbz2 -lz
 	-lstdc++ -lm -lnx -Wl,--end-group)
