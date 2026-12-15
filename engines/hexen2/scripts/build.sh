@@ -66,7 +66,7 @@ for f in Cinzel-ExtraBold.ttf NewRocker-Regular.ttf noto-sans.ttf MPLUS1Code-Bol
 done
 cp "$WORK"/uhexen2/gamecode/patch111/patchdat/data1/*.xd3 "$ROMFS/patchdat/data1/"
 VERSION=$(cat "$HERE/VERSION")
-"$DEVKITPRO/tools/bin/nacptool" --create "ounze-hexen2" "uHexen2 team / ounze port" "$VERSION" "$BUILD/hexen2.nacp"
+"$DEVKITPRO/tools/bin/nacptool" --create "oUnZe Hexen II" "uHexen2 team / ounze port" "$VERSION" "$BUILD/hexen2.nacp"
 DEST=$OUT/switch/hexen2
 mkdir -p "$DEST/licenses"
 "$DEVKITPRO/tools/bin/elf2nro" "$ELF" "$DEST/hexen2.nro" --icon="$HERE/icon.jpg" --nacp="$BUILD/hexen2.nacp" --romfsdir="$ROMFS"
