@@ -239,8 +239,8 @@ OpenAL Soft statically as oUnZeDoom's `scripts/build-openal.sh` does. Close the 
 
 ## Test programs and test plans
 
-Built by the job into `E:\UZDoom\ounze\libounze\sd\switch\ounze-test\` (Switch 2) and `sd1\...` (Switch 1: the
-chain test only). Copy the `ounze-test` folder to `sdmc:/switch/ounze-test/`.
+Built by the job into `E:\UZDoom\ounze\libounze\sd\switch\ounze-test\` (Switch 2) and `sd1\...` (Switch 1: chain,
+demo and isotest). Copy the `ounze-test` folder to `sdmc:/switch/ounze-test/`.
 
 **Chaining (chain_a.nro, chain_b.nro).**
 1. Open `chain_a` from the homebrew menu. Its screen shows "envHasNextLoad: yes/no".
@@ -284,8 +284,8 @@ homebrew menu. Report `glinfo.txt`.
 ## Status and gaps
 
 - Built on the PC (jobs libounze-1 to -4, rc 0): `libounze.a`, `libounze_vk.a`, `libounze_sdl.a` and our
-  `libSDL2.a` with `SDL_Vulkan_CreateSurface` for Switch 2; `libounze.a` for Switch; the test NROs (chain_a/b
-  for both consoles; hellovk, hellovk-sdl, glinfo, isotest, demo for Switch 2). The ELFs define `userAppExit`,
+  `libSDL2.a` with `SDL_Vulkan_CreateSurface` for Switch 2; `libounze.a` for Switch; the test NROs (chain_a/b, demo, isotest
+  for both consoles; hellovk, hellovk-sdl, glinfo for Switch 2). The ELFs define `userAppExit`,
   `__libnx_exception_handler` and the `__wrap_*` functions (checked with nm in the job). Nothing has run on a
   console yet.
 - Switch 1 with Mesa (GL or NVK) needs the TPIDR_EL0 bridge and the window reset after the framebuffer; both are
