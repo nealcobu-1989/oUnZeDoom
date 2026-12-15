@@ -62,6 +62,9 @@ rep('CMakeLists.txt', 'add_subdirectory( libraries/ZWidget )\n',
 rep(SC, 'list( APPEND PROJECT_LIBRARIES "zwidget" )\n',
     'if( NOT NINTENDO_SWITCH ) # NX2PORT nozwidget-link\n\tlist( APPEND PROJECT_LIBRARIES "zwidget" )\nendif()\n', 'NX2PORT nozwidget-link')
 # Discord rich presence: nothing to talk to on a console (the brief: disable discordrpc).
+rep('CMakeLists.txt', 'add_subdirectory( libraries/discordrpc EXCLUDE_FROM_ALL )\n',
+    'if( NOT NINTENDO_SWITCH ) # NX2PORT nodiscord-dir\n\tadd_subdirectory( libraries/discordrpc EXCLUDE_FROM_ALL )\nendif()\n',
+    'NX2PORT nodiscord-dir')
 rep('CMakeLists.txt', 'set( DRPC_LIBRARIES discord-rpc )\nset( DRPC_LIBRARY discord-rpc )\n',
     'if( NINTENDO_SWITCH ) # NX2PORT nodiscord\n\tset( DRPC_LIBRARIES "" )\n\tset( DRPC_LIBRARY "" )\nelse()\n'
     '\tset( DRPC_LIBRARIES discord-rpc )\n\tset( DRPC_LIBRARY discord-rpc )\nendif()\n', 'NX2PORT nodiscord')
@@ -76,14 +79,21 @@ if 'NX2PORT nodiscord-src' not in s:
 
 # ZMusic: Raze links an external ZMusic. On the console it is the copy vendored by UZDoom (1.3.0, fetched by the build
 # script into libraries/ZMusic), built statically with our built-in decoders, exactly as in oUnZeDoom.
+# ZMusic is added after Raze's own source directory: its CMake utilities redefine require_stricmp() and friends with
+# other arguments, which would break Raze's calls. The zmusic target can be named before it exists.
 rep('CMakeLists.txt', 'add_subdirectory( source )\n',
     'if( NINTENDO_SWITCH ) # NX2PORT zmusic\n'
-    '\tadd_subdirectory( libraries/ZMusic )\n'
     '\tset( ZMUSIC_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/ZMusic/include" )\n'
     '\tset( ZMUSIC_LIBRARIES zmusic )\n'
     '\tset( ZMUSIC_FOUND TRUE )\n'
     'endif()\n'
-    'add_subdirectory( source )\n', 'NX2PORT zmusic')
+    'add_subdirectory( source )\n'
+    'if( NINTENDO_SWITCH )\n'
+    '\tadd_subdirectory( libraries/ZMusic )\n'
+    'endif()\n', 'NX2PORT zmusic')
+# Raze already has a miniz target (the same miniz.c with the same settings); ZMusic uses it.
+rep('libraries/ZMusic/thirdparty/CMakeLists.txt', 'add_subdirectory(miniz)\n',
+    'if(NOT TARGET miniz) # NX2PORT zm-miniz\n\tadd_subdirectory(miniz)\nendif()\n', 'NX2PORT zm-miniz')
 rep(SC, 'else()\n\tfind_package( ZMusic REQUIRED )\nendif()\n',
     'elseif( NOT ZMUSIC_FOUND ) # NX2PORT zmusic-find\n\tfind_package( ZMusic REQUIRED )\nendif()\n', 'NX2PORT zmusic-find')
 rep('libraries/ZMusic/thirdparty/fluidsynth/src/utils/fluid_sys.c',
