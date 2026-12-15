@@ -89,7 +89,7 @@ git -C $X log --oneline -1
 D=$X/port/patches/overlay/src/common/platform/posix/switch2
 ok=0
 for f in nx_rerelease.cpp nx_launcher.cpp nx_wadinfo.cpp nx_i18n.cpp; do
-  aarch64-none-elf-g++ $CPPFLAGS $CXXFLAGS -std=gnu++17 -Wall -fsyntax-only -I$D -I$X/port/patches/overlay/src $D/$f \
+  aarch64-none-elf-g++ $CPPFLAGS $CXXFLAGS -std=gnu++17 -Wall -fsyntax-only -I$D -I$X/port/patches/overlay/src -I$S/third_party/stb $D/$f \
     > $LOGS/uzextras-$f.log 2>&1 && echo "ok $f" || { echo "FAILED $f"; grep -E "error" $LOGS/uzextras-$f.log | head -20; ok=1; }
 done
 exit $ok
