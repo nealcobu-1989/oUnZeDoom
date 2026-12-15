@@ -7,6 +7,10 @@ chain_a.nro / chain_b.nro   Can one homebrew program start another? Open chain_a
 hellovk.nro                 Vulkan (OunceVK) for 4 seconds, then a clean exit. Did the console crash after it
                             returned to the homebrew menu? The last line of logs/exit-trace.txt tells how far it got.
 hellovk-sdl.nro             The same through SDL2's Vulkan support.
+demo.nro                    The libounze launcher with made-up games. Put any files in mods/ to see them as
+                            mods. PLAY writes the command line it built to demo-results.txt.
+isotest.nro                 The static-module tool: game modules with clashing names in one program.
+                            Answer in isotest-results.txt (ALL OK or FAILED; details in isotest.log).
 glinfo.nro                  Which OpenGL / OpenGL ES versions the console offers. Answer in glinfo.txt.
 
 Test switches (empty files in this folder): hellovk-no-ui.txt, hellovk-leak.txt, hellovk-relaunch.txt,

@@ -268,13 +268,26 @@ chain test only). Copy the `ounze-test` folder to `sdmc:/switch/ounze-test/`.
    Reading the results: if `hellovk` exits cleanly every time, the quit crash is inside UZDoom (its threads or its
    Vulkan teardown). If it crashes too, the trace shows in which system step, without UZDoom in the way.
 
+**Launcher demo (demo.nro).** Open it. Check: the text is readable in every language (OPTIONS > Language, L/R
+to change tabs; Japanese, Chinese, Korean and Russian use the console's fonts), the button badges in the footer,
+PLAY > a game > the mods step (A on/off, Y load earlier, X add a file from the SD card), RECENT after a start
+(X names it as a favourite with the system keyboard), OTHER GAMES (empty until another libounze program published
+games). Each PLAY ends the program and appends the command line to `demo-results.txt`. Report anything unreadable
+or misplaced with a photo.
+
+**Static modules (isotest.nro).** Open it; it returns at once. `isotest-results.txt` must say `ALL OK`
+(details in `isotest.log`).
+
 **GL info (glinfo.nro).** Open it; it cycles through the GL versions (a few coloured frames each) and returns to the
 homebrew menu. Report `glinfo.txt`.
 
 ## Status and gaps
 
-- Switch 2 and Switch builds of the library and tests: see the job logs in `E:\UZDoom\ounze\queue\libounze-*.log`.
-  Nothing has run on a console yet.
+- Built on the PC (jobs libounze-1 to -4, rc 0): `libounze.a`, `libounze_vk.a`, `libounze_sdl.a` and our
+  `libSDL2.a` with `SDL_Vulkan_CreateSurface` for Switch 2; `libounze.a` for Switch; the test NROs (chain_a/b
+  for both consoles; hellovk, hellovk-sdl, glinfo, isotest, demo for Switch 2). The ELFs define `userAppExit`,
+  `__libnx_exception_handler` and the `__wrap_*` functions (checked with nm in the job). Nothing has run on a
+  console yet.
 - Switch 1 with Mesa (GL or NVK) needs the TPIDR_EL0 bridge and the window reset after the framebuffer; both are
   RDoom NX code (GPLv3) and are not in libounze (see `LICENSE-AUDIT.md`). Use the hooks once we may.
 - The launcher has no thumbnails or per-game art: engines can pass fonts; a drawn, neutral look is the default.

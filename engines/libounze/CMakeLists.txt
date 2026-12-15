@@ -75,6 +75,10 @@ if(OUNZE_TESTS)
 	endforeach()
 
 
+	add_executable(demo tests/demo/demo.c)
+	target_link_libraries(demo PRIVATE ounze)
+	ounze_test_nro(demo "ounze launcher demo")
+
 	# The static-module tool on the console: tools/isolate-test built as an NRO (isotest.nro).
 	find_package(Python3 COMPONENTS Interpreter)
 	if(Python3_FOUND)
