@@ -88,7 +88,7 @@ step "engine (waf)"
       --skip-sdl2-sanity-check -o $B/xash > $L/waf.cfg 2>&1 || { echo "FAILED: waf configure"; tail -40 $L/waf.cfg; tail -60 $B/xash/config.log 2>/dev/null; exit 5; }
     echo "$CONF_V" > $B/xash/.nx2conf
   fi
-  python3 waf build -o $B/xash > $L/waf.log 2>&1 || { echo "FAILED: waf build"; grep -E "error|Error" $L/waf.log | head -60; tail -30 $L/waf.log; exit 6; }
+  python3 waf build -k -o $B/xash > $L/waf.log 2>&1 || { echo "FAILED: waf build"; grep -E "error|Error" -A3 $L/waf.log | head -120; tail -30 $L/waf.log; exit 6; }
 ) || exit $?
 XO=$B/xash
 ar_of() { find $XO -name "$1" | head -1; }
