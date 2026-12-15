@@ -6,7 +6,7 @@
 # switch-mbedtls package is left installed (upstream's CI removes it; the engine builds its own mbedTLS).
 # The engine loads the renderers and the game code at run time (libsolder): engine and game code stay separate files,
 # as upstream distributes them.
-source /opt/devkitpro/switchvars.sh
+source /opt/devkitpro/switchvars.sh   # its CFLAGS/CPPFLAGS/LDFLAGS are what upstream's CI exports too (libnx includes come from CPPFLAGS)
 export PATH=$DEVKITPRO/tools/bin:$DEVKITPRO/devkitA64/bin:$PATH
 H=/e/UZDoom/ounze/halflife
 R=$H/src/repo/engines/halflife
@@ -76,13 +76,13 @@ open(p, 'w').write(s)
 EOF2
 
 step "engine"
-( cd $X && unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS LIBS &&
+( cd $X &&
   python3 waf configure -T release --nswitch -o $B/xash > $L/s1-waf.cfg 2>&1 &&
   python3 waf build install -o $B/xash --destdir=$B/pkg > $L/s1-waf.log 2>&1 ) || { echo "FAILED: engine"; tail -40 $L/s1-waf.cfg; grep -E "error" $L/s1-waf.log | head -40; exit 3; }
 
 step "game code"
 for g in valve gearbox bshift; do
-  ( cd $SRC/hlsdk1-$g && unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS LIBS &&
+  ( cd $SRC/hlsdk1-$g &&
     python3 waf configure -T release --nswitch --disable-werror -o $B/hl-$g > $L/s1-hl-$g.cfg 2>&1 &&
     python3 waf build install -o $B/hl-$g --destdir=$B/pkg > $L/s1-hl-$g.log 2>&1 ) || { echo "FAILED: hlsdk $g"; tail -30 $L/s1-hl-$g.cfg; grep -E "error" $L/s1-hl-$g.log | head -30; exit 4; }
 done
