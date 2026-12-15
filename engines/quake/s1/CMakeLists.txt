@@ -11,6 +11,7 @@ set(STB_DIR "" CACHE PATH "folder with third_party/stb_image.h")
 set(FT_INCLUDE "" CACHE PATH "FreeType headers")
 set(FT_LIBS "-lfreetype -lpng16 -lbz2 -lz" CACHE STRING "FreeType link flags")
 set(OUNZE_DIR "" CACHE PATH "libounze install prefix (out/switch1 of its build)")
+set(PORTLIBS "" CACHE PATH "devkitPro's Switch portlibs (SDL2, EGL, FreeType)")
 
 set(Q ${QS_SRC}/Quake)
 set(SOURCES
@@ -33,12 +34,13 @@ set(SOURCES
 list(TRANSFORM SOURCES PREPEND "${Q}/")
 
 add_executable(quake ${SOURCES})   # quake.elf
-target_include_directories(quake PRIVATE "${Q}" "${VORBIS_DIR}/include" "${FT_INCLUDE}" "${OUNZE_DIR}/include")
+target_include_directories(quake PRIVATE "${Q}" "${VORBIS_DIR}/include" "${FT_INCLUDE}" "${OUNZE_DIR}/include" "${PORTLIBS}/include")
 set_source_files_properties("${Q}/nx/nx_ui.cpp" PROPERTIES INCLUDE_DIRECTORIES "${STB_DIR}")
 target_compile_definitions(quake PRIVATE NDEBUG NXQ_QS USE_SDL2 SDL_FRAMEWORK USE_CODEC_WAVE USE_CODEC_VORBIS USE_CODEC_UMX)
 set(Q_CFLAGS -std=gnu11 -O3 -g -Wall -fno-strict-aliasing -Wno-unused-function)
 set(Q_CXXFLAGS -std=gnu++17 -O2 -g -Wall -fno-rtti -fno-exceptions)
 target_compile_options(quake PRIVATE "$<$<COMPILE_LANGUAGE:C>:${Q_CFLAGS}>" "$<$<COMPILE_LANGUAGE:CXX>:${Q_CXXFLAGS}>")
+target_link_directories(quake PRIVATE "${PORTLIBS}/lib")
 target_link_options(quake PRIVATE
 	-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create
 	-Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll)

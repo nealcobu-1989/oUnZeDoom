@@ -60,7 +60,7 @@ FT=$("$PKGC" --libs --static freetype2 2>/dev/null) || FT="-lfreetype -lpng16 -l
 FTI=$("$PKGC" --cflags-only-I freetype2 2>/dev/null | sed "s/^ *-I//; s/ .*//")
 [ -d "$FTI" ] || FTI=$DEVKITPRO/portlibs/switch/include/freetype2
 cmake -S "$E/s1" -B "$B/quake" $CM -DQS_SRC="$W/src/quakespasm" -DVORBIS_DIR="$V" -DSTB_DIR="$W/src/vkquake/Quake" \
-  -DFT_INCLUDE="$FTI" -DFT_LIBS="$FT" -DOUNZE_DIR="$B/libounze" > "$L/s1-cfg.log" 2>&1 || fail "configure" "$L/s1-cfg.log"
+  -DFT_INCLUDE="$FTI" -DFT_LIBS="$FT" -DOUNZE_DIR="$B/libounze" -DPORTLIBS="$DEVKITPRO/portlibs/switch" > "$L/s1-cfg.log" 2>&1 || fail "configure" "$L/s1-cfg.log"
 ninja -C "$B/quake" -k 0 > "$L/s1-quake.log" 2>&1 || fail "QuakeSpasm build" "$L/s1-quake.log"
 tail -2 "$L/s1-quake.log"
 
