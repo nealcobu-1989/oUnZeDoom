@@ -18,6 +18,24 @@ Copy the folder "switch/raze" from this package to the root of the SD card, so t
 The program creates config/, saves/, profiles/, logs/, cache/ and screenshots/ by itself.
 
 
+1b. Ready-made folder (E:\UZDoom\ounze\SD-LISTO)
+-----------------------------------------------
+
+On Alejandro's PC, scripts/make-sd.sh fills E:\UZDoom\ounze\SD-LISTO\switch\raze\ with the program AND his games,
+already in place (about 1.1 GB). Copy the folder "switch" from SD-LISTO to the root of the SD card and skip section 2.
+It contains:
+  games/Blood          Blood: Refreshed Supply (GOG): classic files, CD music, addons/ with Cryptic Passage,
+                       Death Wish and MARROW
+  games/Duke3D         Duke Nukem 3D Atomic Edition 1.5 + Duke it out in D.C., Caribbean, Nuclear Winter
+  games/ShadowWarrior  Shadow Warrior (GOG Classic Complete) + Wanton Destruction + Twin Dragon + CD music
+  games/Exhumed        Exhumed (European release) with its intro movie
+  games/Redneck        Redneck Rampage
+  games/RedneckRides   Redneck Rampage Rides Again
+  games/NAM            NAM
+  games/WW2GI          World War II GI
+  mods/Blood New Sprites   a small sprite pack that was in the package (optional, untested)
+
+
 2. Where your game files go
 ---------------------------
 
