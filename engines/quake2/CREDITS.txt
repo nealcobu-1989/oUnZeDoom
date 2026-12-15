@@ -1,6 +1,15 @@
 oUnZe Quake II - credits
 
-Engine
+Vulkan build (ounze-quake2.nro)
+  Yamagi Quake II Remaster - the Yamagi Quake II team and contributors, from id Software's Quake II. GPL-2.0.
+  https://github.com/yquake2/yquake2remaster (commit in pins.sh). Its Vulkan renderer comes from vkQuake2
+  (Krzysztof Kondrak), its game library merges baseq2, The Reckoning, Ground Zero and the re-release's entities.
+  Both are linked in, isolated (isolate_game.sh). yq2_sys.c and yq2_hunk.c derive from its src/backends/unix.
+  SDL 2.28 (Sam Lantinga and contributors, zlib) as devkitPro ships it for Switch, with libounze's Switch 2 patches
+  (Vulkan on the console's window, audout, input) and our six-axis gyro sensors (sdl2/apply_sdl_gyro.py).
+  NXQuake2 (fgsfds): the single-player time-out change and the if_nametoindex stub follow its Switch port.
+
+OpenGL build (ounze-quake2-gl.nro)
   Q2PRO - Copyright (C) 2003-2025 Andrey Nazarov and contributors; based on Quake II by id Software. GPL-2.0-or-later.
   https://github.com/q2pro/q2pro (commit in pins.sh)
 
@@ -18,7 +27,6 @@ Port (engines/quake2 in oUnZeDoom)
   nx_hal, nx_threads, nx_ui, nx_i18n: copied from oUnZeDoom's Switch 2 platform layer (UZDoom for Switch 2
   contributors; to move to the shared libounze library). The launcher's look, art and fonts are oUnZeDoom's.
   isolate_game.sh is generalised from our PokeDaisy port's isolate_core.sh.
-  NXQuake2 (fgsfds, Switch 1 port of Yamagi Quake II) was studied for its controller mapping; no code was taken.
 
 Libraries
   libounce and OunceVK (Mesa/NVK with Zink) for Switch 2; FFmpeg, libpng, libjpeg-turbo, zlib, FreeType, HarfBuzz,
