@@ -22,15 +22,28 @@ put() {   # put <game folder> <source file> [<name>]
 }
 
 # Blood: Refreshed Supply (GOG). Classic v1.21 files (BLOOD.RFF is Raze's "One Unit Whole Blood"), CD music, and
-# addons/ with Cryptic Passage, Death Wish and MARROW (classic maps). KEX files, videos and subtitles are left out.
+# addons/ with Cryptic Passage, Death Wish and MARROW (classic maps; their .ogv cutscenes play through the port's
+# FFmpeg player). KEX engine files and subtitles are left out.
 for f in BLOOD.RFF GUI.RFF sounds.rff surface.dat tables.dat voxel.dat blood.ini; do put Blood "$BR/$f"; done
 for f in "$BR"/tiles0*.art "$BR"/blood0?.ogg; do put Blood "$f"; done
-( cd "$BR" && find addons -type f ! -iname '*.kpf' ! -iname '*.ogv' ! -iname '*.srt' ! -path '*/original/*' ! -path '*/SC-55/*' ) |
+( cd "$BR" && find addons -type f ! -iname '*.kpf' ! -iname '*.srt' ! -path '*/original/*' ! -path '*/SC-55/*' ! -path 'addons/Cryptic Passage/*.ogv' ) |
 while IFS= read -r f; do
   mkdir -p "$DST/games/Blood/$(dirname "$f")"
   [ -f "$DST/games/Blood/$f" ] && [ "$(stat -c %s "$BR/$f")" = "$(stat -c %s "$DST/games/Blood/$f")" ] && continue
   cp -f "$BR/$f" "$DST/games/Blood/$f" && echo "copied games/Blood/$f"
 done
+
+# The classic cutscenes (Smacker, from the DOS copy inside the install) where Refreshed Supply's blood.ini and
+# CRYPTIC.INI look for them, and the intro logos. Raze plays .smk itself.
+D121="$BR/DOS/BLOOD121"
+for n in 1 2 3 4 5 6; do put Blood/movie "$D121/CS$n.SMK" "cs$n.smk"; put Blood/movie "$D121/CS${n}822M.WAV" "cs${n}822m.wav"; done
+put "Blood/addons/Cryptic Passage" "$D121/CRYPTIC.SMK" cryptic.smk
+put "Blood/addons/Cryptic Passage" "$D121/CRYPTIC.WAV" cryptic.wav
+put Blood "$D121/GTI.SMK" gti.smk
+put Blood "$D121/LOGO.SMK" logo.smk
+# Episode and map titles: the .INI files name KEX strings ($ble1, $dw_ep1...). Converted from the game's own
+# localization into a LANGUAGE table Raze reads from the game folder.
+python3 -I "$(dirname "$0")/kexloc2csv.py" "$BR/BloodEX.kpf" "$DST/games/Blood" "$DST/games/Blood/language.csv"
 
 # Duke Nukem 3D: Atomic Edition 1.5 (the version the Plutonium-Pak add-ons need) with Duke it out in D.C.,
 # Caribbean (Life's a Beach) and Nuclear Winter in their 1.5 versions.

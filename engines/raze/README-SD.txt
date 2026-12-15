@@ -57,8 +57,11 @@ anything. Copy whole folders: music, movies and add-ons that sit next to the gam
           BLOOD: Cryptic Passage          from addons/Cryptic Passage (found the way Raze finds it on PC)
           BLOOD: Death Wish               from addons/Death Wish (started with its dw.ini)
           BLOOD: MARROW                   from addons/MARROW (started with its MARROW.ini)
-      Death Wish and Marrow are classic Build maps; their new cutscenes are .ogv videos, which Raze cannot play
-      (they are skipped), and some episode titles may show as a raw name such as "dw_ep1".
+      Death Wish and Marrow are classic Build maps. Their cutscenes are .ogv videos, which this port plays with
+      FFmpeg (scaled to 720p). The episode and map titles come from the game's own localization: make-sd.sh writes
+      games/Blood/language.csv from BloodEX.kpf (English, French, German, Italian, Spanish). Copying by hand, the
+      classic cutscenes are DOS\BLOOD121\CS1.SMK ... CS6.SMK and CS1822M.WAV ... CS6822M.WAV, renamed to lower
+      case into games/Blood/movie/.
 
   Blood: Fresh Supply (Steam or GOG)
       Copy everything in the install folder into   games/Blood/   (the same files as above; Cryptic Passage is in

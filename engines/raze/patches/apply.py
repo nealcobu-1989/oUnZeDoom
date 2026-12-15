@@ -155,6 +155,46 @@ if 'NX2PORT vpx-class' not in s:
     s = s[:a] + nl('#ifdef USE_LIBVPX\n', s) + s[a:e] + nl(stub, s) + s[e:]
     wr(mp, s); print('ok', mp, 'NX2PORT vpx-class')
 
+# NX2PORT ogv-*: Ogg Theora cutscenes (.ogv) through FFmpeg from devkitPro's portlibs (overlay nx_ogvplayer.inc).
+# Blood: Refreshed Supply ships the cutscenes of Death Wish and MARROW only as .ogv while their .INI files name .smk
+# files, so a missing video is also looked for with the .ogv extension.
+rep(mp, 'MoviePlayer* OpenMovie(const char* filename, TArray<int>& ans, const int* frameticks, int flags, FString& error)\n',
+    '#if defined(__SWITCH__) && defined(NX_HAVE_FFMPEG) // NX2PORT ogv-player\n#include "nx_ogvplayer.inc"\n#endif\n'
+    'MoviePlayer* OpenMovie(const char* filename, TArray<int>& ans, const int* frameticks, int flags, FString& error)\n', 'NX2PORT ogv-player')
+rep(mp, '	if (!fr.isOpen()) fr = fileSystem.ReopenFileReader(filename);\n',
+    '	if (!fr.isOpen()) fr = fileSystem.ReopenFileReader(filename);\n'
+    '#if defined(__SWITCH__) && defined(NX_HAVE_FFMPEG) // NX2PORT ogv-fallback\n'
+    '	FString nxogvname;\n'
+    '	if (!fr.isOpen())\n'
+    '	{\n'
+    '		nxogvname = StripExtension(filename);\n'
+    '		nxogvname += ".ogv";\n'
+    '		fr = fileSystem.ReopenFileReader(nxogvname.GetChars());\n'
+    '		if (fr.isOpen()) filename = nxogvname.GetChars();\n'
+    '	}\n'
+    '#endif\n', 'NX2PORT ogv-fallback')
+rep(mp, '	else if (!memcmp(id, "DKIF\\0\\0 \\0VP80", 12) || !memcmp(id, "DKIF\\0\\0 \\0VP90", 12))\n',
+    '#if defined(__SWITCH__) && defined(NX_HAVE_FFMPEG) // NX2PORT ogv-open\n'
+    '	else if (!memcmp(id, "OggS", 4))\n'
+    '	{\n'
+    '		fr.Close();\n'
+    '		auto anm = new OgvPlayer(filename, flags, error);\n'
+    '		if (!anm->isvalid())\n'
+    '		{\n'
+    '			delete anm;\n'
+    '			return nullptr;\n'
+    '		}\n'
+    '		return anm;\n'
+    '	}\n'
+    '#endif\n'
+    '	else if (!memcmp(id, "DKIF\\0\\0 \\0VP80", 12) || !memcmp(id, "DKIF\\0\\0 \\0VP90", 12))\n', 'NX2PORT ogv-open')
+# AnimTexture's RGB format never advanced its source pointer (every pixel became the first one). Nothing upstream uses
+# it; the .ogv player does.
+rep('source/common/textures/animtexture.cpp',
+    '				dpix[3] = 255;\n\n				dpix += 4;\n			}\n		}\n		else if (pixelformat == Paletted)\n',
+    '				dpix[3] = 255;\n\n				dpix += 4;\n				img += 3; // NX2PORT animtex-rgb\n			}\n		}\n		else if (pixelformat == Paletted)\n',
+    'NX2PORT animtex-rgb')
+
 # ---------------------------------------------------------------- 4. Vulkan: Nintendo VI surface and no dynamic loader
 # volk.c is identical in UZDoom and Raze, so these are the UZDoom port's patches unchanged.
 V = 'libraries/ZVulkan/src/volk/volk.c'
@@ -238,7 +278,9 @@ rep(SC, 'target_link_libraries( ${PROJECT_NAME} ${PROJECT_LIBRARIES} ${ZMUSIC_LI
     '	endif()\n'
     '	target_include_directories( ${PROJECT_NAME} PRIVATE "${DEVKITPRO}/portlibs/switch/include/freetype2" )\n'
     '	# FreeType (launcher text) from the portlibs; it and HarfBuzz need each other.\n'
-    '	target_link_libraries( ${PROJECT_NAME} ${NX_GFX_LIBS} -Wl,--start-group freetype harfbuzz -Wl,--end-group png z bz2 -lnx -lm )\n'
+    '	# FFmpeg (portlibs) for .ogv cutscenes.\n'
+    '	target_compile_definitions( ${PROJECT_NAME} PRIVATE NX_HAVE_FFMPEG=1 )\n'
+    '	target_link_libraries( ${PROJECT_NAME} ${NX_GFX_LIBS} -Wl,--start-group freetype harfbuzz -Wl,--end-group avformat avcodec swresample swscale avutil dav1d png z bz2 -lnx -lm )\n'
     '	target_link_options( ${PROJECT_NAME} PRIVATE -Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create )\n'
     '	target_link_options( ${PROJECT_NAME} PRIVATE -Wl,--wrap=__nx_gpu_exit -Wl,--wrap=__nx_win_exit -Wl,--wrap=fsdevUnmountAll )\n'
     'endif()\n', 'NX2PORT link')
