@@ -596,14 +596,14 @@ void screen_mods(uint32_t k)
 	if (k & OUNZE_B_B) { S.in_mods = false; return; }
 	if (k & OUNZE_B_X)
 	{
-		char path[512];
+		char path[sizeof(ounze_mod::id)];
 		string start = root_file(L->mods_folder ? L->mods_folder : "");
 		if (ounze_browse(T("Add a mod from the SD card"), start.c_str(), L->mod_extensions, false, path, sizeof path))
 		{
 			ounze_mod m{};
 			snprintf(m.id, sizeof m.id, "%s", path);
 			const char *b = strrchr(path, '/');
-			snprintf(m.title, sizeof m.title, "%s", b ? b + 1 : path);
+			snprintf(m.title, sizeof m.title, "%.95s", b ? b + 1 : path);
 			g_mods.push_back(m);
 			g_mod_order.push_back(int(g_mods.size()) - 1);
 		}

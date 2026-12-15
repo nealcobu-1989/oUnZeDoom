@@ -46,6 +46,10 @@ ninja -C $W/build2 > $LOGS/build2.log 2>&1 || fail "build (Switch 2)" $LOGS/buil
 ninja -C $W/build2 install > /dev/null
 grep -i -E "warning" $LOGS/build2.log | grep -v "stb_" | head -20
 ls -la $OUT/switch2/lib/ $W/build2/*.nro
+# The overrides and wrappers made it into the programs (T = defined here).
+for e in $W/build2/chain_a.elf $W/build2/hellovk.elf; do
+  [ -f $e ] && { echo "-- $(basename $e)"; aarch64-none-elf-nm $e | grep -E " [Tt] (userAppExit|__libnx_exception_handler|__wrap_threadCreate|__wrap_pthread_create|__wrap___nx_gpu_exit|__wrap___nx_win_exit|__wrap_fsdevUnmountAll|__nx_gpu_exit)$"; }
+done
 ) || exit $?
 
 # ---------------------------------------------------------------- Switch
