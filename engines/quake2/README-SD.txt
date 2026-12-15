@@ -42,6 +42,8 @@ The original edition (Steam: "steamapps/common/Quake 2"), optional:
   sdmc:/switch/quake2/classic/xatrix/pak0.pak      (The Reckoning)
   sdmc:/switch/quake2/classic/rogue/pak0.pak       (Ground Zero)
   Music of the original edition: the .ogg files in each folder's music/ subfolder, as Steam/GOG have them.
+  The Steam install of the enhanced edition has no music for the original one: copy track02.ogg ... track11.ogg
+  from rerelease/baseq2/music/ to classic/baseq2/music/ (they are the base game's ten CD tracks).
 
 The launcher only shows what it finds, and tells you what is missing.
 
