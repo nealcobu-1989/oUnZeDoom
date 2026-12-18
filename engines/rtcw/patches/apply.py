@@ -132,5 +132,23 @@ rep('sdl/sdl_input.c',
     '#endif\n',
     'inframe')
 
+# The loading bar on the first load of each map. RTCW draws its bar from the hunk size that map needed last time
+# (hunkusage.dat); the first time there is none and it writes "please wait". Here the bar is drawn then too, moving
+# on with time and slowing down (as the oUnZe engines' ounze_loadbar.h does when the work is not known), so every
+# load shows a bar as oUnZeDoom does.
+rep('ui/ui_main.c',
+    '\t} else {\n//\t\tText_Paint( rect->x, rect->y, UI_FONT_DEFAULT, 0.2f, color, "Please Wait...", 0, 0, 0);\n'
+    '\t\tText_Paint( rect->x, rect->y, UI_FONT_DEFAULT, 0.2f, color, DC->getTranslatedString( "pleasewait" ), 0, 0, 0 );\n\t}\n',
+    '\t} else {\n#if defined(__SWITCH__) /* OUNZE loadbar */\n'
+    '\t\tstatic int start, last;\n\t\tint now = trap_Milliseconds();\n\t\tfloat t;\n\n'
+    '\t\tif ( !start || now - last > 15000 || now < last ) {   // a new load\n\t\t\tstart = now;\n\t\t}\n'
+    '\t\tlast = now;\n\t\tt = ( now - start ) / 1000.0f;\n'
+    '\t\tpercentDone = 0.9f * t / ( t + 8.0f );\n'
+    '\t\tUI_FilledBar( rect->x, rect->y, rect->w, rect->h, color, NULL, NULL, percentDone, flags );\n#else\n'
+    '//\t\tText_Paint( rect->x, rect->y, UI_FONT_DEFAULT, 0.2f, color, "Please Wait...", 0, 0, 0);\n'
+    '\t\tText_Paint( rect->x, rect->y, UI_FONT_DEFAULT, 0.2f, color, DC->getTranslatedString( "pleasewait" ), 0, 0, 0 );\n'
+    '#endif\n\t}\n',
+    'loadbar')
+
 print('ALL_OK' if ok else 'SOME_FAILED')
 sys.exit(0 if ok else 1)
