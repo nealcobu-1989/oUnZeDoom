@@ -451,6 +451,49 @@ rep(zs, 'VulkanSurface::~VulkanSurface()\n{\n	vkDestroySurfaceKHR(Instance->Inst
     '#ifdef __SWITCH__\n	nxhal_trace("Vulkan exit: vkDestroySurfaceKHR");\n#endif\n'
     '	vkDestroySurfaceKHR(Instance->Instance, Surface, nullptr);\n}\n', 'NX2PORT exittrace-vksurf')
 
+# Start screen with a progress bar, as oUnZeDoom shows it: GZDoom's generic start screen (common/startscreen, compiled
+# in Raze but never used) draws graphics/bootlogo (ours, from the launcher's art) with a bar that moves at each start-up
+# step and with each shader compiled. It is created once the first material shader exists (UZDoom's order) and
+# removed before the first game frame. -nostartup turns it off, as in GZDoom.
+rep(gc, 'static void InitTextures(TArray<GrpEntry>& usedgroups)\n{\n',
+    '#ifdef __SWITCH__ // NX2PORT startscreen-decl\n#include "startscreen.h"\n'
+    'static FStartScreen* nxStartScreen;\n'
+    'static int nxStartPos, nxStartMax;\n'
+    'static void NX_StartScreenStep()\n{\n	if (nxStartScreen && nxStartPos < nxStartMax) { nxStartPos++; nxStartScreen->Progress(1); }\n}\n'
+    'static void NX_StartScreenEnd()\n{\n	if (!nxStartScreen) return;\n'
+    '	while (nxStartPos < nxStartMax) { nxStartPos++; nxStartScreen->Progress(1); }   // the bar to the end\n'
+    '	nxStartScreen->Render(true);\n	delete nxStartScreen;\n	nxStartScreen = nullptr;\n}\n'
+    '#endif\n'
+    'static void InitTextures(TArray<GrpEntry>& usedgroups)\n{\n', 'NX2PORT startscreen-decl')
+rep(gc, '	TexMan.Init();\n	TexMan.AddTextures([]() {}, [](BuildInfo&) {});\n',
+    '	TexMan.Init();\n'
+    '#ifdef __SWITCH__ // NX2PORT startscreen-make\n'
+    '	screen->CompileNextShader();   // the start screen draws with the first material shader\n'
+    '	nxStartPos = 0;\n	nxStartMax = 12 + max(screen->GetShaderCount(), 0);\n'
+    '	nxStartScreen = GetGameStartScreen(nxStartMax);\n'
+    '	if (nxStartScreen) nxStartScreen->Render(true);\n'
+    '#endif\n'
+    '	TexMan.AddTextures([]() {}, [](BuildInfo&) {});\n', 'NX2PORT startscreen-make')
+s_ = rd(gc)
+if 'NX2PORT startscreen-steps' not in s_:
+    o = nl('	StartWindow->Progress();\n', s_)
+    n = s_.count(o)
+    if n < 8: print('FAILED', gc, 'NX2PORT startscreen-steps (%d matches)' % n); ok = False
+    else:
+        s_ = s_.replace(o, nl('	StartWindow->Progress();\n#ifdef __SWITCH__ // NX2PORT startscreen-steps\n	NX_StartScreenStep();\n#endif\n', s_))
+        wr(gc, s_); print('ok', gc, 'NX2PORT startscreen-steps (%d)' % n)
+rep(gc, '	while (!screen->CompileNextShader())\n	{\n		// here we can do some visual updates later\n	}\n',
+    '	while (!screen->CompileNextShader())\n	{\n'
+    '#ifdef __SWITCH__ // NX2PORT startscreen-shaders\n		NX_StartScreenStep();\n#endif\n	}\n', 'NX2PORT startscreen-shaders')
+rep(gc, '	setVideoMode();\n\n	LoadVoxelModels();\n',
+    '	setVideoMode();\n#ifdef __SWITCH__ // NX2PORT startscreen-end\n	NX_StartScreenStep();\n#endif\n\n	LoadVoxelModels();\n'
+    '#ifdef __SWITCH__\n	NX_StartScreenEnd();\n#endif\n', 'NX2PORT startscreen-end')
+# The bar in the launcher's ember colour (upstream: a dark red that is hard to see on our background).
+rep('source/common/startscreen/startscreen_generic.cpp', '		RgbQuad bcolor = { 2, 25, 87, 255 }; // todo: make configurable\n',
+    '#ifdef __SWITCH__ // NX2PORT startscreen-colour (RgbQuad is blue, green, red)\n'
+    '		RgbQuad bcolor = { 40, 110, 230, 255 };\n#else\n'
+    '		RgbQuad bcolor = { 2, 25, 87, 255 }; // todo: make configurable\n#endif\n', 'NX2PORT startscreen-colour')
+
 # Rumble: Raze has no rumble API. Damage shows as a red flash drawn by DrawFullscreenBlends every frame; nx_input.cpp
 # turns a sudden rise of its red part into a short rumble.
 rep('source/core/palette.cpp', 'void DrawFullscreenBlends()\n{\n',
