@@ -156,6 +156,77 @@ rep('common/defaults.h', "#elif XASH_NSWITCH\n\t#define DEFAULT_TOUCH_ENABLE \"1
     "#elif XASH_NSWITCH\n\t#define DEFAULT_TOUCH_ENABLE \"1\"\n\t#define DEFAULT_M_IGNORE     \"1\"\n\t#define DEFAULT_MODE_WIDTH   1280\n\t#define DEFAULT_MODE_HEIGHT  720\n",
     'NX2PORT defaults')
 
+# ---------------------------------------------------------------- loading screen with a bar
+# As oUnZeDoom shows its start screen: while a map loads, the "loading" plaque (over the levelshot when there is one,
+# else over black) and a bar under it, in Half-Life's HUD orange (engine/client/ounze_loadbar.h, zlib, the progress
+# model every oUnZe engine shares). CL_PrecacheResources reports the world and then each resource (real counts) and
+# redraws that frame at most 15 times a second, through the frozen screen of the loading plaque too. Background
+# maps behind the main menu show no bar.
+CS = 'engine/client/cl_scrn.c'
+rep(CS, '/*\n================\nSCR_DrawPlaque\n================\n*/\nstatic qboolean SCR_DrawPlaque( void )\n{\n'
+    '\tif(( cl_allow_levelshots.value && !cls.changelevel ) || cl.background )\n\t{\n'
+    '\t\tint levelshot = ref.dllFuncs.GL_LoadTexture( cl_levelshot_name.string, NULL, 0, TF_IMAGE );\n'
+    '\t\tref.dllFuncs.GL_SetRenderMode( kRenderNormal );\n'
+    '\t\tref.dllFuncs.R_DrawStretchPic( 0, 0, refState.width, refState.height, 0, 0, 1, 1, levelshot );\n'
+    '\t\tif( !cl.background ) CL_DrawHUD( CL_LOADING );\n\n\t\treturn true;\n\t}\n\n\treturn false;\n}\n',
+    '#if XASH_NSWITCH // OUNZE loadbar\n#include "ounze_loadbar.h"\nstatic ounze_loadbar scr_loadbar;\n\n'
+    'static void SCR_LoadBarFill( void *ctx, int role, int x, int y, int w, int h )\n{\n'
+    '\t// Half-Life\'s HUD orange\n'
+    '\tstatic const byte colors[4][3] = { { 150, 100, 30 }, { 18, 18, 18 }, { 255, 160, 0 }, { 255, 208, 112 } };\n'
+    '\t(void)ctx;\n'
+    '\tref.dllFuncs.FillRGBA( kRenderTransTexture, x, y, w, h, colors[role][0], colors[role][1], colors[role][2], 255 );\n}\n\n'
+    'static void SCR_DrawLoadBar( void )\n{\n\tint x, y, w, h;\n\n'
+    '\tounze_loadbar_begin( &scr_loadbar, Platform_DoubleTime( ));\n'
+    '\tounze_loadbar_rect( refState.width, refState.height, &x, &y, &w, &h );\n'
+    '\tounze_loadbar_draw( &scr_loadbar, Platform_DoubleTime( ), SCR_LoadBarFill, NULL, x, y, w, h );\n}\n\n'
+    '/*\n================\nSCR_LoadingProgress\n\nmore work known / work done while a map loads; redraws the loading screen now and then\n================\n*/\n'
+    'void SCR_LoadingProgress( int units_add, int units_done )\n{\n\tfloat saved;\n\n'
+    '\tounze_loadbar_begin( &scr_loadbar, Platform_DoubleTime( ));\n'
+    '\tounze_loadbar_add( &scr_loadbar, units_add );\n\tounze_loadbar_step( &scr_loadbar, units_done );\n'
+    '\tif( cl.background || cls.state < ca_connecting || cls.state > ca_validate )\n\t\treturn;\n'
+    '\tif( !ounze_loadbar_due( &scr_loadbar, Platform_DoubleTime( )))\n\t\treturn;\n'
+    '\tsaved = cls.disable_screen;\n\tcls.disable_screen = 0.0f;\n'
+    '\tSCR_UpdateScreen();\n'
+    '\tcls.disable_screen = saved;\n}\n#endif\n\n'
+    '/*\n================\nSCR_DrawPlaque\n================\n*/\nstatic qboolean SCR_DrawPlaque( void )\n{\n'
+    '\tif(( cl_allow_levelshots.value && !cls.changelevel ) || cl.background )\n\t{\n'
+    '\t\tint levelshot = ref.dllFuncs.GL_LoadTexture( cl_levelshot_name.string, NULL, 0, TF_IMAGE );\n'
+    '\t\tref.dllFuncs.GL_SetRenderMode( kRenderNormal );\n'
+    '\t\tref.dllFuncs.R_DrawStretchPic( 0, 0, refState.width, refState.height, 0, 0, 1, 1, levelshot );\n'
+    '\t\tif( !cl.background ) CL_DrawHUD( CL_LOADING );\n'
+    '#if XASH_NSWITCH // OUNZE loadbar\n\t\tif( !cl.background ) SCR_DrawLoadBar();\n#endif\n\n\t\treturn true;\n\t}\n\n'
+    '#if XASH_NSWITCH // OUNZE loadbar: no levelshot, a black screen with the plaque and the bar\n'
+    '\tif( !cl.background )\n\t{\n'
+    '\t\tref.dllFuncs.FillRGBA( kRenderTransTexture, 0, 0, refState.width, refState.height, 0, 0, 0, 255 );\n'
+    '\t\tCL_DrawHUD( CL_LOADING );\n\t\tSCR_DrawLoadBar();\n\t\treturn true;\n\t}\n#endif\n\n'
+    '\treturn false;\n}\n', 'OUNZE loadbar')
+rep(CS, 'void SCR_BeginLoadingPlaque( qboolean is_background )\n{\n',
+    'void SCR_BeginLoadingPlaque( qboolean is_background )\n{\n'
+    '#if XASH_NSWITCH // OUNZE loadbar-begin: each load starts its own bar\n'
+    '\tounze_loadbar_end( &scr_loadbar );\n\tif( !is_background )\n\t\tounze_loadbar_begin( &scr_loadbar, Platform_DoubleTime( ));\n#endif\n',
+    'OUNZE loadbar-begin')
+rep(CS, 'void SCR_EndLoadingPlaque( void )\n{\n',
+    'void SCR_EndLoadingPlaque( void )\n{\n#if XASH_NSWITCH // OUNZE loadbar-end\n\tounze_loadbar_end( &scr_loadbar );\n#endif\n',
+    'OUNZE loadbar-end')
+rep('engine/client/client.h', 'void SCR_EndLoadingPlaque( void );\n',
+    'void SCR_EndLoadingPlaque( void );\n#if XASH_NSWITCH // OUNZE loadbar-h\nvoid SCR_LoadingProgress( int units_add, int units_done );\n#endif\n',
+    'OUNZE loadbar-h')
+CM = 'engine/client/cl_main.c'
+rep(CM, '\t\tcl.models[pRes->nIndex] = Mod_LoadWorld( pRes->szFileName, true );\n',
+    '#if XASH_NSWITCH // OUNZE loadbar-world\n\t\tSCR_LoadingProgress( 0, 0 );\n#endif\n'
+    '\t\tcl.models[pRes->nIndex] = Mod_LoadWorld( pRes->szFileName, true );\n'
+    '#if XASH_NSWITCH\n\t\tSCR_LoadingProgress( 0, 0 );\n#endif\n', 'OUNZE loadbar-world')
+rep(CM, '\tif( cls.state != ca_active )\n\t\tS_BeginRegistration();\n\n\t// precache all the remaining resources where order is doesn\'t matter\n',
+    '\tif( cls.state != ca_active )\n\t\tS_BeginRegistration();\n\n'
+    '#if XASH_NSWITCH // OUNZE loadbar-count: the work ahead\n\t{\n\t\tint n = 0;\n\n'
+    '\t\tfor( pRes = cl.resourcesonhand.pNext; pRes && pRes != &cl.resourcesonhand; pRes = pRes->pNext )\n'
+    '\t\t\tif( !FBitSet( pRes->ucFlags, RES_PRECACHED ))\n\t\t\t\tn++;\n'
+    '\t\tSCR_LoadingProgress( n, 0 );\n\t}\n#endif\n\n'
+    '\t// precache all the remaining resources where order is doesn\'t matter\n', 'OUNZE loadbar-count')
+rep(CM, '\t\tdefault:\n\t\t\tbreak;\n\t\t}\n\n\t\tSetBits( pRes->ucFlags, RES_PRECACHED );\n\t}\n',
+    '\t\tdefault:\n\t\t\tbreak;\n\t\t}\n\n\t\tSetBits( pRes->ucFlags, RES_PRECACHED );\n'
+    '#if XASH_NSWITCH // OUNZE loadbar-step\n\t\tSCR_LoadingProgress( 0, 1 );\n#endif\n\t}\n', 'OUNZE loadbar-step')
+
 # ---------------------------------------------------------------- overlay files (copied whole)
 for dirpath, _, files in os.walk(OVERLAY):
     for f in files:
