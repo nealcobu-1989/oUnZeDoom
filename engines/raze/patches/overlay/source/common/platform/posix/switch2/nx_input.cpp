@@ -411,6 +411,9 @@ void I_StartFrame()
 
 void I_StartupJoysticks()
 {
+	// Raze ships use_joystick off (it expects a mouse and keyboard). On the console the controller is the only input,
+	// so it is always on, also when an earlier run saved it as false in raze.ini.
+	use_joystick = true;
 	nxhal_input_init();
 	if (!Pad) Pad = new NXJoystick();
 }
