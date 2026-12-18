@@ -11,6 +11,7 @@ what was relicensed, what was left out and why.
 | Start-up, folders, logs, crash report, watchdog, exit path, thread tracker, controllers, window | `ounze/ounze.h` | `libounze.a` |
 | Framebuffer UI (text with the console's fonts, rectangles, images, button badges) | `ounze/ounze_ui.h` | `libounze.a` |
 | Translations (11 languages) | `ounze/ounze_i18n.h` | `libounze.a` |
+| Loading bar: progress model and drawing through the engine's own 2D calls (header only) | `ounze/ounze_loadbar.h` | - |
 | Generic launcher (RECENT, PLAY + mods, OTHER GAMES, OPTIONS, file browser) | `ounze/ounze_launcher.h` | `libounze.a` |
 | "Other games" registry (`sdmc:/switch/ounze/registry.txt`) | `ounze/ounze_registry.h` | `libounze.a` |
 | dlopen/dlsym over game modules linked into the program | `ounze/ounze_dl.h` | `libounze.a` |
@@ -126,6 +127,8 @@ covered), `ounze_ui_begin`/`_end` per frame, `ounze_ui_clear`, `_rect`, `_frame`
 `_text_width`, `_fit_size`, `_ellipsize`, `_wrap` (word wrap, CJK aware), `_button` (a drawn A/B/X/Y/L/R/ZL/ZR/+/-
 badge), `_image_load` (PNG/JPEG), `_blit`, `ounze_ui_set_language`, `ounze_ui_shutdown` (before Vulkan/EGL takes the
 window). 1920x1080 RGBA.
+
+**ounze_loadbar.h** - header only, no platform code (engines carry a copy): `ounze_loadbar_begin/end`, `_add(units)` (work known), `_step(units)` (work done), `_due(now)` (at most 15 loading frames a second), `_fraction`, `_rect(w, h)` (half the width, low in the middle, as oUnZeDoom's start screen) and `_draw` / `_paint` through a rectangle callback with four roles (frame, trough, fill, shine). Without units the bar creeps on with time and slows down; it never goes back during one load. Used by Quake, Quake II (both), Hexen II and Half-Life.
 
 **ounze_i18n.h** - see "Translate your own strings" above; `ounze_i18n_set/choice/lang/console/tag/name/code/
 from_code`; C++: `ounze::T`, `ounze::F`, `ounze::N`.
