@@ -156,6 +156,83 @@ rep('Quake/input/sdl2.c',
     '		if (NX_GyroRead (sample))\n			IN_GyroSample (sample);\n	}\n#endif\n}\n\nstatic int SDLCALL IN_FilterMouseEvents',
     'NXPORT gyro-poll')
 
+# ---------------------------------------------------------------- 5b. loading bar (as oUnZeDoom's start screen)
+# A bar under the start-up splash and under the "loading" plaque, drawn with Draw_Fill (platform/nx/ounze_loadbar.h,
+# zlib, the progress model every oUnZe engine shares). During a map load vkQuake freezes the screen on the plaque;
+# SCR_LoadingProgress() redraws that loading frame at most 15 times a second from the loading steps (each model
+# loaded, the BSP's lumps, each client model and sound precache), so the bar moves while the map loads. Nothing else
+# changes: the frame is the same plaque frame SCR_BeginLoadingPlaque draws. Not tied to the console: could go upstream.
+rep('Quake/renderer/screen.h', 'void SCR_EndLoadingPlaque (void);\n',
+    'void SCR_EndLoadingPlaque (void);\n'
+    'void SCR_LoadingProgress (int units_add, int units_done); // NXPORT loadbar-h: more work known / work done; redraws the plaque\n',
+    'NXPORT loadbar-h')
+rep('Quake/renderer/screen.c', '/*\n=============\nSCR_DrawLoadingPic\n=============\n*/\n',
+    '/* NXPORT loadbar: the loading bar (see platform/nx/ounze_loadbar.h) */\n'
+    '#include "platform/nx/ounze_loadbar.h"\n'
+    'static ounze_loadbar scr_loadbar;\n'
+    'static int			 scr_loadbar_colors[4] = {-1, -1, -1, -1};\n\n'
+    'static int SCR_NearestPaletteColor (int r, int g, int b)\n{\n'
+    '	int best = 0, bestd = 1 << 30;\n	for (int i = 0; i < 256; i++)\n	{\n'
+    '		const byte *p = (const byte *)&d_8to24table[i];\n'
+    '		const int	dr = p[0] - r, dg = p[1] - g, db = p[2] - b, d = dr * dr * 3 + dg * dg * 4 + db * db * 2;\n'
+    '		if (d < bestd)\n		{\n			bestd = d;\n			best = i;\n		}\n	}\n	return best;\n}\n\n'
+    'static void SCR_LoadBarFill (void *ctx, int role, int x, int y, int w, int h)\n{\n'
+    '	Draw_Fill ((cb_context_t *)ctx, x, y, w, h, scr_loadbar_colors[role], 1.0f);\n}\n\n'
+    'static void SCR_DrawLoadBar (cb_context_t *cbx)\n{\n'
+    '	int x, y, w, h;\n'
+    '	if (scr_loadbar_colors[0] < 0)\n	{\n'
+    '		// Quake\'s browns and golds, as near as the palette has them\n'
+    '		scr_loadbar_colors[OUNZE_LOADBAR_FRAME] = SCR_NearestPaletteColor (139, 107, 63);\n'
+    '		scr_loadbar_colors[OUNZE_LOADBAR_TROUGH] = SCR_NearestPaletteColor (19, 15, 11);\n'
+    '		scr_loadbar_colors[OUNZE_LOADBAR_FILL] = SCR_NearestPaletteColor (227, 139, 43);\n'
+    '		scr_loadbar_colors[OUNZE_LOADBAR_SHINE] = SCR_NearestPaletteColor (255, 211, 123);\n	}\n'
+    '	ounze_loadbar_begin (&scr_loadbar, Sys_DoubleTime ()); // a start-up splash begins it here\n'
+    '	GL_SetCanvas (cbx, CANVAS_DEFAULT);\n'
+    '	ounze_loadbar_rect (glwidth, glheight, &x, &y, &w, &h);\n'
+    '	ounze_loadbar_draw (&scr_loadbar, Sys_DoubleTime (), SCR_LoadBarFill, cbx, x, y, w, h);\n}\n\n'
+    'void SCR_LoadingProgress (int units_add, int units_done)\n{\n'
+    '	double t;\n'
+    '	if (Tasks_IsWorker () || !scr_loadbar.active)\n		return;\n'
+    '	ounze_loadbar_add (&scr_loadbar, units_add);\n	ounze_loadbar_step (&scr_loadbar, units_done);\n'
+    '	if (!scr_disabled_for_loading || in_update_screen || !ounze_loadbar_due (&scr_loadbar, Sys_DoubleTime ()))\n		return;\n'
+    '	// the plaque frame again, with the bar further on; the screen stays frozen for everything else\n'
+    '	t = scr_disabled_time;\n	scr_disabled_for_loading = false;\n	scr_drawloading = true;\n'
+    '	SCR_UpdateScreen (false);\n'
+    '	scr_drawloading = false;\n	scr_disabled_for_loading = true;\n	scr_disabled_time = t;\n}\n\n'
+    '/*\n=============\nSCR_DrawLoadingPic\n=============\n*/\n', 'NXPORT loadbar')
+rep('Quake/renderer/screen.c',
+    '	if (startup && COM_GetGameNames (false)[0] == 0)\n		SCR_DrawStartupSplashPic (cbx);\n	else\n		SCR_DrawLoadingPic (cbx);\n',
+    '	if (startup && COM_GetGameNames (false)[0] == 0)\n		SCR_DrawStartupSplashPic (cbx);\n	else\n		SCR_DrawLoadingPic (cbx);\n'
+    '	SCR_DrawLoadBar (cbx); // NXPORT loadbar-draw\n', 'NXPORT loadbar-draw')
+rep('Quake/renderer/screen.c',
+    '	scr_drawloading = true;\n	SCR_UpdateScreen (false);\n	scr_drawloading = false;\n	scr_con_current = 0;\n',
+    '	ounze_loadbar_end (&scr_loadbar); // NXPORT loadbar-begin: each load starts its own bar\n'
+    '	ounze_loadbar_begin (&scr_loadbar, Sys_DoubleTime ());\n'
+    '	scr_drawloading = true;\n	SCR_UpdateScreen (false);\n	scr_drawloading = false;\n	scr_con_current = 0;\n',
+    'NXPORT loadbar-begin')
+rep('Quake/renderer/screen.c', 'void SCR_EndLoadingPlaque (void)\n{\n	scr_disabled_for_loading = false;\n',
+    'void SCR_EndLoadingPlaque (void)\n{\n	ounze_loadbar_end (&scr_loadbar); // NXPORT loadbar-end\n	scr_disabled_for_loading = false;\n',
+    'NXPORT loadbar-end')
+rep('Quake/renderer/screen.c', 'void SCR_EndStartupLoadingPlaque (void)\n{\n	scr_drawstartuploading = false;\n',
+    'void SCR_EndStartupLoadingPlaque (void)\n{\n	if (!scr_disabled_for_loading) // NXPORT loadbar-endstartup\n		ounze_loadbar_end (&scr_loadbar);\n'
+    '	scr_drawstartuploading = false;\n', 'NXPORT loadbar-endstartup')
+# Steps: every model loaded from disk (the server loads the map and its precaches), the BSP's lumps, then the client's
+# precache lists (known in advance: real progress) and the new map's set-up.
+rep('Quake/model/model.c', '	Mem_Free (buf);\n	return mod;\n}\n',
+    '	Mem_Free (buf);\n	SCR_LoadingProgress (0, 0); // NXPORT loadbar-model\n	return mod;\n}\n', 'NXPORT loadbar-model')
+rep('Quake/model/bsp.c', '	Mod_LoadTextures (mod, mod_base, &header->lumps[LUMP_TEXTURES]);\n',
+    '	Mod_LoadTextures (mod, mod_base, &header->lumps[LUMP_TEXTURES]);\n	SCR_LoadingProgress (0, 0); // NXPORT loadbar-bsp\n',
+    'NXPORT loadbar-bsp')
+rep('Quake/client/parse.c',
+    '	for (i = 1; i < nummodels; i++)\n	{\n		cl.model_precache[i] = Mod_ForName (model_precache[i], false);\n',
+    '	SCR_LoadingProgress ((nummodels - 1) + (numsounds - 1), 0); // NXPORT loadbar-precache\n'
+    '	for (i = 1; i < nummodels; i++)\n	{\n		cl.model_precache[i] = Mod_ForName (model_precache[i], false);\n'
+    '		SCR_LoadingProgress (0, 1);\n', 'NXPORT loadbar-precache')
+rep('Quake/client/parse.c',
+    '		cl.sound_precache[i] = S_PrecacheSound (sound_precache[i]);\n	}\n	S_EndPrecaching ();\n',
+    '		cl.sound_precache[i] = S_PrecacheSound (sound_precache[i]);\n		SCR_LoadingProgress (0, 1); // NXPORT loadbar-sounds\n'
+    '	}\n	S_EndPrecaching ();\n', 'NXPORT loadbar-sounds')
+
 # ---------------------------------------------------------------- 6. the port's own files
 src = os.path.join(HERE, '..', 'overlay')
 n = 0
