@@ -109,4 +109,27 @@ rep('h2patch/h2patch3.c', '#define DELTA_DIR\t"patchdat"\n',
     '#if defined(PLATFORM_SWITCH) /* NXH2 h2patch-dir */\n#define DELTA_DIR\t"romfs:/patchdat"\n#else\n'
     '#define DELTA_DIR\t"patchdat"\n#endif\n', 'NXH2 h2patch-dir')
 
+# --- Start-up screen with a bar (as oUnZeDoom's start screen), instead of the console scrolling while the engine
+# starts: the game's "loading" plaque on black and a bar under it in the colours of Hexen II's own loading bars
+# (src/ounze_loadbar.h, zlib, the progress model every oUnZe engine shares). Every console print during start-up
+# already redraws the screen, so the bar moves with it. Map loads keep Hexen II's own plaque and progress bars.
+rep('engine/h2shared/screen.c', 'static void SCR_DrawConsole (void)\n{\n',
+    '#if defined(__SWITCH__) /* NXH2 startbar */\n#include "ounze_loadbar.h"\n'
+    'static ounze_loadbar scr_startbar;\n\n'
+    'static void SCR_StartBarFill (void *ctx, int role, int x, int y, int w, int h)\n{\n'
+    '\t/* the outline and fill of Hexen II\'s own loading bars (SCR_DrawLoading) */\n'
+    '\tstatic const int colors[4] = { 136, 0, 138, 136 };\n'
+    '\t(void) ctx;\n\tDraw_Fill (x, y, w, h, colors[role]);\n}\n\n'
+    'static void SCR_DrawStartup (void)\n{\n'
+    '\tqpic_t\t*pic = Draw_CachePic ("gfx/menu/loading.lmp");\n\tint\tx, y, w, h;\n\n'
+    '\tDraw_Fill (0, 0, vid.width, vid.height, 0);\n'
+    '\tif (pic)\n\t{\n\t\ty = (vid.height - pic->height) / 2 - pic->height / 2;\n\t\tDraw_TransPic ((vid.width - pic->width) / 2, y < 0 ? 0 : y, pic);\n\t}\n'
+    '\tounze_loadbar_begin (&scr_startbar, Sys_DoubleTime ());\n'
+    '\tounze_loadbar_rect (vid.width, vid.height, &x, &y, &w, &h);\n'
+    '\tounze_loadbar_draw (&scr_startbar, Sys_DoubleTime (), SCR_StartBarFill, NULL, x, y, w, h);\n'
+    '\tscr_copyeverything = 1;\n}\n#endif\n\n'
+    'static void SCR_DrawConsole (void)\n{\n'
+    '#if defined(__SWITCH__) /* NXH2 startbar: while the engine starts, this screen and not the console */\n'
+    '\tif (!host_initialized)\n\t{\n\t\tSCR_DrawStartup ();\n\t\treturn;\n\t}\n#endif\n', 'NXH2 startbar')
+
 print('apply.py: %d change(s) made, %d already there' % (done, skipped))
