@@ -68,5 +68,102 @@ rep('src/backends/generic/misc.c',
     '#if defined(__linux) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__sun) || defined(__APPLE__) || defined(__SWITCH__) /* NXQ2 unistd */\n#include <unistd.h>',
     'NXQ2 unistd')
 
+# Loading screen with a bar (as oUnZeDoom's start screen) instead of the console that scrolls while a map loads:
+# from connecting to the first frame the screen shows the game's "loading" plaque on black and a bar under it
+# (ounze_loadbar.h, zlib, the progress model every oUnZe engine shares; Draw_Fill with the palette's nearest
+# colours). CL_PrepRefresh reports its real counts (models, images, clients) and redraws that frame at most 15 times
+# a second, the loading plaque of a level change included. developer 1 keeps the console, as upstream does.
+import shutil
+shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'nx', 'ounze_loadbar.h'),
+                os.path.join(ROOT, 'src/client/ounze_loadbar.h'))
+rep('src/client/header/screen.h', 'void\tSCR_EndLoadingPlaque(void);\n',
+    'void\tSCR_EndLoadingPlaque(void);\nvoid\tSCR_LoadingProgress(int units_add, int units_done); /* NXQ2 loadbar-h */\n', 'NXQ2 loadbar-h')
+rep('src/client/cl_screen.c', 'static int scr_draw_loading;\n',
+    'static int scr_draw_loading;\n\n'
+    '/* NXQ2 loadbar: loading screen and bar (ounze_loadbar.h) */\n'
+    '#include "ounze_loadbar.h"\n'
+    'static ounze_loadbar scr_loadbar;\n'
+    'static int scr_loadbar_colors[4] = {-1, -1, -1, -1};\n\n'
+    'static double\nSCR_LoadBarNow(void)\n{\n\treturn Sys_Milliseconds() / 1000.0;\n}\n\n'
+    'static void\nSCR_LoadBarFill(void *ctx, int role, int x, int y, int w, int h)\n{\n'
+    '\t(void)ctx;\n\tDraw_Fill(x, y, w, h, scr_loadbar_colors[role]);\n}\n\n'
+    'static int\nSCR_LoadBarNearest(const unsigned *pal, int r, int g, int b)\n{\n'
+    '\tint i, best = 0, bestd = 1 << 30;\n\n\tfor (i = 0; i < 255; i++) /* 255 is transparent */\n\t{\n'
+    '\t\tconst byte *p = (const byte *)&pal[i];\n'
+    '\t\tint dr = p[0] - r, dg = p[1] - g, db = p[2] - b, d = dr * dr * 3 + dg * dg * 4 + db * db * 2;\n\n'
+    '\t\tif (d < bestd)\n\t\t{\n\t\t\tbestd = d;\n\t\t\tbest = i;\n\t\t}\n\t}\n\treturn best;\n}\n\n'
+    'static void\nSCR_DrawLoadBar(void)\n{\n\tint x, y, w, h;\n\n'
+    '\tif (scr_loadbar_colors[0] < 0)\n\t{\n\t\tunsigned pal[256];\n\n'
+    '\t\tmemset(pal, 0, sizeof(pal));\n\t\tVID_GetPalette(NULL, pal);\n'
+    '\t\t/* Quake II\'s HUD amber on dark steel */\n'
+    '\t\tscr_loadbar_colors[OUNZE_LOADBAR_FRAME] = SCR_LoadBarNearest(pal, 123, 107, 79);\n'
+    '\t\tscr_loadbar_colors[OUNZE_LOADBAR_TROUGH] = SCR_LoadBarNearest(pal, 19, 19, 19);\n'
+    '\t\tscr_loadbar_colors[OUNZE_LOADBAR_FILL] = SCR_LoadBarNearest(pal, 231, 151, 31);\n'
+    '\t\tscr_loadbar_colors[OUNZE_LOADBAR_SHINE] = SCR_LoadBarNearest(pal, 255, 219, 115);\n\t}\n'
+    '\tounze_loadbar_begin(&scr_loadbar, SCR_LoadBarNow());\n'
+    '\tounze_loadbar_rect(viddef.width, viddef.height, &x, &y, &w, &h);\n'
+    '\tounze_loadbar_draw(&scr_loadbar, SCR_LoadBarNow(), SCR_LoadBarFill, NULL, x, y, w, h);\n}\n\n'
+    '/* From connecting to the first frame of the map: the loading screen, not the console. */\n'
+    'static qboolean\nSCR_LoadingScreenWanted(void)\n{\n'
+    '\tif (developer->value || cl.cinematictime > 0)\n\t{\n\t\treturn false;\n\t}\n'
+    '\treturn cls.state == ca_connecting || cls.state == ca_connected;\n}\n\n'
+    'void\nSCR_LoadingProgress(int units_add, int units_done)\n{\n'
+    '\tfloat saved;\n\n'
+    '\tounze_loadbar_begin(&scr_loadbar, SCR_LoadBarNow());\n'
+    '\tounze_loadbar_add(&scr_loadbar, units_add);\n\tounze_loadbar_step(&scr_loadbar, units_done);\n'
+    '\tif (!scr_initialized || !ounze_loadbar_due(&scr_loadbar, SCR_LoadBarNow()))\n\t{\n\t\treturn;\n\t}\n'
+    '\tif (!SCR_LoadingScreenWanted() && !cls.disable_screen)\n\t{\n\t\treturn;\n\t}\n'
+    '\t/* one loading frame, through the plaque too (the screen stays frozen for everything else) */\n'
+    '\tsaved = cls.disable_screen;\n\tcls.disable_screen = 0;\n'
+    '\tif (saved)\n\t{\n\t\tscr_draw_loading = 1;\n\t}\n'
+    '\tSCR_UpdateScreen();\n'
+    '\tscr_draw_loading = false;\n\tcls.disable_screen = saved;\n}\n', 'NXQ2 loadbar')
+rep('src/client/cl_screen.c',
+    '\tDraw_GetPicSize(&w, &h, "loading");\n\tDraw_PicScaledAltText((viddef.width - w * scale) / 2, (viddef.height - h * scale) / 2,\n'
+    '\t\t"loading", scale, "loading");\n}\n',
+    '\tDraw_GetPicSize(&w, &h, "loading");\n\tDraw_PicScaledAltText((viddef.width - w * scale) / 2, (viddef.height - h * scale) / 2,\n'
+    '\t\t"loading", scale, "loading");\n\tSCR_DrawLoadBar(); /* NXQ2 loadbar-plaque */\n}\n', 'NXQ2 loadbar-plaque')
+rep('src/client/cl_screen.c',
+    '\t\t\tDraw_GetPicSize(&w, &h, "loading");\n\t\t\tDraw_PicScaledAltText((viddef.width - w * scale) / 2, (viddef.height - h * scale) / 2,\n'
+    '\t\t\t\t"loading", scale, "loading");\n\t\t}\n\n'
+    '\t\t/* if a cinematic is supposed to be running,\n',
+    '\t\t\tDraw_GetPicSize(&w, &h, "loading");\n\t\t\tDraw_PicScaledAltText((viddef.width - w * scale) / 2, (viddef.height - h * scale) / 2,\n'
+    '\t\t\t\t"loading", scale, "loading");\n\t\t\tSCR_DrawLoadBar(); /* NXQ2 loadbar-screen */\n\t\t}\n\n'
+    '\t\telse if (SCR_LoadingScreenWanted())\n\t\t{\n'
+    '\t\t\tint w, h;\n\n'
+    '\t\t\tR_EndWorldRenderpass();\n'
+    '\t\t\tif (cl.cinematicpalette_active)\n\t\t\t{\n\t\t\t\tR_SetPalette(NULL);\n\t\t\t\tcl.cinematicpalette_active = false;\n\t\t\t}\n'
+    '\t\t\tDraw_Fill(0, 0, viddef.width, viddef.height, 0);\n'
+    '\t\t\tDraw_GetPicSize(&w, &h, "loading");\n'
+    '\t\t\tDraw_PicScaledAltText((viddef.width - w * scale) / 2, (viddef.height - h * scale) / 2,\n'
+    '\t\t\t\t"loading", scale, "loading");\n'
+    '\t\t\tSCR_DrawLoadBar();\n'
+    '\t\t\tM_Draw();\n\t\t}\n\n'
+    '\t\t/* if a cinematic is supposed to be running,\n', 'NXQ2 loadbar-screen')
+rep('src/client/cl_screen.c',
+    '\t\t\t/* do 3D refresh drawing, and then update the screen */\n\t\t\tSCR_CalcVrect();\n',
+    '\t\t\tounze_loadbar_end(&scr_loadbar); /* NXQ2 loadbar-end: in the game (or its menus) */\n'
+    '\t\t\t/* do 3D refresh drawing, and then update the screen */\n\t\t\tSCR_CalcVrect();\n', 'NXQ2 loadbar-end')
+# CL_PrepRefresh: the map, then each model, image and client skin.
+rep('src/client/cl_view.c', '\tCL_PrintInSameLine("\\nMap is loading...");\n\tR_BeginRegistration(mapname);\n',
+    '\tCL_PrintInSameLine("\\nMap is loading...");\n\tSCR_LoadingProgress(0, 0); /* NXQ2 loadbar-map */\n'
+    '\tR_BeginRegistration(mapname);\n\tSCR_LoadingProgress(0, 0);\n', 'NXQ2 loadbar-map')
+rep('src/client/cl_view.c', '\tCL_PrintInSameLine("Models");\n\tSCR_UpdateScreen();\n',
+    '\tCL_PrintInSameLine("Models");\n\tSCR_UpdateScreen();\n'
+    '\t{ /* NXQ2 loadbar-count: the work ahead */\n\t\tint n = 0;\n\n'
+    '\t\tfor (i = 1; i < MAX_MODELS && cl.configstrings[CS_MODELS + i][0]; i++)\n\t\t{\n\t\t\tn++;\n\t\t}\n'
+    '\t\tfor (i = 1; i < MAX_IMAGES && cl.configstrings[CS_IMAGES + i][0]; i++)\n\t\t{\n\t\t\tn++;\n\t\t}\n'
+    '\t\tfor (i = 0; i < MAX_CLIENTS; i++)\n\t\t{\n\t\t\tif (cl.configstrings[CS_PLAYERSKINS + i][0])\n\t\t\t{\n\t\t\t\tn++;\n\t\t\t}\n\t\t}\n'
+    '\t\tSCR_LoadingProgress(n, 0);\n\t}\n', 'NXQ2 loadbar-count')
+rep('src/client/cl_view.c',
+    '\t\t\tcl.model_clip[i] = (*name == \'*\') ?\n\t\t\t\tCM_InlineModel(name) :\n\t\t\t\tNULL;\n\t\t}\n',
+    '\t\t\tcl.model_clip[i] = (*name == \'*\') ?\n\t\t\t\tCM_InlineModel(name) :\n\t\t\t\tNULL;\n\t\t}\n'
+    '\t\tSCR_LoadingProgress(0, 1); /* NXQ2 loadbar-models */\n', 'NXQ2 loadbar-models')
+rep('src/client/cl_view.c', '\t\tcl.image_precache[i] = Draw_FindPic(cl.configstrings[CS_IMAGES + i]);\n',
+    '\t\tcl.image_precache[i] = Draw_FindPic(cl.configstrings[CS_IMAGES + i]);\n\t\tSCR_LoadingProgress(0, 1); /* NXQ2 loadbar-images */\n',
+    'NXQ2 loadbar-images')
+rep('src/client/cl_view.c', '\t\t\tCL_ParseClientinfo(i);\n\t\t}\n',
+    '\t\t\tCL_ParseClientinfo(i);\n\t\t\tSCR_LoadingProgress(0, 1); /* NXQ2 loadbar-clients */\n\t\t}\n', 'NXQ2 loadbar-clients')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

@@ -102,5 +102,85 @@ rep('src/common/files.c',
     '    // skip leading slash(es)\n    for (; *ofs == \'/\'; ofs++)\n',
     'NXQ2 sdmc-path')
 
+# Loading screen with a bar (as oUnZeDoom's start screen) instead of the half-screen console that scrolls while a
+# map loads: from connecting to the first frame, the game's "loading" plaque on black with a bar under it
+# (ounze_loadbar.h, zlib, the progress model every oUnZe engine shares). CL_PrepRefresh reports its real counts
+# (models, images, client skins) and redraws that frame at most 15 times a second, through the plaque of a level
+# change too. developer 1 keeps the console, as upstream does for the plaque.
+import shutil
+shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nx', 'ounze_loadbar.h'),
+                os.path.join(ROOT, 'src/client/ounze_loadbar.h'))
+rep('src/client/client.h', 'void    SCR_EndLoadingPlaque(void);\n',
+    'void    SCR_EndLoadingPlaque(void);\nvoid    SCR_LoadingProgress(int units_add, int units_done); // NXQ2 loadbar-h\n', 'NXQ2 loadbar-h')
+rep('src/client/screen.c', 'static void SCR_DrawLoading(void)\n{\n',
+    '// NXQ2 loadbar: loading screen and bar (ounze_loadbar.h)\n'
+    '#include "ounze_loadbar.h"\n'
+    'static ounze_loadbar scr_loadbar;\n\n'
+    'static double SCR_LoadBarNow(void)\n{\n    return Sys_Milliseconds() / 1000.0;\n}\n\n'
+    'static void SCR_LoadBarFill(void *ctx, int role, int x, int y, int w, int h)\n{\n'
+    '    // Quake II\'s HUD amber on dark steel\n'
+    '    static const uint32_t colors[4] = {\n'
+    '        MakeColor(123, 107, 79, 255), MakeColor(19, 19, 19, 255),\n'
+    '        MakeColor(231, 151, 31, 255), MakeColor(255, 219, 115, 255)\n    };\n'
+    '    (void)ctx;\n    R_DrawFill32(x, y, w, h, colors[role]);\n}\n\n'
+    'static void SCR_DrawLoadBar(void)\n{\n    int x, y, w, h;\n\n'
+    '    R_SetScale(1.0f);\n'
+    '    ounze_loadbar_begin(&scr_loadbar, SCR_LoadBarNow());\n'
+    '    ounze_loadbar_rect(r_config.width, r_config.height, &x, &y, &w, &h);\n'
+    '    ounze_loadbar_draw(&scr_loadbar, SCR_LoadBarNow(), SCR_LoadBarFill, NULL, x, y, w, h);\n}\n\n'
+    '// From connecting to the first frame of the map: the loading screen, not the console.\n'
+    'static bool SCR_LoadingScreenWanted(void)\n{\n'
+    '#if USE_DEBUG\n    if (developer->integer)\n        return false;\n#endif\n'
+    '    return cls.state >= ca_challenging && cls.state < ca_active;\n}\n\n'
+    'static void SCR_DrawLoadingScreen(void)\n{\n    int x, y, w, h;\n\n'
+    '    R_DrawFill8(0, 0, r_config.width, r_config.height, 0);\n'
+    '    R_SetScale(scr.hud_scale);\n'
+    '    R_GetPicSize(&w, &h, scr.loading_pic);\n'
+    '    x = (r_config.width * scr.hud_scale - w) / 2;\n'
+    '    y = (r_config.height * scr.hud_scale - h) / 2;\n'
+    '    R_DrawPic(x, y, scr.loading_pic);\n'
+    '    R_SetScale(1.0f);\n'
+    '    SCR_DrawLoadBar();\n}\n\n'
+    'void SCR_LoadingProgress(int units_add, int units_done)\n{\n'
+    '    unsigned saved;\n\n'
+    '    ounze_loadbar_begin(&scr_loadbar, SCR_LoadBarNow());\n'
+    '    ounze_loadbar_add(&scr_loadbar, units_add);\n    ounze_loadbar_step(&scr_loadbar, units_done);\n'
+    '    if (!scr.initialized || !ounze_loadbar_due(&scr_loadbar, SCR_LoadBarNow()))\n        return;\n'
+    '    if (!SCR_LoadingScreenWanted() && !cls.disable_screen)\n        return;\n'
+    '    // one loading frame, through the plaque too (the screen stays frozen for everything else)\n'
+    '    saved = cls.disable_screen;\n    cls.disable_screen = 0;\n'
+    '    if (saved)\n        scr.draw_loading = true;\n'
+    '    SCR_UpdateScreen();\n'
+    '    scr.draw_loading = false;\n    cls.disable_screen = saved;\n}\n\n'
+    'static void SCR_DrawLoading(void)\n{\n', 'NXQ2 loadbar')
+rep('src/client/screen.c', '    R_DrawPic(x, y, scr.loading_pic);\n\n    R_SetScale(1.0f);\n}\n',
+    '    R_DrawPic(x, y, scr.loading_pic);\n\n    R_SetScale(1.0f);\n    SCR_DrawLoadBar(); // NXQ2 loadbar-plaque\n}\n',
+    'NXQ2 loadbar-plaque')
+rep('src/client/screen.c', '    R_BeginFrame();\n\n    // do 3D refresh drawing\n    SCR_DrawActive();\n',
+    '    R_BeginFrame();\n\n'
+    '    if (SCR_LoadingScreenWanted()) { // NXQ2 loadbar-screen\n'
+    '        SCR_DrawLoadingScreen();\n        UI_Draw(cls.realtime);\n        R_EndFrame();\n        recursive--;\n        return;\n    }\n'
+    '    if ((cls.state == ca_active && !scr.draw_loading) || cls.state <= ca_disconnected)\n'
+    '        ounze_loadbar_end(&scr_loadbar);\n\n'
+    '    // do 3D refresh drawing\n    SCR_DrawActive();\n', 'NXQ2 loadbar-screen')
+# CL_PrepRefresh: the map, then each model, image and client skin.
+rep('src/client/precache.c', '    // register models, pics, and skins\n    R_BeginRegistration(cl.mapname);\n',
+    '    // register models, pics, and skins\n    SCR_LoadingProgress(0, 0); // NXQ2 loadbar-map\n'
+    '    R_BeginRegistration(cl.mapname);\n'
+    '    {\n        int n = 0;\n'
+    '        for (i = 2; i < cl.csr.max_models && cl.configstrings[cl.csr.models + i][0]; i++)\n            n++;\n'
+    '        for (i = 1; i < cl.csr.max_images && cl.configstrings[cl.csr.images + i][0]; i++)\n            n++;\n'
+    '        for (i = 0; i < MAX_CLIENTS; i++)\n            if (cl.configstrings[cl.csr.playerskins + i][0])\n                n++;\n'
+    '        SCR_LoadingProgress(n, 0);\n    }\n', 'NXQ2 loadbar-map')
+rep('src/client/precache.c', '        cl.model_draw[i] = R_RegisterModel(name);\n',
+    '        cl.model_draw[i] = R_RegisterModel(name);\n        SCR_LoadingProgress(0, 1); // NXQ2 loadbar-models\n',
+    'NXQ2 loadbar-models')
+rep('src/client/precache.c', '        cl.image_precache[i] = CL_RegisterImage(name);\n',
+    '        cl.image_precache[i] = CL_RegisterImage(name);\n        SCR_LoadingProgress(0, 1); // NXQ2 loadbar-images\n',
+    'NXQ2 loadbar-images')
+rep('src/client/precache.c', '        CL_LoadClientinfo(&cl.clientinfo[i], name);\n',
+    '        CL_LoadClientinfo(&cl.clientinfo[i], name);\n        SCR_LoadingProgress(0, 1); // NXQ2 loadbar-clients\n',
+    'NXQ2 loadbar-clients')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
