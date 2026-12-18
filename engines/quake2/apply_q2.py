@@ -146,7 +146,7 @@ rep('src/client/screen.c', 'static void SCR_DrawLoading(void)\n{\n',
     '    ounze_loadbar_begin(&scr_loadbar, SCR_LoadBarNow());\n'
     '    ounze_loadbar_add(&scr_loadbar, units_add);\n    ounze_loadbar_step(&scr_loadbar, units_done);\n'
     '    if (!scr.initialized || !ounze_loadbar_due(&scr_loadbar, SCR_LoadBarNow()))\n        return;\n'
-    '    if (!SCR_LoadingScreenWanted() && !cls.disable_screen)\n        return;\n'
+    '    if (!SCR_LoadingScreenWanted()) // never a world view from here: it may be half loaded\n        return;\n'
     '    // one loading frame, through the plaque too (the screen stays frozen for everything else)\n'
     '    saved = cls.disable_screen;\n    cls.disable_screen = 0;\n'
     '    if (saved)\n        scr.draw_loading = true;\n'

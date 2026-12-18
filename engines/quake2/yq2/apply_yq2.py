@@ -112,7 +112,7 @@ rep('src/client/cl_screen.c', 'static int scr_draw_loading;\n',
     '\tounze_loadbar_begin(&scr_loadbar, SCR_LoadBarNow());\n'
     '\tounze_loadbar_add(&scr_loadbar, units_add);\n\tounze_loadbar_step(&scr_loadbar, units_done);\n'
     '\tif (!scr_initialized || !ounze_loadbar_due(&scr_loadbar, SCR_LoadBarNow()))\n\t{\n\t\treturn;\n\t}\n'
-    '\tif (!SCR_LoadingScreenWanted() && !cls.disable_screen)\n\t{\n\t\treturn;\n\t}\n'
+    '\tif (!SCR_LoadingScreenWanted()) /* never a world view from here: it may be half loaded */\n\t{\n\t\treturn;\n\t}\n'
     '\t/* one loading frame, through the plaque too (the screen stays frozen for everything else) */\n'
     '\tsaved = cls.disable_screen;\n\tcls.disable_screen = 0;\n'
     '\tif (saved)\n\t{\n\t\tscr_draw_loading = 1;\n\t}\n'
