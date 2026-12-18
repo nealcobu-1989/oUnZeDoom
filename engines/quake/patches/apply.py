@@ -170,6 +170,7 @@ rep('Quake/renderer/screen.c', '/*\n=============\nSCR_DrawLoadingPic\n=========
     '/* NXPORT loadbar: the loading bar (see platform/nx/ounze_loadbar.h) */\n'
     '#include "platform/nx/ounze_loadbar.h"\n'
     'static ounze_loadbar scr_loadbar;\n'
+    'static qboolean	  scr_loadbar_redraw;\n'
     'static int			 scr_loadbar_colors[4] = {-1, -1, -1, -1};\n\n'
     'static int SCR_NearestPaletteColor (int r, int g, int b)\n{\n'
     '	int best = 0, bestd = 1 << 30;\n	for (int i = 0; i < 256; i++)\n	{\n'
@@ -195,9 +196,12 @@ rep('Quake/renderer/screen.c', '/*\n=============\nSCR_DrawLoadingPic\n=========
     '	if (Tasks_IsWorker () || !scr_loadbar.active)\n		return;\n'
     '	ounze_loadbar_add (&scr_loadbar, units_add);\n	ounze_loadbar_step (&scr_loadbar, units_done);\n'
     '	if (!scr_disabled_for_loading || in_update_screen || !ounze_loadbar_due (&scr_loadbar, Sys_DoubleTime ()))\n		return;\n'
-    '	// the plaque frame again, with the bar further on; the screen stays frozen for everything else\n'
+    '	// the plaque frame again, with the bar further on; the screen stays frozen for everything else. No world\n'
+    '	// view in it: the old map may already be freed (scr_loadbar_redraw forces con_forcedup)\n'
     '	t = scr_disabled_time;\n	scr_disabled_for_loading = false;\n	scr_drawloading = true;\n'
+    '	scr_loadbar_redraw = true;\n'
     '	SCR_UpdateScreen (false);\n'
+    '	scr_loadbar_redraw = false;\n'
     '	scr_drawloading = false;\n	scr_disabled_for_loading = true;\n	scr_disabled_time = t;\n}\n\n'
     '/*\n=============\nSCR_DrawLoadingPic\n=============\n*/\n', 'NXPORT loadbar')
 rep('Quake/renderer/screen.c',
@@ -216,6 +220,9 @@ rep('Quake/renderer/screen.c', 'void SCR_EndLoadingPlaque (void)\n{\n	scr_disabl
 rep('Quake/renderer/screen.c', 'void SCR_EndStartupLoadingPlaque (void)\n{\n	scr_drawstartuploading = false;\n',
     'void SCR_EndStartupLoadingPlaque (void)\n{\n	if (!scr_disabled_for_loading) // NXPORT loadbar-endstartup\n		ounze_loadbar_end (&scr_loadbar);\n'
     '	scr_drawstartuploading = false;\n', 'NXPORT loadbar-endstartup')
+rep('Quake/renderer/screen.c', '	con_forcedup = !cl.worldmodel || cls.signon != SIGNONS;\n',
+    '	con_forcedup = !cl.worldmodel || cls.signon != SIGNONS || scr_loadbar_redraw; // NXPORT loadbar-noworld\n',
+    'NXPORT loadbar-noworld')
 # Steps: every model loaded from disk (the server loads the map and its precaches), the BSP's lumps, then the client's
 # precache lists (known in advance: real progress) and the new map's set-up.
 rep('Quake/model/model.c', '	Mem_Free (buf);\n	return mod;\n}\n',
