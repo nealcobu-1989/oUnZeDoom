@@ -9,11 +9,15 @@ a launcher in eleven languages. No game data is included: use your own copy of H
   sdmc:/switch/hexen2/hexen2.nro            <- this program (Switch 2 build, or the Switch 1 build on a Switch)
   sdmc:/switch/hexen2/data1/pak0.pak        <- from your Hexen II (GOG or Steam: the data1 folder)
   sdmc:/switch/hexen2/data1/pak1.pak
+  sdmc:/switch/hexen2/data1/progs.dat       <- and progs2.dat, hexen.rc, strings.txt (loose files of data1)
   sdmc:/switch/hexen2/data1/music/          <- optional: GOG's "music" folder (track02.ogg ... ), see 3
   sdmc:/switch/hexen2/portals/pak3.pak      <- optional: Portal of Praevus, from its CD
   sdmc:/switch/hexen2/<mod>/                <- optional: mods, each in its own folder next to data1
 
-  Copy only pak0.pak and pak1.pak (and the music folder). The .exe, .dll and other PC files are not needed.
+  Also copy the game's loose game-code files that sit next to the paks: data1/progs.dat, progs2.dat, hexen.rc and
+  strings.txt; for Portal of Praevus, portals/progs.dat, hexen.rc, strings.txt, puzzles.txt, infolist.txt and
+  default.cfg. Without progs.dat the game stops with "PR_LoadProgs: couldn't load progs.dat". The .exe, .dll,
+  config.cfg, autoexec.cfg and other PC files are not needed.
 
 2. Which copy of the game
 -------------------------
