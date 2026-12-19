@@ -212,7 +212,9 @@ __attribute__((constructor(101))) static void exit_trace_register(void)
 // libounce (and libnx) call userAppExit first in __appExit, before the graphics driver's exit hook and the window.
 void userAppExit(void)
 {
-	nxhal_trace("Exit: libounce's exit started (userAppExit)");
+	nxhal_trace("Exit: libounce's exit started (userAppExit); newlib has closed the files left open");
+	Result rc = romfsExit();
+	nxhal_trace("Exit: romfs unmounted (rc 0x%x)", rc);
 }
 
 // Link-time wrappers (-Wl,--wrap, apply.py "exittrace-wrap") around three steps of libounce's __appExit, so the trace
@@ -405,9 +407,12 @@ void nxhal_log_setup(int level)
 	}
 }
 
+// romfs stays mounted until userAppExit (below): files the engine opened on it (uzdoom.pk3 and the other archives in
+// romfs:/) can still be open here, and newlib only closes the files left open after the last atexit handler. Closing
+// them after romfs was unmounted is the likely cause of the crash on quitting a game: the exit trace stopped after the last
+// atexit handler, before libounce's exit started.
 void nxhal_exit(void)
 {
-	romfsExit();
 	fflush(stdout);
 	fflush(stderr);
 }
