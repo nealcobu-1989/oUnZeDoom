@@ -182,5 +182,40 @@ rep('src/client/precache.c', '        CL_LoadClientinfo(&cl.clientinfo[i], name)
     '        CL_LoadClientinfo(&cl.clientinfo[i], name);\n        SCR_LoadingProgress(0, 1); // NXQ2 loadbar-clients\n',
     'NXQ2 loadbar-clients')
 
+# FFmpeg reads "sdmc:/switch/..." as a URL of an unknown "sdmc" protocol ("Protocol not found"), so the re-release's
+# cinematics (video/*.ogv) and music (music/*.ogg) never opened. "file:" in front makes it a plain file again.
+rep('src/client/cin.c',
+    '            ret = avformat_open_input(&cin.fmt_ctx, fullname, fmt_cache[i], NULL);\n',
+    '            {   // NXQ2 file-url\n'
+    '                char url[MAX_OSPATH + 8];\n'
+    '                Q_snprintf(url, sizeof(url), "file:%s", fullname);\n'
+    '                ret = avformat_open_input(&cin.fmt_ctx, url, fmt_cache[i], NULL);\n'
+    '            }\n',
+    'NXQ2 file-url')
+rep('src/client/sound/ogg.c',
+    '    ret = avformat_open_input(&ogg.fmt_ctx, path, fmt, NULL);\n',
+    '    {   // NXQ2 file-url-ogg\n'
+    '        char url[MAX_OSPATH + 8];\n'
+    '        Q_snprintf(url, sizeof(url), "file:%s", path);\n'
+    '        ret = avformat_open_input(&ogg.fmt_ctx, url, fmt, NULL);\n'
+    '    }\n',
+    'NXQ2 file-url-ogg')
+# Console test: after the first map of a new game the game played (sounds, jumping) behind a screen that stayed on
+# the loading frame. One log line each time what decides the screen changes (connection state, the frozen-screen
+# timer, whether a full-screen menu hides the view, where the keys go), to see which one held it.
+rep('src/client/screen.c',
+    '    if (recursive > 1) {\n        Com_Error(ERR_FATAL, "%s: recursively called", __func__);\n    }\n',
+    '    if (recursive > 1) {\n        Com_Error(ERR_FATAL, "%s: recursively called", __func__);\n    }\n'
+    '    {   // NXQ2 screen-trace\n'
+    '        static int last_state = -1, last_frozen = -1, last_menu = -1, last_keys = -1;\n'
+    '        int frozen = cls.disable_screen != 0, menu = !UI_IsTransparent(), keys = cls.key_dest;\n'
+    '        if (cls.state != last_state || frozen != last_frozen || menu != last_menu || keys != last_keys) {\n'
+    '            Com_Printf("[screen] state %d, frozen %d, full-screen menu %d, keys 0x%x, loading screen %d\\n",\n'
+    '                       cls.state, frozen, menu, keys, SCR_LoadingScreenWanted());\n'
+    '            last_state = cls.state; last_frozen = frozen; last_menu = menu; last_keys = keys;\n'
+    '        }\n'
+    '    }\n',
+    'NXQ2 screen-trace')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

@@ -8,7 +8,7 @@
  * your option) any later version.
  *
  * yq2_hunk.c - the Hunk_* memory blocks on the Switch, in place of src/backends/unix/shared/hunk.c: there is no mmap
- * to reserve address space, so a hunk takes its maximum from the heap and gives back the unused tail at Hunk_End.
+ * to reserve address space, so a hunk takes its maximum from the heap and keeps it.
  * Compiled into the engine and, as its own copy, into the renderer (as the original file is).
  */
 
@@ -57,14 +57,9 @@ Hunk_Alloc(int size)
 int
 Hunk_End(void)
 {
-	// realloc to a smaller size keeps the block where it is (newlib), so the pointers into it stay valid
-	byte *n = realloc(membase, curhunksize + sizeof(size_t) + 32);
-
-	if (n != membase)
-	{
-		Sys_Error("%s: the hunk moved when it shrank", __func__);
-	}
-
+	// The block keeps its full size: giving back the unused tail with realloc moved it on the console (base1 of the
+	// re-release: "the hunk moved when it shrank"), and every pointer into it would go stale. The sizes asked for are
+	// close to what is used (Yamagi computes them from the file), and the heap has gigabytes.
 	*((size_t *)membase) = curhunksize + sizeof(size_t);
 	return curhunksize;
 }

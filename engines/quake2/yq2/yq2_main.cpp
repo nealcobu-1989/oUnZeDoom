@@ -116,6 +116,8 @@ int main(int argc, char **argv)
 		snprintf(buf, sizeof buf, "set language %s\n", lang);
 		launch += buf;
 	}
+	// The start command last ("Game menu": the game's main menu).
+	launch += (L.command.empty() ? std::string("menu_main") : L.command) + "\n";
 	write_file(home + "baseq2/nx_launch.cfg", launch);
 
 	// The engine runs in the edition's folder: its baseq2 (and Q2Game.kpf for the re-release) are found there.
@@ -125,17 +127,16 @@ int main(int argc, char **argv)
 	std::vector<std::string> a;
 	a.push_back(argc > 0 ? argv[0] : NX_SELF);
 	a.push_back("-datadir"); a.push_back(nxq2_basedir);
+	// Set before the video and sound start (config.cfg can't undo them: +set runs again after it):
+	// - the screen's own mode: r_mode 11 (1152x768) is no mode of the console's, and SDL fell back to a 640x480 window
+	// - sound at 48 kHz, the console's rate: at 44.1 kHz SDL's audout driver finds no conversion and there is no sound
+	a.push_back("+set"); a.push_back("r_mode"); a.push_back("-2");
+	a.push_back("+set"); a.push_back("s_khz"); a.push_back("48");
 	if (!L.game.empty()) { a.push_back("+set"); a.push_back("game"); a.push_back(L.game); }
 	a.push_back("+exec"); a.push_back("nx_launch.cfg");
 	if (nxhal_test_switch("no-sound.txt")) { a.push_back("+set"); a.push_back("s_initsound"); a.push_back("0"); }
-	if (!L.command.empty())
-	{
-		size_t sp = L.command.find(' ');
-		a.push_back("+" + L.command.substr(0, sp));
-		if (sp != std::string::npos) a.push_back(L.command.substr(sp + 1));
-	}
-	else
-		a.push_back("+menu_main");   // "Game menu": open the game's main menu
+	// The start command is the last line of nx_launch.cfg (see above): on the command line every '+' starts a
+	// command, and "+map *ntro.cin+base1" ran "map *ntro.cin", then "base1" ("Unknown command").
 	std::vector<char *> av;
 	for (auto &s : a) av.push_back(const_cast<char *>(s.c_str()));
 	av.push_back(nullptr);
