@@ -395,7 +395,8 @@ void I_GetEvent()
 
 void I_StartTic()
 {
-	// Kept on every tic: raze.ini, read after I_StartupJoysticks, may still say false from an earlier run.
+	// Raze ships use_joystick off (it expects a mouse and keyboard). On the console the controller is the only input,
+	// so it is turned on here, once the console variables exist, and kept on over a raze.ini that says false.
 	if (!use_joystick) use_joystick = true;
 	if (!nxhal_applet_loop())
 		throw CExitEvent(0);
@@ -413,9 +414,8 @@ void I_StartFrame()
 
 void I_StartupJoysticks()
 {
-	// Raze ships use_joystick off (it expects a mouse and keyboard). On the console the controller is the only input,
-	// so it is always on, also when an earlier run saved it as false in raze.ini.
-	use_joystick = true;
+	// No use_joystick here: this runs before GameMain, while the console variables are not set up yet (assigning it
+	// here crashed every game right after the launcher). I_StartTic turns it on.
 	nxhal_input_init();
 	if (!Pad) Pad = new NXJoystick();
 }
