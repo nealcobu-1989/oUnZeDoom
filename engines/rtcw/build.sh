@@ -14,12 +14,12 @@ if [ "$TARGET" = switch2 ]; then
   source /opt/devkitpro/switch2vars.sh
   TC=/opt/devkitpro/libounce/cmake/Switch2.cmake
   SDOUT=$E/sd/switch/rtcw
-  ICON=$DEVKITPRO/libounce/default_icon.jpg
+  ICON=$P/icon.jpg
 else
   source /opt/devkitpro/switchvars.sh
   TC=$DEVKITPRO/cmake/Switch.cmake
   SDOUT=$E/sd1/switch/rtcw
-  ICON=$DEVKITPRO/libnx/default_icon.jpg
+  ICON=$P/icon.jpg
 fi
 B=$E/build/$TARGET; L=$E/logs/$TARGET; S=$E/src
 mkdir -p "$B" "$L" "$S"
