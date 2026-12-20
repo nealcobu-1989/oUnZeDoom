@@ -53,9 +53,20 @@ it opens the menu and skips cutscenes. A button is released as the key it was pr
 */
 int NX_PadKey( int key, qboolean down )
 {
-	int out = key;
+	int out;
 	if ( key < 0 || key >= MAX_KEYS )
 		return key;
+	// SDL reports the face buttons by position (Xbox layout): its A is the Switch's B and its X the Switch's Y.
+	// Swap them back so A, B, X and Y mean the letters printed on the controller, as ounze_pad.cfg and the
+	// README expect (first console test: Y opened the keyboard meant for X and A did not confirm in the menus).
+	switch ( key ) {
+	case K_PAD0_A: key = K_PAD0_B; break;
+	case K_PAD0_B: key = K_PAD0_A; break;
+	case K_PAD0_X: key = K_PAD0_Y; break;
+	case K_PAD0_Y: key = K_PAD0_X; break;
+	default: break;
+	}
+	out = key;
 	if ( !down ) {
 		out = nxPadKeys[key] ? nxPadKeys[key] : key;
 		nxPadKeys[key] = 0;
