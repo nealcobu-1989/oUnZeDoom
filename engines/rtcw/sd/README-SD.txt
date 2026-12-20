@@ -43,8 +43,10 @@ sdmc:/switch/rtcw/launcher.cfg.
   Left stick press: sprint   Right stick press: crouch
   D-pad up: binoculars       D-pad down: use item   D-pad left/right: choose item
   - notebook                 + menu (Escape), also skips cutscenes
-Menus: left stick (or right stick, or touch) moves the pointer, A clicks, B goes back, D-pad = arrow keys, Y = Enter,
-X opens the on-screen keyboard (to name a saved game). A USB keyboard works too (` opens the console).
+Menus: left stick (or right stick, or touch) moves the pointer, A clicks, B goes back, D-pad = arrow keys, Y = Enter.
+After a map loads, the mission notes wait for the arrow at the bottom right: A (or Y, or +) clicks it.
+The on-screen keyboard opens by itself when a text field is edited (a saved game's name) and closes with OK.
+X opens it in the console. A USB keyboard works too (` opens the console).
 The layout is written to main/ounze_pad.cfg and used once, on the first start; the game then keeps it in
 main/wolfconfig.cfg.
 

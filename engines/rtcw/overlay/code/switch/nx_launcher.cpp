@@ -229,7 +229,7 @@ static void draw(int sel, const nx_launch_opts *o, bool data_ok)
 	}
 	nxui::Line(50, 650, W - 50, 650, 1, dim);
 	nxui::Text(nxui::FONT_BODY, 17, 60, 660, nxui::Ellipsize(nxui::FONT_BODY, 17, T("Up/Down: choose   Left/Right: change   A or +: start   B: exit"), W - 120), dim);
-	nxui::Text(nxui::FONT_BODY, 17, 60, 686, nxui::Ellipsize(nxui::FONT_BODY, 17, T("In menus: left stick or touch moves the pointer, A clicks, B goes back, X opens the keyboard."), W - 120), dim);
+	nxui::Text(nxui::FONT_BODY, 17, 60, 686, nxui::Ellipsize(nxui::FONT_BODY, 17, T("In menus: left stick or touch moves the pointer, A clicks, B goes back. After a load, A starts the mission."), W - 120), dim);
 	nxui::EndFrame();
 }
 
