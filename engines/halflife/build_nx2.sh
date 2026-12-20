@@ -190,7 +190,7 @@ step "NRO and SD folder"
 mkdir -p $B/romfs && cp -r $R/romfs/* $B/romfs/
 nacptool --create "oUnZe Half-Life" "oUnZe port of Xash3D FWGS" "0.1.0" $B/halflife.nacp > /dev/null
 mkdir -p $SD/valve $SD/licenses
-elf2nro $B/halflife.elf $SD/halflife.nro --icon=$X/engine/platform/nswitch/icon.jpg --nacp=$B/halflife.nacp --romfsdir=$B/romfs || exit 8
+elf2nro $B/halflife.elf $SD/halflife.nro --icon=$R/icon.jpg --nacp=$B/halflife.nacp --romfsdir=$B/romfs || exit 8
 cp $(find $XO -name extras.pk3 | head -1) $SD/valve/extras.pk3 || echo "WARNING: extras.pk3 not built"
 cp $R/README-SD.txt $SD/README.txt
 LIC=$SD/licenses
