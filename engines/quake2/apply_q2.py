@@ -200,22 +200,43 @@ rep('src/client/sound/ogg.c',
     '        ret = avformat_open_input(&ogg.fmt_ctx, url, fmt, NULL);\n'
     '    }\n',
     'NXQ2 file-url-ogg')
-# Console test: after the first map of a new game the game played (sounds, jumping) behind a screen that stayed on
-# the loading frame. One log line each time what decides the screen changes (connection state, the frozen-screen
-# timer, whether a full-screen menu hides the view, where the keys go), to see which one held it.
+# Console test: after the first map of a new game the game played (sounds, music, the mission text) behind a screen
+# that stayed on the loading frame; the first trace showed no screen update after the load at all. Now one log line
+# each time what decides the screen changes (connection state, the frozen-screen plaque, a full-screen menu, where
+# the keys go), taken before the frozen check, and one when the plaque goes up or down or the game becomes active.
+# Safety net: while playing (ca_active) the plaque has no reason to stay up: after 1.5 s it is lifted, and logged.
 rep('src/client/screen.c',
-    '    if (recursive > 1) {\n        Com_Error(ERR_FATAL, "%s: recursively called", __func__);\n    }\n',
-    '    if (recursive > 1) {\n        Com_Error(ERR_FATAL, "%s: recursively called", __func__);\n    }\n'
-    '    {   // NXQ2 screen-trace\n'
+    '    SCR_UpdateScreen();\n    scr.draw_loading = false;\n    cls.disable_screen = saved;\n}\n',
+    '    scr_in_progress = true; // NXQ2 screen-trace-flag\n    SCR_UpdateScreen();\n    scr_in_progress = false;\n'
+    '    scr.draw_loading = false;\n    cls.disable_screen = saved;\n}\n',
+    'NXQ2 screen-trace-flag')
+rep('src/client/screen.c', 'static ounze_loadbar scr_loadbar;\n',
+    'static ounze_loadbar scr_loadbar;\nstatic bool scr_in_progress; // NXQ2 screen-trace-var\n', 'NXQ2 screen-trace-var')
+rep('src/client/screen.c',
+    '    // if the screen is disabled (loading plaque is up), do nothing at all\n    if (cls.disable_screen) {\n',
+    '    if (!scr_in_progress) { // NXQ2 screentrace-main\n'
     '        static int last_state = -1, last_frozen = -1, last_menu = -1, last_keys = -1;\n'
     '        int frozen = cls.disable_screen != 0, menu = !UI_IsTransparent(), keys = cls.key_dest;\n'
+    '        if (frozen && cls.state == ca_active && Sys_Milliseconds() - cls.disable_screen > 1500) {\n'
+    '            Com_Printf("[screen] the loading plaque was still up while playing: lifted\\n");\n'
+    '            cls.disable_screen = 0;\n            frozen = 0;\n        }\n'
     '        if (cls.state != last_state || frozen != last_frozen || menu != last_menu || keys != last_keys) {\n'
     '            Com_Printf("[screen] state %d, frozen %d, full-screen menu %d, keys 0x%x, loading screen %d\\n",\n'
     '                       cls.state, frozen, menu, keys, SCR_LoadingScreenWanted());\n'
     '            last_state = cls.state; last_frozen = frozen; last_menu = menu; last_keys = keys;\n'
     '        }\n'
-    '    }\n',
-    'NXQ2 screen-trace')
+    '    }\n'
+    '    // if the screen is disabled (loading plaque is up), do nothing at all\n    if (cls.disable_screen) {\n',
+    'NXQ2 screentrace-main')
+rep('src/client/screen.c', '    scr.draw_loading = true;\n    SCR_UpdateScreen();\n\n    cls.disable_screen = Sys_Milliseconds();\n',
+    '    scr.draw_loading = true;\n    SCR_UpdateScreen();\n\n    cls.disable_screen = Sys_Milliseconds();\n'
+    '    Com_Printf("[screen] loading plaque up (state %d)\\n", cls.state); // NXQ2 plaque-trace\n', 'NXQ2 plaque-trace')
+rep('src/client/screen.c', '    cls.disable_screen = 0;\n    Con_ClearNotify_f();\n}\n',
+    '    if (cls.disable_screen) // NXQ2 plaque-trace-end\n        Com_Printf("[screen] loading plaque down (state %d)\\n", cls.state);\n'
+    '    cls.disable_screen = 0;\n    Con_ClearNotify_f();\n}\n', 'NXQ2 plaque-trace-end')
+rep('src/client/entities.c', 'static void set_active_state(void)\n{\n    cls.state = ca_active;\n',
+    'static void set_active_state(void)\n{\n    Com_Printf("[screen] first frame of the map: playing\\n"); // NXQ2 active-trace\n    cls.state = ca_active;\n',
+    'NXQ2 active-trace')
 
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
