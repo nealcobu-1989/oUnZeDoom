@@ -11,7 +11,8 @@ Public License for more details.
 */
 // nx_rtcw.c - the console side of the engine: main() with the launcher, the frame hook (watchdog), the way out, and
 // controller input the SDL layer does not give: gyro aiming, the menu pointer on the sticks, and the face buttons
-// doing what menus expect (A clicks, B goes back, + is Escape everywhere, X opens the on-screen keyboard).
+// doing what menus expect (A clicks, B goes back, + is Escape everywhere), and the on-screen keyboard while a text
+// field is being edited (a save's name) or, with X, in the console.
 
 #include "../client/client.h"
 #include "../sys/sys_local.h"
@@ -73,7 +74,17 @@ int NX_PadKey( int key, qboolean down )
 		return out < 0 ? 0 : out;
 	}
 
-	if ( key == K_PAD0_START ) {
+	// After a map loads the game waits on its "pregame" screen (the mission notes) for a click on the arrow at the
+	// bottom right, and takes no other key. A, Y or + there take the pointer onto the arrow and click it, wherever the
+	// pointer was (console test: the arrow was found but not reached).
+	if ( ( key == K_PAD0_A || key == K_PAD0_Y || key == K_PAD0_START ) && uivm && ( Key_GetCatcher() & KEYCATCH_UI ) &&
+		 VM_Call( uivm, UI_GET_ACTIVE_MENU ) == UIMENU_PREGAME ) {
+		int now = Sys_Milliseconds();
+		Com_QueueEvent( now, SE_MOUSE, 10000, 10000, 0, NULL );   // to the bottom right corner (640, 480)...
+		Com_QueueEvent( now, SE_MOUSE, -20, -20, 0, NULL );       // ...then onto the arrow (560-640 x 420-480)
+		Com_QueueEvent( now, SE_MOUSE, -1, 0, 0, NULL );          // once more, so the arrow's highlight takes the click
+		out = K_MOUSE1;
+	} else if ( key == K_PAD0_START ) {
 		out = K_ESCAPE;
 	} else if ( ( Key_GetCatcher() & ( KEYCATCH_UI | KEYCATCH_CONSOLE | KEYCATCH_MESSAGE ) ) || clc.state != CA_ACTIVE ) {
 		qboolean console = ( Key_GetCatcher() & KEYCATCH_CONSOLE ) != 0;
@@ -88,8 +99,9 @@ int NX_PadKey( int key, qboolean down )
 		case K_PAD0_LEFTSHOULDER: out = K_PGUP; break;
 		case K_PAD0_RIGHTSHOULDER: out = K_PGDN; break;
 		case K_PAD0_X:
-			// The on-screen keyboard: its text arrives as typed characters, then Enter.
-			if ( !SDL_IsTextInputActive() )
+			// In the console, the on-screen keyboard: its text arrives as typed characters, then Enter. In menus it
+			// opens by itself when a text field is edited (NX_TextFieldKeyboard), and X does nothing.
+			if ( console && !SDL_IsTextInputActive() )
 				SDL_StartTextInput();
 			out = -1;
 			break;
@@ -180,6 +192,36 @@ static void NX_GyroAndPointer( void )
 
 /*
 =================
+NX_TextFieldKeyboard
+
+The on-screen keyboard while a menu's text field is being edited (a save's name, the player's name): the menus set
+ui_nxEditing while they edit one (OUNZE editkbd in ui_shared.c). OK sends the text and Enter, which ends the editing;
+cancel sends Escape.
+=================
+*/
+static void NX_TextFieldKeyboard( void )
+{
+	static qboolean shown;
+	qboolean want;
+	if ( !( Key_GetCatcher() & KEYCATCH_UI ) ) {
+		if ( Cvar_VariableIntegerValue( "ui_nxEditing" ) )
+			Cvar_Set( "ui_nxEditing", "0" );   // the menus closed while a field was being edited
+		want = qfalse;
+	} else {
+		want = Cvar_VariableIntegerValue( "ui_nxEditing" ) ? qtrue : qfalse;
+	}
+	if ( want && !shown ) {
+		if ( !SDL_IsTextInputActive() )
+			SDL_StartTextInput();
+	} else if ( !want && shown ) {
+		if ( SDL_IsTextInputActive() && !( Key_GetCatcher() & KEYCATCH_CONSOLE ) )
+			SDL_StopTextInput();
+	}
+	shown = want;
+}
+
+/*
+=================
 Sys_SwitchInputFrame
 
 From IN_Frame, after the controller has been read.
@@ -188,6 +230,7 @@ From IN_Frame, after the controller has been read.
 void Sys_SwitchInputFrame( void )
 {
 	NX_GyroAndPointer();
+	NX_TextFieldKeyboard();
 }
 
 /*

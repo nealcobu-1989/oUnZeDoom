@@ -150,5 +150,28 @@ rep('ui/ui_main.c',
     '#endif\n\t}\n',
     'loadbar')
 
+# The on-screen keyboard only while a text field is edited (a save's name): the menus tell the engine through
+# ui_nxEditing, which nx_rtcw.c (NX_TextFieldKeyboard) watches. X opened it by hand before, and in menus it got in
+# the way (console test).
+rep('ui/ui_shared.c',
+    '\tif ( g_editingField && down ) {\n\t\tif ( !Item_TextField_HandleKey( g_editItem, key ) ) {\n\t\t\tg_editingField = qfalse;\n'
+    '\t\t\tg_editItem = NULL;\n\t\t\treturn;\n\t\t} else if ( key == K_MOUSE1 || key == K_MOUSE2 || key == K_MOUSE3 ) {\n'
+    '\t\t\tg_editingField = qfalse;\n\t\t\tg_editItem = NULL;\n',
+    '\tif ( g_editingField && down ) {\n\t\tif ( !Item_TextField_HandleKey( g_editItem, key ) ) {\n\t\t\tg_editingField = qfalse;\n'
+    '\t\t\tg_editItem = NULL;\n#if defined(__SWITCH__) /* OUNZE editkbd */\n\t\t\tDC->setCVar( "ui_nxEditing", "0" );\n#endif\n'
+    '\t\t\treturn;\n\t\t} else if ( key == K_MOUSE1 || key == K_MOUSE2 || key == K_MOUSE3 ) {\n'
+    '\t\t\tg_editingField = qfalse;\n\t\t\tg_editItem = NULL;\n#if defined(__SWITCH__)\n\t\t\tDC->setCVar( "ui_nxEditing", "0" );\n#endif\n',
+    'editkbd')
+rep('ui/ui_shared.c',
+    '\t\t\t\t\titem->cursorPos = 0;\n\t\t\t\t\tg_editingField = qtrue;\n\t\t\t\t\tg_editItem = item;\n',
+    '\t\t\t\t\titem->cursorPos = 0;\n\t\t\t\t\tg_editingField = qtrue;\n\t\t\t\t\tg_editItem = item;\n'
+    '#if defined(__SWITCH__) /* OUNZE editkbd-click */\n\t\t\t\t\tDC->setCVar( "ui_nxEditing", "1" );\n#endif\n',
+    'editkbd-click')
+rep('ui/ui_shared.c',
+    '\t\t\t\titem->cursorPos = 0;\n\t\t\t\tg_editingField = qtrue;\n\t\t\t\tg_editItem = item;\n',
+    '\t\t\t\titem->cursorPos = 0;\n\t\t\t\tg_editingField = qtrue;\n\t\t\t\tg_editItem = item;\n'
+    '#if defined(__SWITCH__) /* OUNZE editkbd-enter */\n\t\t\t\tDC->setCVar( "ui_nxEditing", "1" );\n#endif\n',
+    'editkbd-enter')
+
 print('ALL_OK' if ok else 'SOME_FAILED')
 sys.exit(0 if ok else 1)
