@@ -184,6 +184,9 @@ static bool init(void)
     eglQuerySurface(egl.dpy, egl.surf, EGL_HEIGHT, &egl.height);
     Com_Printf("Using EGL video driver: %s, %dx%d\n", egl.es ? "OpenGL ES" : "OpenGL", egl.width, egl.height);
     nxhal_log("Video: EGL %s context, %dx%d\n", egl.es ? "OpenGL ES" : "OpenGL", egl.width, egl.height);
+    // Q2PRO starts "minimized" until a window system says otherwise, and a minimized client never draws
+    // (sync mode SLEEP_10: only sound runs). The Switch has no window events: the program is in front.
+    CL_Activate(ACT_ACTIVATED);
     return true;
 }
 

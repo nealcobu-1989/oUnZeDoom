@@ -171,5 +171,48 @@ rep('src/client/input/sdl2.c', '\tSDL_StartTextInput();\n\n\tIN_Controller_Init(
     '#ifndef __SWITCH__ // NXQ2 no-textinput\n\tSDL_StartTextInput();\n#endif\n\n\tIN_Controller_Init(false);\n',
     'NXQ2 no-textinput')
 
+# ref_vk gives every texture its own block of GPU memory when the memory type can also be read by the CPU, which on
+# the Switch 2 (one memory for CPU and GPU) is every type. A block is at least 1 MB and the driver maps each in 4 MB
+# steps, so a ReRelease map's textures made hundreds of blocks and the program died at ~80% of the load bar
+# (console test, the -err log full of "GPU span ... is not recorded"). Images are never mapped by the CPU, so they can
+# share big blocks like device-only memory does; buffers keep their own blocks (each is mapped on its own).
+rep('src/client/refresh/vk/vk_util.c', '#define MEMORY_THRESHOLD (512 * 512 * 4)\n',
+    '#define MEMORY_THRESHOLD (512 * 512 * 4)\n'
+    '#ifdef __SWITCH__ // NXQ2 vk-image-pool\n'
+    '#define NXQ2_IMAGE_POOL (32 * 1024 * 1024)\n'
+    'static VkBool32 nxq2_image_alloc;\n'
+    'static int nxq2_blocks;\n'
+    'static VkDeviceSize nxq2_block_bytes;\n'
+    '#endif\n', 'NXQ2 vk-image-pool')
+rep('src/client/refresh/vk/vk_util.c',
+    '\t\tif (size < MEMORY_THRESHOLD)\n\t\t\tsize = MEMORY_THRESHOLD;\n',
+    '\t\tif (size < MEMORY_THRESHOLD)\n\t\t\tsize = MEMORY_THRESHOLD;\n'
+    '#ifdef __SWITCH__ // NXQ2 vk-image-pool-size\n'
+    '\t\tif (suballocate && size < NXQ2_IMAGE_POOL)\n\t\t\tsize = NXQ2_IMAGE_POOL;\n'
+    '#endif\n', 'NXQ2 vk-image-pool-size')
+rep('src/client/refresh/vk/vk_util.c',
+    '\t\t\tused_memory[pos].used = VK_FALSE;\n\t\t\t*block_pos = pos;\n',
+    '\t\t\tused_memory[pos].used = VK_FALSE;\n\t\t\t*block_pos = pos;\n'
+    '#ifdef __SWITCH__ // NXQ2 vk-block-count\n'
+    '\t\t\tnxq2_blocks++;\n\t\t\tnxq2_block_bytes += size;\n'
+    '\t\t\tif (nxq2_blocks <= 8 || (nxq2_blocks % 32) == 0)\n'
+    '\t\t\t\tCom_Printf("vk: GPU memory block %d (%s, %u KB): %u MB in all\\n", nxq2_blocks,\n'
+    '\t\t\t\t\tsuballocate ? "shared" : "own", (unsigned)(size >> 10), (unsigned)(nxq2_block_bytes >> 20));\n'
+    '#endif\n', 'NXQ2 vk-block-count')
+rep('src/client/refresh/vk/vk_util.c',
+    '\t\t// suballocate allowed\n\t\thost_visible != VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,\n',
+    '\t\t// suballocate allowed\n'
+    '#ifdef __SWITCH__ // NXQ2 vk-image-suballoc\n'
+    '\t\thost_visible != VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT || nxq2_image_alloc,\n'
+    '#else\n'
+    '\t\thost_visible != VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,\n'
+    '#endif\n', 'NXQ2 vk-image-suballoc')
+rep('src/client/refresh/vk/vk_util.c',
+    '\timg->size = mem_reqs.size;\n\n\tresult = memory_create_by_property(&mem_reqs, mem_properties, mem_preferences,\n\t\tmem_skip, &img->memory, &img->offset, NULL);\n',
+    '\timg->size = mem_reqs.size;\n\n'
+    '#ifdef __SWITCH__ // NXQ2 vk-image-flag\n\tnxq2_image_alloc = VK_TRUE;\n#endif\n'
+    '\tresult = memory_create_by_property(&mem_reqs, mem_properties, mem_preferences,\n\t\tmem_skip, &img->memory, &img->offset, NULL);\n'
+    '#ifdef __SWITCH__\n\tnxq2_image_alloc = VK_FALSE;\n#endif\n', 'NXQ2 vk-image-flag')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
