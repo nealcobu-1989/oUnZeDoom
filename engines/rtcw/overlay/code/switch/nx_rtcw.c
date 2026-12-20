@@ -75,15 +75,18 @@ int NX_PadKey( int key, qboolean down )
 	}
 
 	// After a map loads the game waits on its "pregame" screen (the mission notes) for a click on the arrow at the
-	// bottom right, and takes no other key. A, Y or + there take the pointer onto the arrow and click it, wherever the
-	// pointer was (console test: the arrow was found but not reached).
+	// bottom right, and takes no other key. A, Y or + there do what that arrow does (ui_main.c, uiScript playerstart:
+	// fade in, g_playerstart, close the menus), then hand the controls back to the game. Console test: taking the
+	// pointer onto the arrow and clicking didn't start the mission.
 	if ( ( key == K_PAD0_A || key == K_PAD0_Y || key == K_PAD0_START ) && uivm && ( Key_GetCatcher() & KEYCATCH_UI ) &&
 		 VM_Call( uivm, UI_GET_ACTIVE_MENU ) == UIMENU_PREGAME ) {
-		int now = Sys_Milliseconds();
-		Com_QueueEvent( now, SE_MOUSE, 10000, 10000, 0, NULL );   // to the bottom right corner (640, 480)...
-		Com_QueueEvent( now, SE_MOUSE, -20, -20, 0, NULL );       // ...then onto the arrow (560-640 x 420-480)
-		Com_QueueEvent( now, SE_MOUSE, -1, 0, 0, NULL );          // once more, so the arrow's highlight takes the click
-		out = K_MOUSE1;
+		if ( down ) {
+			Com_Printf( "pregame: starting the mission\n" );
+			Cbuf_ExecuteText( EXEC_APPEND, "fade 0 0 0 0 3\n" );
+			Cvar_Set( "g_playerstart", "1" );
+			VM_Call( uivm, UI_SET_ACTIVE_MENU, UIMENU_NONE );
+		}
+		out = -1;
 	} else if ( key == K_PAD0_START ) {
 		out = K_ESCAPE;
 	} else if ( ( Key_GetCatcher() & ( KEYCATCH_UI | KEYCATCH_CONSOLE | KEYCATCH_MESSAGE ) ) || clc.state != CA_ACTIVE ) {
