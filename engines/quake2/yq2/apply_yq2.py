@@ -165,5 +165,11 @@ rep('src/client/cl_view.c', '\t\tcl.image_precache[i] = Draw_FindPic(cl.configst
 rep('src/client/cl_view.c', '\t\t\tCL_ParseClientinfo(i);\n\t\t}\n',
     '\t\t\tCL_ParseClientinfo(i);\n\t\t\tSCR_LoadingProgress(0, 1); /* NXQ2 loadbar-clients */\n\t\t}\n', 'NXQ2 loadbar-clients')
 
+# Yamagi turns text input on when input starts, so typed letters reach its console and menus on a PC. On the Switch
+# that opens the on-screen keyboard at every start, for nothing (console test): no text input at start.
+rep('src/client/input/sdl2.c', '\tSDL_StartTextInput();\n\n\tIN_Controller_Init(false);\n',
+    '#ifndef __SWITCH__ // NXQ2 no-textinput\n\tSDL_StartTextInput();\n#endif\n\n\tIN_Controller_Init(false);\n',
+    'NXQ2 no-textinput')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
