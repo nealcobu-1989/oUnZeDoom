@@ -422,6 +422,9 @@ std::vector<std::string> build_args(const Game &g)
 	a.push_back("-width"); a.push_back(std::to_string(w));
 	a.push_back("-height"); a.push_back(std::to_string(h));
 	a.push_back("-fullscreen");
+	// Sound at audout's own rate (48 kHz, 16-bit stereo), so SDL opens the device without a conversion: at the
+	// default 44.1 kHz SDL's resampler failed with "No conversion from source format to float" and there was no sound.
+	a.push_back("-mixspeed"); a.push_back("48000");
 	// Frame rate: the display's rate (nxhal_set_video_mode) and vkQuake's own cap.
 	const bool docked = nxhal_docked();
 #ifdef __SWITCH2__
