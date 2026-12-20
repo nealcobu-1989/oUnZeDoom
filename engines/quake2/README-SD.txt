@@ -52,14 +52,14 @@ The launcher only shows what it finds, and tells you what is missing.
 2. FIRST TEST
 -------------
 
-1. Start ounze-quake2.nro (Vulkan) from the homebrew menu.
+1. Start quake2/quake2.nro ("oUnZe Quake II", Vulkan) from the homebrew menu.
 2. The launcher opens on PLAY. Pick "Quake II" (ENHANCED) and press A. The game starts at base1.
    L / R change tabs (PLAY, MODS, OPTIONS). X changes the skill. Minus leaves.
 3. In the game: Plus opens the game's menu, where "Quit" goes back to the homebrew menu.
 4. After the test, please send these files from sdmc:/switch/quake2/:
      quake2.log, quake2-err.log, logs/exit-trace.txt, logs/crash.txt (if there is one)
    The first start compiles shaders (a few seconds of stutter in each new place); they are kept in cache/.
-5. Then the same with ounze-quake2-gl.nro (OpenGL); its logs are quake2-gl.log and quake2-gl-err.log.
+5. Then the same with quake2-gl/quake2-gl.nro ("oUnZe Quake II (OpenGL)"); its logs are quake2-gl.log and quake2-gl-err.log.
 
 Controls (change them in the game's menu; Vulkan build: Options > Gamepad, OpenGL build: Options > Keys):
   Left stick   move           Right stick / gyro   look
