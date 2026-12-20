@@ -395,6 +395,8 @@ void I_GetEvent()
 
 void I_StartTic()
 {
+	// Kept on every tic: raze.ini, read after I_StartupJoysticks, may still say false from an earlier run.
+	if (!use_joystick) use_joystick = true;
 	if (!nxhal_applet_loop())
 		throw CExitEvent(0);
 	I_CheckGUICapture();
