@@ -29,6 +29,7 @@ sdmc:/switch/rtcw/launcher.cfg.
                   (a qagame/cgame library) cannot work: only data mods.
   Frame rate      60, 40 (on the Switch 2 screen at 120 Hz; 30 on a 60 Hz TV) or 30 fps
   Resolution      1920x1080, 1600x900 or 1280x720 (the picture is scaled to the screen)
+  Right stick     turn speed of the right stick, 0.1 to 2.0 (1.0 is the port's default)
   Gyro aiming     on/off, sensitivity 0.1 to 2.0, invert up/down
   Language        the launcher's language (eleven); "console language" follows the system
   Log files       off / normal / detailed (see 5)
@@ -43,7 +44,8 @@ sdmc:/switch/rtcw/launcher.cfg.
   Left stick press: sprint   Right stick press: crouch
   D-pad up: binoculars       D-pad down: use item   D-pad left/right: choose item
   - notebook                 + menu (Escape), also skips cutscenes
-Menus: left stick (or right stick, or touch) moves the pointer, A clicks, B goes back, D-pad = arrow keys, Y = Enter.
+Menus: left stick (or right stick, or touch) moves the pointer, D-pad = arrow keys, A confirms (after the D-pad it
+takes the lit item, after moving the pointer it clicks under it), B goes back, Y = Enter.
 After a map loads, the mission notes wait for the arrow at the bottom right: A (or Y, or +) clicks it.
 The on-screen keyboard opens by itself when a text field is edited (a saved game's name) and closes with OK.
 X opens it in the console. A USB keyboard works too (` opens the console).

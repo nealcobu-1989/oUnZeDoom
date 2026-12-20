@@ -81,6 +81,7 @@ extern "C" void nxlauncher_defaults(nx_launch_opts *o)
 	o->gyro = 1;
 	o->gyro_sens = 10;
 	o->gyro_invert = 0;
+	o->stick_sens = 10;
 	o->lang = NXL_AUTO;
 	o->log = 1;
 }
@@ -105,6 +106,7 @@ extern "C" void nxlauncher_load(nx_launch_opts *o)
 		else if (!strcmp(line, "gyro")) o->gyro = clampi(atoi(v), 0, 1);
 		else if (!strcmp(line, "gyro_sens")) o->gyro_sens = clampi(atoi(v), 1, 20);
 		else if (!strcmp(line, "gyro_invert")) o->gyro_invert = clampi(atoi(v), 0, 1);
+		else if (!strcmp(line, "stick_sens")) o->stick_sens = clampi(atoi(v), 1, 20);
 		else if (!strcmp(line, "lang")) o->lang = nxi18n_from_code(v);
 		else if (!strcmp(line, "log")) o->log = clampi(atoi(v), 0, 2);
 	}
@@ -115,12 +117,12 @@ extern "C" void nxlauncher_save(const nx_launch_opts *o)
 {
 	FILE *f = fopen(NX_ROOT "launcher.cfg", "w");
 	if (!f) return;
-	fprintf(f, "game=%s\nfps=%d\nres=%d\ngyro=%d\ngyro_sens=%d\ngyro_invert=%d\nlang=%s\nlog=%d\n", o->game, o->fps,
-		o->res, o->gyro, o->gyro_sens, o->gyro_invert, nxi18n_code(o->lang), o->log);
+	fprintf(f, "game=%s\nfps=%d\nres=%d\ngyro=%d\ngyro_sens=%d\ngyro_invert=%d\nstick_sens=%d\nlang=%s\nlog=%d\n", o->game,
+		o->fps, o->res, o->gyro, o->gyro_sens, o->gyro_invert, o->stick_sens, nxi18n_code(o->lang), o->log);
 	fclose(f);
 }
 
-enum { ROW_START, ROW_GAME, ROW_FPS, ROW_RES, ROW_GYRO, ROW_GYRO_SENS, ROW_GYRO_INV, ROW_LANG, ROW_LOG, ROW_EXIT, ROW_COUNT };
+enum { ROW_START, ROW_GAME, ROW_FPS, ROW_RES, ROW_STICK_SENS, ROW_GYRO, ROW_GYRO_SENS, ROW_GYRO_INV, ROW_LANG, ROW_LOG, ROW_EXIT, ROW_COUNT };
 
 static void apply_cjk(void)
 {
@@ -136,6 +138,7 @@ static std::string value_text(int row, const nx_launch_opts *o)
 	case ROW_GAME: return o->game[0] ? std::string(o->game) : std::string(T("Original campaign"));
 	case ROW_FPS: return o->fps == 0 ? "60 fps" : o->fps == 1 ? T("40 fps (30 on a 60 Hz screen)") : "30 fps";
 	case ROW_RES: return o->res == 0 ? "1920 x 1080" : o->res == 1 ? "1600 x 900" : "1280 x 720";
+	case ROW_STICK_SENS: snprintf(buf, sizeof buf, "%d.%d", o->stick_sens / 10, o->stick_sens % 10); return buf;
 	case ROW_GYRO: return o->gyro ? T("On") : T("Off");
 	case ROW_GYRO_SENS: snprintf(buf, sizeof buf, "%d.%d", o->gyro_sens / 10, o->gyro_sens % 10); return buf;
 	case ROW_GYRO_INV: return o->gyro_invert ? T("On") : T("Off");
@@ -154,6 +157,7 @@ static const char *row_label(int row)
 	case ROW_GAME: return T("Game");
 	case ROW_FPS: return T("Frame rate");
 	case ROW_RES: return T("Resolution");
+	case ROW_STICK_SENS: return T("Right stick sensitivity");
 	case ROW_GYRO: return T("Gyro aiming");
 	case ROW_GYRO_SENS: return T("Gyro sensitivity");
 	case ROW_GYRO_INV: return T("Invert gyro up/down");
@@ -179,6 +183,7 @@ static void change(int row, int dir, nx_launch_opts *o, const std::vector<std::s
 	}
 	case ROW_FPS: o->fps = (o->fps + dir + 3) % 3; break;
 	case ROW_RES: o->res = (o->res + dir + 3) % 3; break;
+	case ROW_STICK_SENS: o->stick_sens = clampi(o->stick_sens + dir, 1, 20); break;
 	case ROW_GYRO: o->gyro ^= 1; break;
 	case ROW_GYRO_SENS: o->gyro_sens = clampi(o->gyro_sens + dir, 1, 20); break;
 	case ROW_GYRO_INV: o->gyro_invert ^= 1; break;
@@ -217,7 +222,7 @@ static void draw(int sel, const nx_launch_opts *o, bool data_ok)
 	if (!data_file("sp_pak4.pk3"))
 		nxui::Text(nxui::FONT_BODY, 18, 60, data_ok ? y + 30 : y + 86, nxui::Ellipsize(nxui::FONT_BODY, 18, T("Also add sp_pak4.pk3 from iortcw's patch-data-141.zip (see README.txt)."), W - 120), dim);
 
-	int top = 250, rowh = 38;
+	int top = 250, rowh = 35;
 	for (int r = 0; r < ROW_COUNT; r++)
 	{
 		int ry = top + r * rowh;
@@ -229,7 +234,7 @@ static void draw(int sel, const nx_launch_opts *o, bool data_ok)
 	}
 	nxui::Line(50, 650, W - 50, 650, 1, dim);
 	nxui::Text(nxui::FONT_BODY, 17, 60, 660, nxui::Ellipsize(nxui::FONT_BODY, 17, T("Up/Down: choose   Left/Right: change   A or +: start   B: exit"), W - 120), dim);
-	nxui::Text(nxui::FONT_BODY, 17, 60, 686, nxui::Ellipsize(nxui::FONT_BODY, 17, T("In menus: left stick or touch moves the pointer, A clicks, B goes back. After a load, A starts the mission."), W - 120), dim);
+	nxui::Text(nxui::FONT_BODY, 17, 60, 686, nxui::Ellipsize(nxui::FONT_BODY, 17, T("In menus: left stick or touch moves the pointer, A confirms, B goes back. After a load, A starts the mission."), W - 120), dim);
 	nxui::EndFrame();
 }
 

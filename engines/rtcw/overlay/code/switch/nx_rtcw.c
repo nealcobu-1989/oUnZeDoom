@@ -11,7 +11,7 @@ Public License for more details.
 */
 // nx_rtcw.c - the console side of the engine: main() with the launcher, the frame hook (watchdog), the way out, and
 // controller input the SDL layer does not give: gyro aiming, the menu pointer on the sticks, and the face buttons
-// doing what menus expect (A clicks, B goes back, + is Escape everywhere), and the on-screen keyboard while a text
+// doing what menus expect (A confirms, B goes back, + is Escape everywhere), and the on-screen keyboard while a text
 // field is being edited (a save's name) or, with X, in the console.
 
 #include "../client/client.h"
@@ -30,6 +30,7 @@ int Sys_EngineMain( int argc, char **argv );   // iortcw's main() in sys_main.c,
 
 static cvar_t *in_gyro, *in_gyroScale, *in_gyroInvertY, *in_gyroInvertX;
 static int nxPadKeys[ MAX_KEYS ];   // what each pad key was sent as when it went down
+static qboolean nxMenuByPad;         // the menus were last moved through with the d-pad (A then confirms what is lit)
 
 /*
 =================
@@ -92,13 +93,18 @@ int NX_PadKey( int key, qboolean down )
 	} else if ( ( Key_GetCatcher() & ( KEYCATCH_UI | KEYCATCH_CONSOLE | KEYCATCH_MESSAGE ) ) || clc.state != CA_ACTIVE ) {
 		qboolean console = ( Key_GetCatcher() & KEYCATCH_CONSOLE ) != 0;
 		switch ( key ) {
-		case K_PAD0_A: out = console ? K_ENTER : K_MOUSE1; break;
+		case K_PAD0_A:
+			// A confirms. After the d-pad it is Enter, which takes the item the d-pad lit; after the stick (the
+			// pointer) it is a click where the pointer is, which sliders and lists need. Console test: A clicked
+			// under a pointer left elsewhere, so only Y (Enter) seemed to confirm.
+			out = ( console || nxMenuByPad ) ? K_ENTER : K_MOUSE1;
+			break;
 		case K_PAD0_B: out = K_ESCAPE; break;
 		case K_PAD0_Y: out = K_ENTER; break;
-		case K_PAD0_DPAD_UP: out = K_UPARROW; break;
-		case K_PAD0_DPAD_DOWN: out = K_DOWNARROW; break;
-		case K_PAD0_DPAD_LEFT: out = K_LEFTARROW; break;
-		case K_PAD0_DPAD_RIGHT: out = K_RIGHTARROW; break;
+		case K_PAD0_DPAD_UP: out = K_UPARROW; nxMenuByPad = qtrue; break;
+		case K_PAD0_DPAD_DOWN: out = K_DOWNARROW; nxMenuByPad = qtrue; break;
+		case K_PAD0_DPAD_LEFT: out = K_LEFTARROW; nxMenuByPad = qtrue; break;
+		case K_PAD0_DPAD_RIGHT: out = K_RIGHTARROW; nxMenuByPad = qtrue; break;
 		case K_PAD0_LEFTSHOULDER: out = K_PGUP; break;
 		case K_PAD0_RIGHTSHOULDER: out = K_PGDN; break;
 		case K_PAD0_X:
@@ -156,6 +162,7 @@ static void NX_GyroAndPointer( void )
 			Com_QueueEvent( now, SE_MOUSE, (int)restX, (int)restY, 0, NULL );
 			restX -= (int)restX;
 			restY -= (int)restY;
+			nxMenuByPad = qfalse;   // the pointer moved: A clicks under it again
 		}
 		return;
 	}
@@ -255,8 +262,6 @@ static const char padConfig[] =
 	"// ounze-rtcw: controller layout for the first start (Switch button names in comments)\n"
 	"set in_joystickUseAnalog 1\n"
 	"set in_joystickThreshold 0.15\n"
-	"set j_yaw -0.010\n"
-	"set j_pitch 0.008\n"
 	"bind PAD0_LEFTSTICK_UP \"+forward\"\n"
 	"bind PAD0_LEFTSTICK_DOWN \"+back\"\n"
 	"bind PAD0_LEFTSTICK_LEFT \"+moveleft\"\n"
@@ -340,6 +345,9 @@ int main( int argc, char **argv )
 	ARG( "+set" ); ARG( "in_gyro" ); ARG( "%d", o.gyro );
 	ARG( "+set" ); ARG( "in_gyroScale" ); ARG( "%d.%d", o.gyro_sens / 10, o.gyro_sens % 10 );
 	ARG( "+set" ); ARG( "in_gyroInvertY" ); ARG( "%d", o.gyro_invert );
+	// The right stick turns j_yaw / j_pitch per unit of tilt; the launcher's sensitivity scales the port's defaults.
+	ARG( "+set" ); ARG( "j_yaw" ); ARG( "%.4f", -0.010f * o.stick_sens / 10.0f );
+	ARG( "+set" ); ARG( "j_pitch" ); ARG( "%.4f", 0.008f * o.stick_sens / 10.0f );
 	if ( o.log >= 2 ) { ARG( "+set" ); ARG( "developer" ); ARG( "1" ); }
 	if ( nxhal_test_switch( "no-sound.txt" ) ) { ARG( "+set" ); ARG( "s_initsound" ); ARG( "0" ); }
 	if ( firstStart ) { ARG( "+exec" ); ARG( "ounze_pad.cfg" ); }

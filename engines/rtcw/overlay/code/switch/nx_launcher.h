@@ -16,6 +16,7 @@ typedef struct nx_launch_opts
 	int gyro;           // 0 off, 1 on
 	int gyro_sens;      // 1..20, tenths: 10 = 1.0
 	int gyro_invert;    // 0/1, up/down
+	int stick_sens;     // 1..20, tenths: 10 = 1.0 (the right stick's turn speed, j_yaw / j_pitch)
 	int lang;           // NXL_AUTO or NXL_*
 	int log;            // 0 off, 1 normal, 2 detailed
 } nx_launch_opts;

@@ -3,7 +3,8 @@
 //
 
 /* Altered for the PokeDaisy Switch 2 port (NX2PORT swkb): OK and cancel on the on-screen keyboard also send Return
- * and Escape (the program waits for them to close its field), and a hardware keyboard, once used, types instead. */
+ * and Escape (the program waits for them to close its field), and a hardware keyboard, once used, types instead.
+ * oUnZe: the keyboard is updated every frame, also while it hides (the grey shade stayed after OK). */
 #include "../../SDL_internal.h"
 
 #if SDL_VIDEO_DRIVER_SWITCH
@@ -41,11 +42,13 @@ void
 SWITCH_PollSwkb(void)
 {
     if(kbdInited) {
-        if(kbdShown) {
-            swkbdInlineUpdate(&kbd, NULL);
-        } else if(SDL_IsTextInputActive() && !hwText) {
+        if(!kbdShown && SDL_IsTextInputActive() && !hwText) {
             SDL_StopTextInput();
         }
+        /* The inline keyboard is an applet drawn over the program: it finishes hiding (and takes its grey shade
+         * away) only while it is updated, so it is updated every frame, shown or not (ounze-rtcw console test:
+         * after OK on a save's name the screen stayed grey until the volume buttons made the system redraw). */
+        swkbdInlineUpdate(&kbd, NULL);
     }
 }
 
