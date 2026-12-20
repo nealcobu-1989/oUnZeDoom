@@ -3,11 +3,11 @@ oUnZe Quake II for Switch 2 (working name)  -  test build
 
 Two programs share this folder and the game data:
 
-  ounze-quake2.nro      VULKAN (recommended). Yamagi Quake II Remaster with its Vulkan renderer, running natively on
+  quake2/quake2.nro       VULKAN (recommended). Yamagi Quake II Remaster with its Vulkan renderer, running natively on
                         OunceVK, the console's Vulkan driver. Its game code plays the original game, both mission packs
                         and the re-release's units (Quake II 64, Call of the Machine), but it is still in development
                         upstream; we added the re-release features it still lacked (see "Known gaps").
-  ounze-quake2-gl.nro   OPENGL. Q2PRO with the re-release's own game code (q2pro-rerelease-dll): the most faithful
+  quake2-gl/quake2-gl.nro OPENGL. Q2PRO with the re-release's own game code (q2pro-rerelease-dll): the most faithful
                         re-release single player, drawn with OpenGL ES 3 / OpenGL through Zink on top of the same Vulkan
                         driver. Use it if a unit or map does not work in the Vulkan build.
 
@@ -20,7 +20,8 @@ No game data comes with them: you copy the files of your own copy (Steam or GOG)
 
 Copy this whole folder to the SD card so you end up with:
 
-  sdmc:/switch/quake2/ounze-quake2.nro
+  sdmc:/switch/quake2/quake2.nro
+  sdmc:/switch/quake2-gl/quake2-gl.nro   (the OpenGL build; it reads the same data in switch/quake2/)
   sdmc:/switch/quake2/README-SD.txt
   sdmc:/switch/quake2/licenses/...
   sdmc:/switch/quake2/rerelease/        <- the enhanced edition goes here (recommended)

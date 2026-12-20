@@ -141,7 +141,7 @@ set_source_files_properties(${GAME_OBJS} PROPERTIES EXTERNAL_OBJECT TRUE GENERAT
 add_dependencies(ounze-quake2-gl games)
 set_target_properties(ounze-quake2-gl PROPERTIES SUFFIX ".elf")
 # The OpenGL build shares sdmc:/switch/quake2 with the Vulkan one (yq2/): its own log and NRO names.
-target_compile_definitions(ounze-quake2-gl PRIVATE NX_LOGNAME="quake2-gl" NX_NRO="ounze-quake2-gl.nro")
+target_compile_definitions(ounze-quake2-gl PRIVATE NX_LOGNAME="quake2-gl" NX_NRO="quake2-gl.nro" NX_SELF="sdmc:/switch/quake2-gl/quake2-gl.nro")
 target_include_directories(ounze-quake2-gl PRIVATE ${PORT}/config/engine ${Q2PRO_DIR}/inc ${Q2}/client ${PORT}/nx ${STB_DIR} ${NX_INC})
 target_link_directories(ounze-quake2-gl PRIVATE ${NX_LIBDIRS})
 if(USE_AVCODEC)

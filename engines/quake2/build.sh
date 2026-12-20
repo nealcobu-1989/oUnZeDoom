@@ -2,9 +2,9 @@
 # Copyright 2026 oUnZe contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # build.sh [switch2|switch] [clean] [vk|gl] - builds the Quake II port in devkitPro's MSYS2 (the PC's build queue).
-#   Switch 2: ounze-quake2.nro (Vulkan: Yamagi Quake II Remaster + ref_vk on OunceVK, SDL2 with Vulkan) and
-#             ounze-quake2-gl.nro (OpenGL ES / OpenGL through Zink: Q2PRO + the re-release's game code).
-#   Switch:   ounze-quake2-gl.nro only (Q2PRO on devkitPro's Mesa).
+#   Switch 2: quake2/quake2.nro (Vulkan: Yamagi Quake II Remaster + ref_vk on OunceVK, SDL2 with Vulkan) and
+#             quake2-gl/quake2-gl.nro (OpenGL ES / OpenGL through Zink: Q2PRO + the re-release's game code).
+#   Switch:   quake2-gl/quake2-gl.nro only (Q2PRO on devkitPro's Mesa).
 # "vk" or "gl" builds only that one. Upstream sources come at the commits in pins.sh into
 # /e/UZDoom/ounze/quake2/upstream; build trees stay between runs. Result: /e/UZDoom/ounze/quake2/sd/switch/quake2/
 # (Switch 2) or sd1/switch/quake2/ (Switch).
@@ -78,13 +78,14 @@ if [ "$ONLY" != vk ]; then
   cp $REPO/port/launcher/* $ROMFS/launcher/
   cp $UP/q2pro/src/client/ui/q2pro.menu $ROMFS/
   $DEVKITPRO/tools/bin/nacptool --create "oUnZe Quake II (OpenGL)" "Q2PRO / id Software; oUnZe port" "0.2-${Q2PRO_COMMIT:0:7}" $B/quake2.nacp
-  $DEVKITPRO/tools/bin/elf2nro $B/ounze-quake2-gl.elf $SD/ounze-quake2-gl.nro --icon=$HERE/icon-gl.jpg --nacp=$B/quake2.nacp \
+  GLSD=$(dirname $SD)/quake2-gl; mkdir -p $GLSD; rm -f $SD/ounze-quake2-gl.nro
+  $DEVKITPRO/tools/bin/elf2nro $B/ounze-quake2-gl.elf $GLSD/quake2-gl.nro --icon=$HERE/icon-gl.jpg --nacp=$B/quake2.nacp \
     --romfsdir=$ROMFS > $L/nro-gl.log 2>&1 || { cat $L/nro-gl.log; exit 4; }
   cp $UP/q2pro/LICENSE $SD/licenses/Q2PRO-GPL-2.0.txt
   cp $UP/q2rr/LICENSE.txt $SD/licenses/q2pro-rerelease-dll-GPL-2.0.txt
   cp $UP/xatrix/LICENSE $SD/licenses/yquake2-xatrix-GPL-2.0.txt
   cp $UP/rogue/LICENSE $SD/licenses/yquake2-rogue-GPL-2.0.txt
-  ls -la $SD/ounze-quake2-gl.nro
+  ls -la $GLSD/quake2-gl.nro
 fi
 
 # ---------------------------------------------------------------- Vulkan build: Yamagi Quake II Remaster
@@ -120,11 +121,12 @@ if [ "$ONLY" != gl ]; then
   rm -rf $ROMFS && mkdir -p $ROMFS/launcher
   cp $REPO/port/launcher/* $ROMFS/launcher/
   $DEVKITPRO/tools/bin/nacptool --create "oUnZe Quake II" "Yamagi Quake II / id Software; oUnZe port" "0.2-${YQ2_COMMIT:0:7}" $BV/quake2.nacp
-  $DEVKITPRO/tools/bin/elf2nro $BV/ounze-quake2.elf $SD/ounze-quake2.nro --icon=$HERE/icon.jpg --nacp=$BV/quake2.nacp \
+  rm -f $SD/ounze-quake2.nro
+  $DEVKITPRO/tools/bin/elf2nro $BV/ounze-quake2.elf $SD/quake2.nro --icon=$HERE/icon.jpg --nacp=$BV/quake2.nacp \
     --romfsdir=$ROMFS > $L/nro-vk.log 2>&1 || { cat $L/nro-vk.log; exit 4; }
   cp $UP/yq2/LICENSE $SD/licenses/yquake2remaster-GPL-2.0.txt
   cp $SDLS/LICENSE.txt $SD/licenses/SDL2-zlib.txt
-  ls -la $SD/ounze-quake2.nro
+  ls -la $SD/quake2.nro
 fi
 
 # ---------------------------------------------------------------- the rest of the SD folder

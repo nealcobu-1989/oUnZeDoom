@@ -123,7 +123,7 @@ int main(int argc, char **argv)
 	nxhal_set_frame_rate(nxq2_opt.fps_mode);
 
 	std::vector<std::string> a;
-	a.push_back(argc > 0 ? argv[0] : NX_ROOT NX_NRO);
+	a.push_back(argc > 0 ? argv[0] : NX_SELF);
 	a.push_back("-datadir"); a.push_back(nxq2_basedir);
 	if (!L.game.empty()) { a.push_back("+set"); a.push_back("game"); a.push_back(L.game); }
 	a.push_back("+exec"); a.push_back("nx_launch.cfg");

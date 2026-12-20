@@ -422,7 +422,7 @@ bool nxhal_relaunch(const char *self)
 		nxhal_trace("Exit: no-relaunch.txt found, returning to the homebrew menu");
 		return false;
 	}
-	if (!self || strncmp(self, "sdmc:/", 6) != 0) self = NX_ROOT NX_NRO;
+	if (!self || strncmp(self, "sdmc:/", 6) != 0) self = NX_SELF;
 	static char path[512], args[600];
 	snprintf(path, sizeof path, "%s", self);
 	snprintf(args, sizeof args, "\"%s\"", self);

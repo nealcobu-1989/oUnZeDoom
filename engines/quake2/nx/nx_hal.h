@@ -12,13 +12,18 @@ extern "C" {
 #endif
 
 #define NX_ROOT "sdmc:/switch/quake2/"
-// The two builds share the folder: the Vulkan one (Yamagi Quake II Remaster) logs to quake2.log and is
-// ounze-quake2.nro; the OpenGL one (Q2PRO) sets NX_LOGNAME "quake2-gl" and NX_NRO "ounze-quake2-gl.nro".
+// The two builds share the data folder: the Vulkan one (Yamagi Quake II Remaster) logs to quake2.log and is
+// switch/quake2/quake2.nro; the OpenGL one (Q2PRO) sets NX_LOGNAME "quake2-gl" and lives in its own folder,
+// switch/quake2-gl/quake2-gl.nro (NX_SELF). The homebrew menu lists a folder's program only when it is named after
+// the folder, so each build needs its own folder and name (the first console test did not show ounze-quake2.nro).
 #ifndef NX_LOGNAME
 #define NX_LOGNAME "quake2"
 #endif
 #ifndef NX_NRO
-#define NX_NRO "ounze-quake2.nro"
+#define NX_NRO "quake2.nro"
+#endif
+#ifndef NX_SELF
+#define NX_SELF NX_ROOT NX_NRO
 #endif
 
 // The same code builds for Switch 2 (libounce, __SWITCH2__) and the original Switch (libnx).

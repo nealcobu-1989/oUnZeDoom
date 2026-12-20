@@ -61,7 +61,7 @@ int main(int argc, char **argv)
 
 	// Q2PRO's command line: +set before the configs, then the command once everything is up.
 	std::vector<std::string> a;
-	a.push_back(argc > 0 ? argv[0] : NX_ROOT NX_NRO);
+	a.push_back(argc > 0 ? argv[0] : NX_SELF);
 	if (!L.game.empty()) { a.push_back("+set"); a.push_back("game"); a.push_back(L.game); }
 	a.push_back("+set"); a.push_back("skill"); a.push_back(std::to_string(L.skill));
 	if (nxhal_test_switch("no-sound.txt")) { a.push_back("+set"); a.push_back("s_enable"); a.push_back("0"); }
