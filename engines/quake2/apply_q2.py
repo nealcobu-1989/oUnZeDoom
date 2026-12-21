@@ -251,5 +251,14 @@ rep('src/client/entities.c', 'static void set_active_state(void)\n{\n    cls.sta
     'static void set_active_state(void)\n{\n    Com_Printf("[screen] first frame of the map: playing\\n"); // NXQ2 active-trace\n    cls.state = ca_active;\n',
     'NXQ2 active-trace')
 
+# The ReRelease's MD5 models are animated on the GPU (shader storage), and on the console the arm of the view weapon
+# came out as flat triangles with bright jagged streaks (photo, the blaster in base1) while the gun itself was fine.
+# The models' MD2 frames are drawn instead until GPU skinning works here; gl_md5_use 1 in the console turns MD5 back on.
+rep('src/refresh/main.c',
+    '    gl_md5_use = Cvar_Get("gl_md5_use", "1", 0);\n',
+    '#ifdef __SWITCH__ // NXQ2 md5-off\n    gl_md5_use = Cvar_Get("gl_md5_use", "0", 0);\n#else\n'
+    '    gl_md5_use = Cvar_Get("gl_md5_use", "1", 0);\n#endif\n',
+    'NXQ2 md5-off')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
