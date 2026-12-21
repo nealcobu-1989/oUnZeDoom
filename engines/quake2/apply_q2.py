@@ -91,6 +91,19 @@ rep('src/common/files.c',
     '    Com_AddConfigFile(COM_DEFAULT_CFG, flag);\n#ifdef __SWITCH__ // NXQ2 pad-defaults\n'
     '    { extern void nxq2_exec_defaults(bool); nxq2_exec_defaults(!init); }\n#endif\n',
     'NXQ2 pad-defaults')
+# A config.cfg saved with an older controller scheme gets the current bindings once (q2_input.c, nx_pad_layout).
+rep('src/common/files.c',
+    '    Com_AddConfigFile(COM_CONFIG_CFG, FS_TYPE_REAL | flag);\n',
+    '    Com_AddConfigFile(COM_CONFIG_CFG, FS_TYPE_REAL | flag);\n#ifdef __SWITCH__ // NXQ2 layout-after-config\n'
+    '    { extern void nxq2_after_config(void); nxq2_after_config(); }\n#endif\n',
+    'NXQ2 layout-after-config')
+# The left stick's walk goes into the command sent to the server too: CL_FinalizeCmd rebuilds the move from the keys
+# alone, so the player aimed and fired but never walked (console test).
+rep('src/client/input.c',
+    '    // add mouse forward/side movement\n    move[0] += cl.mousemove[0];\n    move[1] += cl.mousemove[1];\n',
+    '    // add mouse forward/side movement\n    move[0] += cl.mousemove[0];\n    move[1] += cl.mousemove[1];\n'
+    '#ifdef __SWITCH__ // NXQ2 pad-finalize\n    { extern void nxq2_pad_finalize(float *); nxq2_pad_finalize(move); }\n#endif\n',
+    'NXQ2 pad-finalize')
 
 # Absolute paths on the console start with a device ("sdmc:/..."): the folders are made from after it, or the first
 # mkdir("sdmc:") fails and no config, save or screenshot could be written.

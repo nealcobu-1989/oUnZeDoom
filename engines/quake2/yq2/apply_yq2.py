@@ -195,10 +195,38 @@ rep('src/client/refresh/vk/vk_util.c',
     '\t\t\tused_memory[pos].used = VK_FALSE;\n\t\t\t*block_pos = pos;\n'
     '#ifdef __SWITCH__ // NXQ2 vk-block-count\n'
     '\t\t\tnxq2_blocks++;\n\t\t\tnxq2_block_bytes += size;\n'
-    '\t\t\tif (nxq2_blocks <= 8 || (nxq2_blocks % 32) == 0)\n'
-    '\t\t\t\tCom_Printf("vk: GPU memory block %d (%s, %u KB): %u MB in all\\n", nxq2_blocks,\n'
-    '\t\t\t\t\tsuballocate ? "shared" : "own", (unsigned)(size >> 10), (unsigned)(nxq2_block_bytes >> 20));\n'
+    '\t\t\t{\n\t\t\t\tVkDeviceSize live = 0;\n'
+    '\t\t\t\tfor (VkDeviceSize i = 0; i < used_memory_size; i++)\n'
+    '\t\t\t\t\tif (used_memory[i].memory != VK_NULL_HANDLE) live += used_memory[i].size;\n'
+    '\t\t\t\tif (nxq2_blocks <= 8 || (nxq2_blocks % 8) == 0 || live > ((VkDeviceSize)1024 << 20))\n'
+    '\t\t\t\t\tCom_Printf("vk: GPU memory block %d (%s, type %u, %u KB): %u MB held now, %u MB asked for so far\\n",\n'
+    '\t\t\t\t\t\tnxq2_blocks, suballocate ? "shared" : "own", memory_type, (unsigned)(size >> 10),\n'
+    '\t\t\t\t\t\t(unsigned)(live >> 20), (unsigned)(nxq2_block_bytes >> 20));\n'
+    '\t\t\t}\n'
     '#endif\n', 'NXQ2 vk-block-count')
+# The memory heaps the driver reports, once (the crash at ~80% of the map's load bar: is it their size?).
+rep('src/client/refresh/vk/vk_device.c',
+    '\tvkGetPhysicalDeviceMemoryProperties(vk_device.physical, &vk_device.mem_properties);\n',
+    '\tvkGetPhysicalDeviceMemoryProperties(vk_device.physical, &vk_device.mem_properties);\n'
+    '#ifdef __SWITCH__ // NXQ2 vk-heaps\n'
+    '\tfor (uint32_t h = 0; h < vk_device.mem_properties.memoryHeapCount; h++)\n'
+    '\t\tCom_Printf("vk: memory heap %u: %u MB, flags 0x%x\\n", h,\n'
+    '\t\t\t(unsigned)(vk_device.mem_properties.memoryHeaps[h].size >> 20), vk_device.mem_properties.memoryHeaps[h].flags);\n'
+    '\tfor (uint32_t t = 0; t < vk_device.mem_properties.memoryTypeCount; t++)\n'
+    '\t\tCom_Printf("vk: memory type %u: heap %u, flags 0x%x\\n", t,\n'
+    '\t\t\tvk_device.mem_properties.memoryTypes[t].heapIndex, vk_device.mem_properties.memoryTypes[t].propertyFlags);\n'
+    '#endif\n', 'NXQ2 vk-heaps')
+# Steps of the renderer's map load, for the crash at ~80% of the load bar (the log stopped after the client's PVS).
+rep('src/client/refresh/vk/vk_model.c',
+    '\tr_worldmodel = Mod_ForName(fullname, NULL, true);\n',
+    '#ifdef __SWITCH__ // NXQ2 vk-map-trace\n\tCom_Printf("vk: loading the map %s\\n", fullname);\n#endif\n'
+    '\tr_worldmodel = Mod_ForName(fullname, NULL, true);\n'
+    '#ifdef __SWITCH__\n\tCom_Printf("vk: the map is loaded\\n");\n#endif\n', 'NXQ2 vk-map-trace')
+rep('src/client/refresh/vk/vk_model.c',
+    'RE_EndRegistration(void)\n{\n\tint i;\n\tmodel_t *mod;\n',
+    'RE_EndRegistration(void)\n{\n\tint i;\n\tmodel_t *mod;\n'
+    '#ifdef __SWITCH__ // NXQ2 vk-endreg-trace\n\tCom_Printf("vk: the map\'s models and pictures are registered\\n");\n#endif\n',
+    'NXQ2 vk-endreg-trace')
 rep('src/client/refresh/vk/vk_util.c',
     '\t\t// suballocate allowed\n\t\thost_visible != VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,\n',
     '\t\t// suballocate allowed\n'

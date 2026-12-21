@@ -43,6 +43,10 @@ static uint8_t s_kb_prev[256];
 static cvar_t *nx_gyro, *nx_gyro_sens, *nx_invert_y, *nx_look_speed, *nx_stick_deadzone;
 static cvar_t *cl_forwardspeed_v, *cl_sidespeed_v, *cl_run_v;
 
+static void init_cvars(void);
+static float deadzone(float v);
+static bool in_menu(void);
+
 static const struct { uint32_t bit; int key; } s_buttons[] = {
     { NXB_A, K_PAD_A }, { NXB_B, K_PAD_B }, { NXB_X, K_PAD_X }, { NXB_Y, K_PAD_Y },
     { NXB_L, K_PAD_L }, { NXB_R, K_PAD_R }, { NXB_ZL, K_PAD_ZL }, { NXB_ZR, K_PAD_ZR },
@@ -52,26 +56,34 @@ static const struct { uint32_t bit; int key; } s_buttons[] = {
     { NXB_SL, K_PAD_SL }, { NXB_SR, K_PAD_SR },
 };
 
-// The controller bindings and the settings a handheld needs. Run after default.cfg and before config.cfg, so the
-// player's own bindings and settings (saved in config.cfg) win.
-static const char s_defaults[] =
+// The controller bindings, the ReRelease's own gamepad scheme (its default.cfg) by button position: ZR fires, ZL and
+// the bottom button (B) jump, the right button (A) and a stick click crouch, the left button (Y) opens the field
+// computer, the D-pad left/right change weapon. Q2PRO has no weapon and item wheels, so R/L change weapon, X uses
+// the selected item, Minus opens the inventory and the D-pad up/down pick an item. nx_pad_layout counts the scheme:
+// a config.cfg saved with an older one gets these bindings again once (see nxq2_after_config).
+#define NXQ2_PAD_LAYOUT 2
+static const char s_binds[] =
     "bind PAD_ZR +attack\n"
-    "bind PAD_ZL +movedown\n"
-    "bind PAD_A +moveup\n"
-    "bind PAD_B weaplast\n"
+    "bind PAD_ZL +moveup\n"
+    "bind PAD_B +moveup\n"
+    "bind PAD_A +movedown\n"
+    "bind PAD_Y \"cmd help\"\n"
     "bind PAD_X invuse\n"
-    "bind PAD_Y inven\n"
     "bind PAD_L weapprev\n"
     "bind PAD_R weapnext\n"
-    "bind PAD_LEFT invprev\n"
-    "bind PAD_RIGHT invnext\n"
-    "bind PAD_UP invuse\n"
-    "bind PAD_DOWN invdrop\n"
-    "bind PAD_MINUS \"cmd help\"\n"
-    "bind PAD_LSTICK +speed\n"
+    "bind PAD_LEFT weapprev\n"
+    "bind PAD_RIGHT weapnext\n"
+    "bind PAD_UP invnext\n"
+    "bind PAD_DOWN invprev\n"
+    "bind PAD_MINUS inven\n"
+    "bind PAD_LSTICK +movedown\n"
     "bind PAD_RSTICK centerview\n"
     "bind PAD_SL weapprev\n"
-    "bind PAD_SR weapnext\n"
+    "bind PAD_SR weapnext\n";
+
+// The settings a handheld needs. Run after default.cfg and before config.cfg, so the player's own bindings and
+// settings (saved in config.cfg) win.
+static const char s_defaults[] =
     "set cl_run 1\n"
     "set freelook 1\n"
     "set s_khz 48\n"
@@ -83,8 +95,35 @@ static const char s_defaults[] =
 void nxq2_exec_defaults(bool game_change)
 {
     (void)game_change;
+    Cbuf_AddText(&cmd_buffer, s_binds);
     Cbuf_AddText(&cmd_buffer, s_defaults);
     Cbuf_Execute(&cmd_buffer);
+}
+
+// After config.cfg: a config saved with an older controller scheme (or none) gets the current bindings once.
+void nxq2_after_config(void)
+{
+    cvar_t *layout = Cvar_Get("nx_pad_layout", "0", CVAR_ARCHIVE);
+    if (layout->integer >= NXQ2_PAD_LAYOUT)
+        return;
+    Com_Printf("Controller: the ReRelease button scheme (layout %d)\n", NXQ2_PAD_LAYOUT);
+    Cbuf_AddText(&cmd_buffer, s_binds);
+    Cbuf_Execute(&cmd_buffer);
+    Cvar_SetInteger(layout, NXQ2_PAD_LAYOUT, FROM_CODE);
+}
+
+// The left stick's movement for the command sent to the server (CL_FinalizeCmd rebuilds it from the keys alone,
+// so without this the player aimed and fired but never walked: console test).
+void nxq2_pad_finalize(float *move)
+{
+    init_cvars();
+    if (in_menu() || cls.state != ca_active)
+        return;
+    nx_pad p;
+    nxhal_read_pad(&p);
+    float run = cl_run_v->integer ? 2.0f : 1.0f;   // the stick click crouches now (ReRelease scheme)
+    move[0] -= deadzone(p.ly) * cl_forwardspeed_v->value * run;
+    move[1] += deadzone(p.lx) * cl_sidespeed_v->value * run;
 }
 
 static void init_cvars(void)
@@ -318,7 +357,7 @@ void nxq2_pad_move(float *move, float *angles, int msec)
     }
     nx_pad p;
     nxhal_read_pad(&p);
-    float run = (cl_run_v->integer ^ (bool)Key_IsDown(K_PAD_LSTICK)) ? 2.0f : 1.0f;
+    float run = cl_run_v->integer ? 2.0f : 1.0f;   // the stick click crouches now (ReRelease scheme)
     move[0] -= deadzone(p.ly) * cl_forwardspeed_v->value * run;
     move[1] += deadzone(p.lx) * cl_sidespeed_v->value * run;
 
