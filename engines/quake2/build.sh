@@ -10,7 +10,9 @@
 # (Switch 2) or sd1/switch/quake2/ (Switch).
 set -o pipefail
 TARGET=switch2; ONLY=""
-for a in "$@"; do case $a in switch|switch2) TARGET=$a;; vk|gl) ONLY=$a;; esac; done
+for a in "$@"; do case $a in switch|switch2) TARGET=$a;; vk|gl|all) ONLY=$a;; esac; done
+# On Switch 2 the Yamagi build (Vulkan and OpenGL ES 3) is the port; the Q2PRO one is built only when asked for (gl, all).
+[ -z "$ONLY" ] && ONLY=vk; [ "$ONLY" = all ] && ONLY=""
 HERE=$(cd "$(dirname "$0")" && pwd)          # engines/quake2 in the port's clone
 REPO=$(cd "$HERE/../.." && pwd)
 W=/e/UZDoom/ounze/quake2

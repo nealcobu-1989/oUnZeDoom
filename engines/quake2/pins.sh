@@ -14,4 +14,4 @@ YQ2_COMMIT=cdee384a298069c617c659eec07aff8b2dcde384            # 2026-12-11 (8.7
 # SDL2 for Switch 2: devkitPro's SDL 2.28 as PokeDaisy's port ships it (pd-sdl.tgz), patched by sdl2/apply_sdl.py
 # (copied from libounze, branch engine/libounze 211d22e) and sdl2/apply_sdl_gyro.py.
 SDL_TGZ="/e/PokeDaisy NX2/port/pd-sdl.tgz"
-SDL_PATCH_V=1
+SDL_PATCH_V=2

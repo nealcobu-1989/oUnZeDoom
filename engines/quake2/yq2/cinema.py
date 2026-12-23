@@ -67,12 +67,12 @@ def apply(root, rep, here):
     # The picture goes to the renderer when it is a new one; NULL draws the last one again.
     C = 'src/client/cl_cin.c'
     rep(C, '\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, cin.pic, cin.color_bits);\n',
-        '\t{ /* NXQ2 cin-once */\n\t\tstatic const byte *shown;\n\t\tstatic int shown_frame;\n\n'
-        '\t\tif (cin.video_type == video_av && cl.cinematicframe > 0 &&\n'
-        '\t\t\tshown == cin.pic && shown_frame == cl.cinematicframe)\n\t\t{\n'
-        '\t\t\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, NULL, 32);\n\t\t}\n\t\telse\n\t\t{\n'
-        '\t\t\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, cin.pic, cin.color_bits);\n'
-        '\t\t\tshown = cin.pic;\n\t\t\tshown_frame = cl.cinematicframe;\n\t\t}\n\t}\n', 'NXQ2 cin-once')
+        '\tstatic const byte *shown; /* NXQ2 cin-once */\n\tstatic int shown_frame;\n\tbyte *pic = cin.pic;\n\n'
+        '\tif (cin.video_type == video_av && cl.cinematicframe > 0 &&\n'
+        '\t\tshown == pic && shown_frame == cl.cinematicframe)\n\t{\n\t\tcin.pic = NULL; /* for this call only */\n\t}\n'
+        '\tshown = pic;\n\tshown_frame = cl.cinematicframe;\n'
+        '\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, cin.pic, cin.color_bits);\n' # apply_rr.py draws the subtitles here
+        '\tcin.pic = pic;\n', 'NXQ2 cin-once')
     V = 'src/client/refresh/vk/vk_draw.c'
     rep(V, '\tif (bits == 32)\n\t{\n\t\tif (rows == 0 || cols > INT_MAX / rows / sizeof(unsigned))\n\t\t{\n\t\t\treturn;\n\t\t}\n\n'
         '\t\traw_image32 = malloc(cols * rows * sizeof(unsigned));\n\t\tif (!raw_image32)\n\t\t{\n\t\t\treturn;\n\t\t}\n\n'

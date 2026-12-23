@@ -83,9 +83,11 @@ static void SWITCH_JoystickUpdateSensors(SDL_Joystick *joystick, int index) {
     gyro[0] = st.angular_velocity.x * TURN;
     gyro[1] = st.angular_velocity.z * TURN;
     gyro[2] = -st.angular_velocity.y * TURN;
-    accel[0] = st.acceleration.x * G;
-    accel[1] = st.acceleration.z * G;
-    accel[2] = -st.acceleration.y * G;
+    /* SDL's accelerometer shows +1 g up at rest; the console's points down. With the wrong sign, programs that find
+     * "down" with it (Yamagi's gyro_space 1) turn the view the other way. */
+    accel[0] = -st.acceleration.x * G;
+    accel[1] = -st.acceleration.z * G;
+    accel[2] = st.acceleration.y * G;
     {
         const Uint64 now_us = armTicksToNs(armGetSystemTick()) / 1000;
         SDL_PrivateJoystickSensor(joystick, SDL_SENSOR_GYRO, now_us, gyro, 3);

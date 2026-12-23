@@ -45,7 +45,7 @@ static const char *const s_yq2cfg =
 	// Switch controllers: SDL names the buttons by position (SOUTH is B, EAST is A, NORTH is X, WEST is Y)
 	"bind TRIG_RIGHT +attack\nbind TRIG_LEFT +movedown\nbind BTN_EAST +moveup\nbind BTN_SOUTH weaplast\n"
 	"bind BTN_NORTH invuse\nbind BTN_WEST inven\nbind SHOULDR_LEFT weapprev\nbind SHOULDR_RIGHT weapnext\n"
-	"bind DP_LEFT invprev\nbind DP_RIGHT invnext\nbind DP_UP invuse\nbind DP_DOWN invdrop\n"
+	"bind DP_LEFT invprev\nbind DP_RIGHT invnext\nbind DP_UP invuse\nbind DP_DOWN inven\n"
 	"bind BTN_BACK \"cmd help\"\nbind STICK_LEFT +speed\nbind STICK_RIGHT centerview\n"
 	"set viewsize 100\nset crosshair 1\nset cl_run 1\nset hand 0\nset freelook 1\n"
 	"set vid_fullscreen 1\nset s_openal 0\nset cl_http_downloads 0\n";
@@ -91,8 +91,21 @@ int main(int argc, char **argv)
 	static const int GYRO_MODE[3] = { 0, 3, 1 };   // off, always on, on while +gyroaction (ZL) is held
 	snprintf(buf, sizeof buf, "set gyro_mode %d\n", GYRO_MODE[nxq2_opt.gyro < 0 || nxq2_opt.gyro > 2 ? 1 : nxq2_opt.gyro]);
 	launch += buf;
+	// The player's config.cfg holds the bindings of the last session.
+	std::string saved;
+	if (FILE *f = fopen((home + "baseq2/config.cfg").c_str(), "r"))
+	{
+		char part[4096]; size_t n;
+		while ((n = fread(part, 1, sizeof part, f)) > 0) saved.append(part, n);
+		fclose(f);
+	}
 	if (nxq2_opt.gyro == 2)
 		launch += "bind TRIG_LEFT +gyroaction\nbind STICK_LEFT +movedown\n";
+	else if (saved.find("+gyroaction") != std::string::npos)   // the option was changed: ZL crouches again
+		launch += "bind TRIG_LEFT +movedown\nbind STICK_LEFT +speed\n";
+	if (saved.find("nx_pad_layout") == std::string::npos)   // once: the D-pad no longer drops items
+		launch += "bind DP_DOWN inven\n";
+	launch += "seta nx_pad_layout 2\n";
 	snprintf(buf, sizeof buf, "set gyro_yawsensitivity %.2f\nset gyro_pitchsensitivity %.2f\n",
 		2.5f * nxq2_opt.gyro_sens, 2.5f * nxq2_opt.gyro_sens * (nxq2_opt.invert_y ? -1.f : 1.f));
 	launch += buf;

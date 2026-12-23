@@ -1,18 +1,12 @@
 oUnZe Quake II for Switch 2 (working name)  -  test build
 =========================================================
 
-Two programs share this folder and the game data:
+  quake2/quake2.nro     Yamagi Quake II Remaster. Launcher > OPTIONS > Graphics API picks its renderer: Vulkan (default,
+                        on OunceVK, the console's Vulkan driver) or OpenGL ES 3 (through Zink). Its game code plays the
+                        original game, both mission packs and the re-release's units (Quake II 64, Call of the Machine);
+                        it is still in development upstream, and we added re-release features it lacked (see "Known gaps").
 
-  quake2/quake2.nro       YAMAGI (recommended). Yamagi Quake II Remaster. Launcher > Options > Graphics API picks its
-                        renderer: Vulkan (default) or OpenGL ES 3 (through Zink). Vulkan runs natively on
-                        OunceVK, the console's Vulkan driver. Its game code plays the original game, both mission packs
-                        and the re-release's units (Quake II 64, Call of the Machine), but it is still in development
-                        upstream; we added the re-release features it still lacked (see "Known gaps").
-  quake2-gl/quake2-gl.nro OPENGL. Q2PRO with the re-release's own game code (q2pro-rerelease-dll): the most faithful
-                        re-release single player, drawn with OpenGL ES 3 / OpenGL through Zink on top of the same Vulkan
-                        driver. Use it if a unit or map does not work in the Vulkan build.
-
-Both have the same launcher, the same data folders and separate saves (home/vk-... and home/gl-...).
+quake2-gl/quake2-gl.nro (Q2PRO) is retired: the program above has both renderers. Its saves (home/gl-...) stay its own.
 No game data comes with them: you copy the files of your own copy (Steam or GOG).
 
 
@@ -60,7 +54,7 @@ The launcher only shows what it finds, and tells you what is missing.
 4. After the test, please send these files from sdmc:/switch/quake2/:
      quake2.log, quake2-err.log, logs/exit-trace.txt, logs/crash.txt (if there is one)
    The first start compiles shaders (a few seconds of stutter in each new place); they are kept in cache/.
-5. Then the same with quake2-gl/quake2-gl.nro ("oUnZe Quake II (OpenGL)"); its logs are quake2-gl.log and quake2-gl-err.log.
+5. Then the same with OPTIONS > Graphics API on OpenGL ES 3.
 
 Controls (change them in the game's menu; Vulkan build: Options > Gamepad, OpenGL build: Options > Keys):
   Left stick   move           Right stick / gyro   look
@@ -68,7 +62,7 @@ Controls (change them in the game's menu; Vulkan build: Options > Gamepad, OpenG
   A            jump           B                     last weapon
   L / R        previous / next weapon
   X            use item       Y                     inventory
-  D-pad        left/right: choose item, up: use item, down: drop item
+  D-pad        left/right: choose item, up: use item, down: inventory
   Minus        help computer  Plus                  menu
   L3           walk           R3                    center view
 In menus: A confirms, B goes back (swap them in OPTIONS > Confirm button), D-pad or left stick moves.
@@ -82,7 +76,8 @@ A USB keyboard works as on a PC (the ` key opens the console).
 A mod is a folder next to baseq2 with .pak or .pkz files or a maps/ folder:
   sdmc:/switch/quake2/rerelease/<mod>/   for the enhanced edition (most new maps are made for it)
   sdmc:/switch/quake2/classic/<mod>/     for the original edition
-The MODS tab lists them with their maps; pick a map and press A. Loose files (textures, sounds, maps) in a mod
+The MODS tab lists them with their maps; pick a map and press A. Maps put in baseq2/maps (or in another .pak or .pkz in
+baseq2) are listed there too, as "Added maps". Loose files (textures, sounds, maps) in a mod
 folder override the ones in the .pak files.
 Mods that bring their own game code (a gamex86.dll / game.so) cannot run on Switch 2 (it cannot load code at run
 time); maps, textures, models and sounds work.

@@ -415,6 +415,30 @@ void scan()
 			g_mods.push_back(e);
 		}
 	};
+	// Maps the player added to baseq2 itself (many community maps say to put them in baseq2/maps).
+	auto extra = [&](const string &base, int ed, int own_paks) {
+		Entry e{ T("Added maps"), T("Maps added to baseq2"), ed, "", "" };
+		for (const string &f : list_dir(base + "baseq2/maps", false))
+			if (ends_with(f, ".bsp")) e.maps.push_back(lower(f).substr(0, f.size() - 4));
+		for (const string &f : list_dir(base + "baseq2", false))
+		{
+			bool own = false;
+			for (int i = 0; i < own_paks; i++) if (lower(f) == "pak" + std::to_string(i) + ".pak") own = true;
+			if (own) continue;
+			vector<PackEntry> es;
+			if (ends_with(f, ".pak") ? pak_list(base + "baseq2/" + f, es) : (ends_with(f, ".pkz") || ends_with(f, ".zip")) && zip_list(base + "baseq2/" + f, es))
+				for (auto &p : es)
+				{
+					string n = lower(p.name);
+					if (!n.compare(0, 5, "maps/") && ends_with(n, ".bsp")) e.maps.push_back(n.substr(5, n.size() - 9));
+				}
+		}
+		std::sort(e.maps.begin(), e.maps.end());
+		e.maps.erase(std::unique(e.maps.begin(), e.maps.end()), e.maps.end());
+		if (!e.maps.empty()) g_mods.push_back(e);
+	};
+	if (g_haveRR) extra(rr, NXQ2_RERELEASE, 1);
+	if (g_haveClassic) extra(cl, NXQ2_CLASSIC, 3);
 	mods(rr, NXQ2_RERELEASE, { "baseq2", "localization", "music", "video", "videos", "docs", "manual" });
 	mods(cl, NXQ2_CLASSIC, { "baseq2", "xatrix", "rogue", "ctf", "music", "docs" });
 	nxhal_log("launcher: enhanced %s, original %s, %d campaigns, %d mods\n", g_haveRR ? "found" : "missing",
@@ -750,7 +774,7 @@ bool screen_play(uint32_t k)
 		help = F("Starts a new game at {0}.", { cur.command.substr(cur.command.find(' ') + 1) }) + "\n" + F("Skill: {0}", { T(SKILL[g_set.skill]) });
 #ifdef NXQ2_YQ2
 	if (cur.edition == NXQ2_RERELEASE)
-		help += "\n\n" + string(T("Yamagi Quake II Remaster's game code plays the re-release's units; it is still in development, so some effects and rare map features are missing. The OpenGL build (ounze-quake2-gl) uses the re-release's own game code."));
+		help += "\n\n" + string(T("Yamagi Quake II Remaster's game code plays the re-release's units; it is still in development, so some effects and rare map features are missing."));
 	else
 		help += "\n\n" + string(T("The original game code. Saved games of the two editions are kept apart."));
 #else

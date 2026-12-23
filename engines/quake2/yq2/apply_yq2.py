@@ -358,6 +358,50 @@ rep('src/common/frame.c', '\tCom_Printf("==== Yamagi Quake II Initialized ====\\
     '\tCom_Printf("==== Yamagi Quake II Initialized ====\\n\\n");\n#ifdef __SWITCH__ // NXQ2 time-start\n'
     '\tprintf("load: the engine started in %d ms\\n", Sys_Milliseconds());\n#endif\n', 'NXQ2 time-start')
 
+# Lines for the log, not for the player: what the game code prints for developers, and all that is printed while a level
+# loads (they showed over the first seconds of the next level).
+rep('src/server/sv_game.c', '\tvsnprintf(msg, sizeof(msg), fmt, argptr);\n\tva_end(argptr);\n\n\tCom_Printf("%s", msg);\n}\n',
+    '\tvsnprintf(msg, sizeof(msg), fmt, argptr);\n\tva_end(argptr);\n\n'
+    '#ifdef __SWITCH__ // NXQ2 dprintf-log\n\tif (!Cvar_VariableValue("developer"))\n\t{\n\t\tSys_ConsoleOutput(msg);\n\t\treturn;\n\t}\n#endif\n'
+    '\tCom_Printf("%s", msg);\n}\n', 'NXQ2 dprintf-log')
+rep('src/client/cl_console.c', '\t\t\tif (con.current >= 0)\n\t\t\t{\n\t\t\t\tcon.times[con.current % NUM_CON_TIMES] = cls.realtime;\n',
+    '\t\t\tif (con.current >= 0)\n\t\t\t{\n\t\t\t\tcon.times[con.current % NUM_CON_TIMES] = cls.realtime;\n'
+    '#ifdef __SWITCH__ // NXQ2 quiet-load\n\t\t\t\tif (cls.disable_screen || cls.state != ca_active || !cl.refresh_prepped)\n'
+    '\t\t\t\t{\n\t\t\t\t\tcon.times[con.current % NUM_CON_TIMES] = 0;\n\t\t\t\t}\n#endif\n', 'NXQ2 quiet-load')
+
+# Sound: the audio thread plays a ring that the main thread fills a little ahead. While the main thread saves and loads a
+# level the ring went round and round (the last half second of music, again and again). Count what is really there;
+# past it, silence, after a short fade.
+rep('src/client/sound/sdl.c', 'static int playpos = 0;\n',
+    'static int playpos = 0;\nstatic int nxq2_ahead; /* NXQ2 snd-ahead: samples mixed and not played yet (under SDL_LockAudio) */\n', 'NXQ2 snd-ahead')
+rep('src/client/sound/sdl.c', '\tSDL_PaintChannels(endtime);\n#ifndef USE_SDL3\n\tSDL_UnlockAudio();\n',
+    '\tSDL_PaintChannels(endtime);\n\tnxq2_ahead = (paintedtime - soundtime) * sound.channels; /* NXQ2 snd-count */\n#ifndef USE_SDL3\n\tSDL_UnlockAudio();\n', 'NXQ2 snd-count')
+rep('src/client/sound/sdl.c', '\tif (playpos >= samplesize)\n\t{\n\t\tplaypos = 0;\n\t}\n}\n',
+    '\tif (playpos >= samplesize)\n\t{\n\t\tplaypos = 0;\n\t}\n\n'
+    '\t{ /* NXQ2 snd-silence */\n\t\tint want = length / (backend->samplebits / 8);\n\n'
+    '\t\tif (nxq2_ahead < want)\n\t\t{\n\t\t\tint have = nxq2_ahead > 0 ? nxq2_ahead : 0, i;\n\n'
+    '\t\t\tif (backend->samplebits == 16)\n\t\t\t{\n\t\t\t\tshort *out = (short *)stream;\n\n'
+    '\t\t\t\tfor (i = 0; i < have; i++)\n\t\t\t\t{\n\t\t\t\t\tout[i] = out[i] * (long long)(have - i) / have;\n\t\t\t\t}\n\t\t\t}\n'
+    '\t\t\tmemset(stream + have * (backend->samplebits / 8), 0, length - have * (backend->samplebits / 8));\n'
+    '\t\t\tnxq2_ahead = 0;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tnxq2_ahead -= want;\n\t\t}\n\t}\n}\n', 'NXQ2 snd-silence')
+
+# "B / Jump": the on-screen hints name the console's buttons, not the keyboard's keys, and the re-release's weapon and
+# item wheels (which Yamagi has not got) point to the inventory.
+rep('src/client/cl_inventory.c', 'CL_GetBindByAction(const char *binding)\n{\n\tsize_t j;\n\n',
+    'CL_GetBindByAction(const char *binding)\n{\n\tsize_t j;\n\n'
+    '#ifdef __SWITCH__ // NXQ2 pad-names\n'
+    '\tstatic const struct { const char *key, *name; } pad[] = {\n'
+    '\t\t{"BTN_EAST", "A"}, {"BTN_SOUTH", "B"}, {"BTN_NORTH", "X"}, {"BTN_WEST", "Y"},\n'
+    '\t\t{"SHOULDR_LEFT", "L"}, {"SHOULDR_RIGHT", "R"}, {"TRIG_LEFT", "ZL"}, {"TRIG_RIGHT", "ZR"},\n'
+    '\t\t{"BTN_BACK", "Minus"}, {"STICK_LEFT", "Left stick click"}, {"STICK_RIGHT", "Right stick click"},\n'
+    '\t\t{"DP_UP", "D-pad up"}, {"DP_DOWN", "D-pad down"}, {"DP_LEFT", "D-pad left"}, {"DP_RIGHT", "D-pad right"}};\n\n'
+    '\tif (!Q_strncasecmp(binding, "+wheel", 6))\n\t{\n\t\tbinding = "inven";\n\t}\n\n'
+    '\tfor (j = K_JOY_FIRST_BTN; j < K_JOY_FIRST_BTN_ALT; j++)\n\t{\n'
+    '\t\tif (keybindings[j] && !Q_stricmp(keybindings[j], binding))\n\t\t{\n'
+    '\t\t\tconst char *key = Key_KeynumToString(j);\n\t\t\tsize_t i;\n\n'
+    '\t\t\tfor (i = 0; i < ARRLEN(pad); i++)\n\t\t\t{\n\t\t\t\tif (!strcmp(pad[i].key, key))\n\t\t\t\t{\n\t\t\t\t\treturn pad[i].name;\n\t\t\t\t}\n\t\t\t}\n\n'
+    '\t\t\treturn key;\n\t\t}\n\t}\n#endif\n\n', 'NXQ2 pad-names')
+
 # Cinematics: decoded ahead by a thread of their own (see cinema/avdecode.h), and a frame is uploaded once, when it
 # changes: Draw_StretchRaw with no data draws the last one again.
 import cinema
