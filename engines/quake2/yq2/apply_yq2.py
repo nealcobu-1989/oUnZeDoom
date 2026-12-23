@@ -421,6 +421,12 @@ rep('src/client/cl_effects.c', '\t\tshadow = cl.shadowdefs + i;\n',
 rep('src/client/refresh/files/light.c', '\t\tif (x >= leaf->size[0] ||\n',
     '\t\tif (x < 0 || y < 0 || z < 0 || /* NXQ2 grid-bounds */\n\t\t\tx >= leaf->size[0] ||\n', 'NXQ2 grid-bounds')
 
+# A monster with a light's colour in its skin number (fact1 has one, with id's game code): no such skin, not a crash.
+rep('src/client/refresh/vk/vk_mesh.c', 'if (currententity->skinnum < currentmodel->numskins)',
+    'if (currententity->skinnum >= 0 && currententity->skinnum < currentmodel->numskins) /* NXQ2 skin-number */', 'NXQ2 skin-number')
+rep('src/client/refresh/gl3/gl3_mesh.c', 'if (currententity->skinnum < model->numskins)',
+    'if (currententity->skinnum >= 0 && currententity->skinnum < model->numskins) /* NXQ2 skin-number */', 'NXQ2 skin-number')
+
 # The re-release's weapon and item wheels.
 sys.path.insert(0, os.path.join(HERE, 'wheel'))
 import wheel
