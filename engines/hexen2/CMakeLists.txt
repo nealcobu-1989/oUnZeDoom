@@ -48,7 +48,7 @@ set(H2PATCH_SOURCES ${UHEXEN2}/h2patch/h2patch3.c ${UHEXEN2}/libs/xdelta3/xdelta
 set(PLATFORM_SOURCES
 	${PORT}/sys_nx.c ${PORT}/vid_nx.c ${PORT}/in_nx.c ${PORT}/snd_nx.c ${PORT}/cd_nx.c ${PORT}/snd_vorbis_nx.c
 	${PORT}/nx_data.c ${PORT}/nx_defaults.c ${PORT}/nx_h2patch.c ${PORT}/nx_stb.c ${PORT}/nx_stbi.c
-	${PORT}/nx_hal.c ${PORT}/nx_threads.c
+	${PORT}/nx_hal.c ${PORT}/nx_net.c ${PORT}/nx_threads.c
 	${PORT}/nx_launcher.cpp ${PORT}/nx_ui.cpp ${PORT}/nx_i18n.cpp
 )
 

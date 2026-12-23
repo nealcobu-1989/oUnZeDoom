@@ -39,6 +39,7 @@
 #include <switch.h>
 
 #include "nx_hal.h"
+#include "nx_net.h"
 #include "nx_h2.h"
 
 #define ENGINE_STACK_SIZE	0x800000	/* 8 MB: the main thread's stack is the loader's choice */
@@ -407,7 +408,8 @@ static void BuildArguments (const char *self)
 	char	num[16], extra[sizeof(launch.extra)], *tok;
 
 	AddArg (self ? self : "hexen2");
-	AddArg ("-noudp");		/* no network play in this port yet: nothing to set up */
+	if (!nxnet_start ())		/* no connection: no network driver */
+		AddArg ("-noudp");
 	if (launch.portals)
 		AddArg ("-portals");
 	else
@@ -639,6 +641,7 @@ int main (int argc, char **argv)
 			threadWaitForExit(&thread);
 			threadClose(&thread);
 			nxhal_trace ("Exit: engine thread joined");
+			nxnet_stop ();
 		}
 		/* Back to the launcher after a normal quit; after an error, or when the system closes us, to the
 		 * homebrew menu. */

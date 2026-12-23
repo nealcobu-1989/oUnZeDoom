@@ -132,4 +132,10 @@ rep('engine/h2shared/screen.c', 'static void SCR_DrawConsole (void)\n{\n',
     '#if defined(__SWITCH__) /* NXH2 startbar: while the engine starts, this screen and not the console */\n'
     '\tif (!host_initialized)\n\t{\n\t\tSCR_DrawStartup ();\n\t\treturn;\n\t}\n#endif\n', 'NXH2 startbar')
 
+# --- Network play: the console's own address comes from the system. gethostbyname(gethostname()) asks a name server.
+rep('engine/hexen2/net_udp.c', '\tmyAddr.s_addr = htonl(INADDR_LOOPBACK);\n\tif (gethostname(buff, MAXHOSTNAMELEN) != 0)\n',
+    '\tmyAddr.s_addr = htonl(INADDR_LOOPBACK);\n#if defined(__SWITCH__) /* NXH2 net-address */\n'
+    '\t{\n\t\textern unsigned nxnet_ip (void);\n\t\tmyAddr.s_addr = nxnet_ip ();\n\t}\n\tif (0)\n#else\n'
+    '\tif (gethostname(buff, MAXHOSTNAMELEN) != 0)\n#endif\n', 'NXH2 net-address')
+
 print('apply.py: %d change(s) made, %d already there' % (done, skipped))
