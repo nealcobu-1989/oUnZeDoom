@@ -20,13 +20,17 @@
  */
 #include "g_local.h"
 #include "yq_abi.h"
+#include "rr_client.h"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
 extern game_export_t *GetGameAPI(game_import_t *import);
+extern void Pmove(pmove_t *pmove);
 
 namespace
 {
@@ -1080,8 +1084,17 @@ void i_multicast(gvec3_cref_t origin, multicast_t to, bool reliable)
 	yq.multicast(V(origin), static_cast<int>(to) + (reliable ? 3 : 0));
 }
 
+/* bots have nobody on the other side */
+inline bool nobody(const edict_t *e) { return e && (e->svflags & SVF_BOT); }
+
 void i_unicast(edict_t *e, bool reliable, uint32_t)
 {
+	if (nobody(e))
+	{
+		ops->clear();
+		return;
+	}
+
 	flush_ops();
 	yq.unicast(proxy_of(e), reliable);
 }
@@ -1093,13 +1106,18 @@ void print_to(edict_t *e, int level, const char *text)
 {
 	int kind = level & 7;
 
+	if (nobody(e) && !(level & PRINT_BROADCAST))
+	{
+		return;
+	}
+
 	if (kind == PRINT_CENTER || kind == PRINT_TYPEWRITER)
 	{
 		if (level & PRINT_BROADCAST)
 		{
 			for (int i = 1; i <= num_pclients; i++)
 			{
-				if (ge->edicts[i].inuse && ge->edicts[i].client)
+				if (ge->edicts[i].inuse && ge->edicts[i].client && !nobody(&ge->edicts[i]))
 				{
 					yq.centerprintf(&proxies[i], "%s", text);
 				}
@@ -1188,15 +1206,9 @@ const char *i_argv(int n) { return yq.argv(n); }
 const char *i_args() { return yq.args(); }
 void *i_GetExtension(const char *) { return nullptr; }
 void i_Bot_Edict(const edict_t *) {}
+// only used by the game's own debugging of bots
 GoalReturnCode i_Bot_MoveToPoint(const edict_t *, gvec3_cref_t, const float) { return GoalReturnCode::Error; }
 GoalReturnCode i_Bot_FollowActor(const edict_t *, const edict_t *) { return GoalReturnCode::Error; }
-
-bool i_GetPathToGoal(const PathRequest &, PathInfo &info)
-{
-	info = {};
-	info.returnCode = PathReturnCode::NoNavAvailable;
-	return false;
-}
 
 void i_Draw_Line(gvec3_cref_t, gvec3_cref_t, const rgba_t &, const float, const bool) {}
 void i_Draw_Point(gvec3_cref_t, const float, const rgba_t &, const float, const bool) {}
@@ -1315,6 +1327,138 @@ bool i_Info_SetValueForKey(char *s, const char *key, const char *value)
 }
 
 /* ------------------------------------------------------------------ */
+/* Finding the way, and the bots */
+
+#include "rr_nav.inl"
+#include "rr_bots.inl"
+
+/* ------------------------------------------------------------------ */
+/* The player's moves in the client: the same function as in the game, against the same world, from the exact state
+ * that the snapshot was made of (the message rounds it to eighths of a unit). */
+
+struct moment_t { pmove_state_t s; int origin[3]; };
+
+constexpr int MOMENTS = 16;
+std::vector<moment_t> *moments; // of each client, the last ones
+uint32_t moments_next;
+pmove_state_t predicted;
+int predicted_client;
+
+void moment_record()
+{
+	for (int i = 0; i < num_pclients; i++)
+	{
+		const edict_t *e = &ge->edicts[i + 1];
+
+		if (!e->inuse || !e->client || nobody(e))
+		{
+			continue;
+		}
+
+		moment_t &m = (*moments)[i * MOMENTS + moments_next % MOMENTS];
+
+		m.s = e->client->ps.pmove;
+		m.s.origin = e->s.origin;
+		m.s.velocity = e->velocity;
+
+		for (int k = 0; k < 3; k++)
+		{
+			m.origin[k] = static_cast<int>(V(e->s.origin)[k] * 8.0f);
+		}
+	}
+
+	moments_next++;
+}
+
+int rr_predict_begin(int client, const void *state, const int *origin)
+{
+	const yq_pmove_state_t &in = *static_cast<const yq_pmove_state_t *>(state);
+
+	if (!ge || !proxies || client < 0 || client >= num_pclients || !ge->edicts[client + 1].inuse || !ge->edicts[client + 1].client)
+	{
+		return 0;
+	}
+
+	predicted_client = client;
+
+	for (uint32_t back = 1; back <= MOMENTS && back <= moments_next; back++)
+	{
+		const moment_t &m = (*moments)[client * MOMENTS + (moments_next - back) % MOMENTS];
+		bool same = (m.s.pm_flags & 0x7f) == in.pm_flags;
+
+		for (int k = 0; k < 3; k++)
+		{
+			same = same && m.origin[k] == origin[k] && short_coord(V(m.s.velocity)[k]) == in.velocity[k];
+		}
+
+		if (same)
+		{
+			predicted = m.s;
+			return 1;
+		}
+	}
+
+	static const pmtype_t types[] = {PM_NORMAL, PM_SPECTATOR, PM_DEAD, PM_GIB, PM_FREEZE};
+
+	predicted = ge->edicts[client + 1].client->ps.pmove;
+	predicted.pm_type = types[std::clamp<int>(in.pm_type, 0, 4)];
+	predicted.pm_flags = static_cast<pmflags_t>(in.pm_flags);
+	predicted.pm_time = in.pm_time * 8;
+	predicted.gravity = in.gravity;
+
+	for (int k = 0; k < 3; k++)
+	{
+		Vm(predicted.origin)[k] = origin[k] * 0.125f;
+		Vm(predicted.velocity)[k] = in.velocity[k] * 0.125f;
+		Vm(predicted.delta_angles)[k] = in.delta_angles[k] * (360.0f / 65536.0f);
+	}
+
+	return 1;
+}
+
+trace_t rr_world_clip(gvec3_cref_t start, gvec3_cptr_t mins, gvec3_cptr_t maxs, gvec3_cref_t end, contents_t mask)
+{
+	return i_clip(ge->edicts, start, mins, maxs, end, mask);
+}
+
+usercmd_t cmd_in(const yq_usercmd_t *in);
+
+void rr_predict_step(void *move, int *origin)
+{
+	yq_pmove_t &out = *static_cast<yq_pmove_t *>(move);
+	edict_t *e = &ge->edicts[predicted_client + 1];
+	pmove_t pm{};
+
+	pm.s = predicted;
+	pm.cmd = cmd_in(&out.cmd);
+	pm.player = e;
+	pm.trace = i_trace;
+	pm.clip = rr_world_clip;
+	pm.pointcontents = i_pointcontents;
+	pm.viewoffset = e->client->ps.viewoffset;
+	pm.mins = e->mins;
+	pm.maxs = e->maxs;
+	Pmove(&pm);
+	predicted = pm.s;
+
+	for (int k = 0; k < 3; k++)
+	{
+		origin[k] = static_cast<int>(V(pm.s.origin)[k] * 8.0f);
+		out.s.velocity[k] = short_coord(V(pm.s.velocity)[k]);
+		out.viewangles[k] = V(pm.viewangles)[k];
+		out.mins[k] = V(pm.mins)[k];
+		out.maxs[k] = V(pm.maxs)[k];
+	}
+
+	out.s.pm_flags = static_cast<yq_byte>(pm.s.pm_flags & 0x7f);
+	out.viewheight = pm.s.viewheight;
+	out.watertype = pm.watertype;
+	out.waterlevel = pm.waterlevel;
+}
+
+const rr_client_t rr_client = {RR_CLIENT_VERSION, rr_predict_begin, rr_predict_step};
+
+/* ------------------------------------------------------------------ */
 /* The weapon and item wheels: the counterpart of yq2/wheel/g_wheel.c */
 
 void wheel_send(edict_t *e, std::string &text)
@@ -1431,10 +1575,16 @@ void x_Init()
 	yqe.edict_size = sizeof(yq_edict_t);
 	yqe.max_edicts = YQ_MAX_EDICTS;
 	yqe.num_edicts = static_cast<int>(ge->num_edicts);
+	moments->assign(num_pclients * MOMENTS, moment_t{});
+	moments_next = 0;
+	bot_min = yq.cvar("bot_minclients", "0", CVAR_ARCHIVE);
+	bot_skill = yq.cvar("bot_skill", "2", CVAR_ARCHIVE);
 }
 
 void x_Shutdown()
 {
+	bots_clear();
+	nav_unload();
 	ge->Shutdown();
 	free(proxies);
 	free(pclients);
@@ -1450,6 +1600,9 @@ void x_SpawnEntities(const char *mapname, char *entstring, const char *spawnpoin
 	proxies_clear();
 	events_sent = false;
 	ops->clear();
+	nav_unload();
+	bots_new_map();
+	moments_next = 0;
 	cvars_update();
 	ge->SpawnEntities(mapname, entstring, spawnpoint);
 	leave();
@@ -1549,6 +1702,9 @@ void x_ReadLevel(const char *filename)
 {
 	cvars_update();
 	proxies_clear();
+	nav_unload();
+	bots_new_map();
+	moments_next = 0;
 	load_file(filename, ge->ReadLevelJson);
 	leave();
 }
@@ -1556,6 +1712,7 @@ void x_ReadLevel(const char *filename)
 yq_bool x_ClientConnect(yq_edict_t *p, char *userinfo)
 {
 	enter();
+	bots_make_room(static_cast<int>(p - proxies));
 
 	bool ok = ge->ClientConnect(real_of(p), userinfo, "", false);
 
@@ -1597,7 +1754,7 @@ void x_ClientCommand(yq_edict_t *p)
 	leave();
 }
 
-void x_ClientThink(yq_edict_t *p, yq_usercmd_t *in)
+usercmd_t cmd_in(const yq_usercmd_t *in)
 {
 	usercmd_t cmd{};
 
@@ -1622,6 +1779,13 @@ void x_ClientThink(yq_edict_t *p, yq_usercmd_t *in)
 	cmd.sidemove = in->sidemove;
 	cmd.server_frame = frame_count;
 
+	return cmd;
+}
+
+void x_ClientThink(yq_edict_t *p, yq_usercmd_t *in)
+{
+	usercmd_t cmd = cmd_in(in);
+
 	enter();
 	ge->ClientThink(real_of(p), &cmd);
 	leave();
@@ -1631,15 +1795,22 @@ void x_RunFrame()
 {
 	enter();
 	frame_count++;
+	bots_frame();
 	ge->RunFrame(true);
 	leave();
+	moment_record();
 	events_sent = true;
 }
 
 void x_ServerCommand()
 {
 	enter();
-	ge->ServerCommand();
+
+	if (!bots_command())
+	{
+		ge->ServerCommand();
+	}
+
 	leave();
 }
 
@@ -1653,6 +1824,10 @@ extern "C" __attribute__((visibility("default"))) yq_export_t *GetGameAPI(yq_imp
 	delete cvars;
 	delete surfaces;
 	delete ops;
+	delete moments;
+	moments = new std::vector<moment_t>;
+	nav_unload();
+	bots_clear();
 	cvars = new std::unordered_map<std::string, cvar_mirror_t>;
 	surfaces = new std::unordered_map<const yq_csurface_t *, csurface_t>;
 	ops = new std::vector<op_t>;
@@ -1754,4 +1929,10 @@ extern "C" __attribute__((visibility("default"))) yq_export_t *GetGameAPI(yq_imp
 	yqe.ServerCommand = x_ServerCommand;
 
 	return &yqe;
+}
+
+/* For the client in the same program (rr_client.h). */
+extern "C" __attribute__((visibility("default"))) const rr_client_t *RRClientAPI(void)
+{
+	return &rr_client;
 }

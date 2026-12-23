@@ -433,5 +433,12 @@ import wheel
 wheel.client(ROOT, rep)
 wheel.game(ROOT, rep, 'src/game', 'src/game/g_cmds.c', '(int)itemlist_len')
 
+# The compass, the player's moves and the bots of the re-release's own game code.
+import importlib.util
+spec = importlib.util.spec_from_file_location('rrclient', os.path.join(HERE, 'rrgame/client.py'))
+rrclient = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rrclient)
+rrclient.patch(ROOT, rep)
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

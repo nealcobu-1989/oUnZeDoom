@@ -83,6 +83,7 @@ void *q2g_refgles3_GetRefAPI(void *import);
 MODULE_SECTIONS(yq2game)
 #ifdef NXQ2_IDGAME
 void *q2g_idgame_GetGameAPI(void *import);
+void *q2g_idgame_RRClientAPI(void);
 MODULE_SECTIONS(idgame)
 #endif
 MODULE_SECTIONS(refvk)
@@ -103,6 +104,7 @@ static nxmodule_t s_idgame = { "the re-release's own (id Software, 2023)", (void
 static nxmodule_t s_refvk = { "ref_vk (Vulkan renderer)", (void *)q2g_refvk_GetRefAPI, SECTIONS_OF(refvk) };
 static nxmodule_t s_refgles3 = { "ref_gles3 (OpenGL ES 3 renderer)", (void *)q2g_refgles3_GetRefAPI, SECTIONS_OF(refgles3) };
 static qboolean s_game_loaded;
+static const nxmodule_t *s_game_now;
 
 // The renderer of this session ("vk" or "gles3"), from the launcher (yq2_main.cpp); vid.c offers no other.
 const char *nxyq2_renderer = "vk";
@@ -150,6 +152,20 @@ void
 Sys_UnloadGame(void)
 {
 	s_game_loaded = false;
+	s_game_now = NULL;
+}
+
+// What else a game library offers (sv_game.c).
+void *
+Sys_GetGameSymbol(const char *name)
+{
+#ifdef NXQ2_IDGAME
+	if (s_game_loaded && s_game_now == &s_idgame && !strcmp(name, "RRClientAPI"))
+	{
+		return (void *)q2g_idgame_RRClientAPI;
+	}
+#endif
+	return NULL;
 }
 
 void *
@@ -182,6 +198,7 @@ Sys_GetGameAPI(void *parms)
 	Com_Printf("Game code: %s\n", m->name);
 	fresh_start(m);
 	s_game_loaded = true;
+	s_game_now = m;
 	return ((fnAPI)m->entry)(parms);
 }
 

@@ -95,7 +95,7 @@ endfunction()
 
 if(RRGAME_DIR)
 	add_rrgame(idgame ${RRGAME_DIR})
-	list(APPEND MODULES idgame:GetGameAPI)
+	list(APPEND MODULES idgame:GetGameAPI,RRClientAPI)
 endif()
 
 set(MOD_OBJS)
