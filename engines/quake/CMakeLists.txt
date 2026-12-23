@@ -38,9 +38,9 @@ set(SOURCES
 	server/move.c server/physics.c server/server.c server/user.c server/world.c
 	sound/audio_sdl2.c sound/audio_sdl3.c sound/bgmusic.c sound/cd_null.c sound/codec.c sound/dma.c sound/memory.c
 	sound/mix.c sound/umx.c sound/wave.c sound/vorbis.c
-	# the port (overlay/): replaces platform/main.c, sys_sdl_unix.c, linux.c and net/bsd.c, udp.c
+	# the port (overlay/): replaces platform/main.c, sys_sdl_unix.c, linux.c and net/bsd.c
 	platform/nx/main_nx.c platform/nx/sys_nx.c platform/nx/net_nx.c
-	platform/nx/nx_hal_ounze.c
+	platform/nx/nx_hal_ounze.c platform/nx/nx_net.c net/udp.c
 	platform/nx/nx_i18n.cpp platform/nx/nx_ui.cpp platform/nx/nxq_launcher.cpp
 )
 list(TRANSFORM SOURCES PREPEND "${Q}/")

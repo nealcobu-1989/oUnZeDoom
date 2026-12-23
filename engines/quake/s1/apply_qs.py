@@ -119,7 +119,7 @@ for d, _, files in os.walk(src):
     for f in files:
         copy(os.path.join(d, f), os.path.join(ROOT, os.path.relpath(os.path.join(d, f), src)))
 shared = os.path.join(HERE, '..', 'overlay', 'Quake', 'platform', 'nx')
-for f in ('nx_hal_ounze.c', 'nx_hal.h', 'nx_i18n.cpp', 'nx_i18n.h', 'nx_i18n_strings.inc', 'nx_ui.cpp', 'nx_ui.h',
+for f in ('nx_hal_ounze.c', 'nx_net.c', 'nx_net.h', 'nx_hal.h', 'nx_i18n.cpp', 'nx_i18n.h', 'nx_i18n_strings.inc', 'nx_ui.cpp', 'nx_ui.h',
           'nxq_launcher.cpp', 'nxq_launcher.h'):
     copy(os.path.join(shared, f), os.path.join(ROOT, 'Quake', 'nx', f))
 print('overlay:', n, 'file(s) updated')

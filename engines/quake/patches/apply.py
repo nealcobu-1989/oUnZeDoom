@@ -34,6 +34,14 @@ rep('Quake/net/sys.h',
     '#if defined(__SWITCH__) /* NXPORT sa_len */ || defined(PLATFORM_BSD) || defined(PLATFORM_OSX) || defined(PLATFORM_AMIGA)',
     'NXPORT sa_len')
 
+# Network play (IPv4): the console's own address from the system, not from a name server; libnx has no IPv6 multicast names.
+rep('Quake/net/udp.c', '	myAddr4 = htonl (INADDR_LOOPBACK);\n#ifdef __linux__\n',
+    '	myAddr4 = htonl (INADDR_LOOPBACK);\n#if defined(__SWITCH__) // NXPORT net-address\n'
+    '	{\n		extern unsigned nxnet_ip (void);\n		myAddr4 = nxnet_ip ();\n	}\n#elif defined(__linux__)\n', 'NXPORT net-address')
+rep('Quake/net/udp.c', '#include "udp.h"\n',
+    '#include "udp.h"\n#if defined(__SWITCH__) && !defined(IPV6_JOIN_GROUP) // NXPORT net-ipv6\n#define IPV6_JOIN_GROUP 12\n'
+    'struct ipv6_mreq\n{\n	struct in6_addr ipv6mr_multiaddr;\n	unsigned		ipv6mr_interface;\n};\n#endif\n', 'NXPORT net-ipv6')
+
 # ---------------------------------------------------------------- 2. no downloads (no libcurl on Switch 2)
 rep('Quake/content/addons.c', '#include <curl/curl.h>\n',
     '#ifdef __SWITCH__ // NXPORT nocurl\n#include "platform/nx/nxq_nocurl.h"\n#else\n#include <curl/curl.h>\n#endif\n',

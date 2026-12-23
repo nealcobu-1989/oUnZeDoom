@@ -17,6 +17,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 #include <stdio.h>
 #include <switch.h>
 #include "platform/nx/nx_hal.h"
+#include "platform/nx/nx_net.h"
 #include "platform/nx/nx_i18n.h"
 #include "platform/nx/nxq_launcher.h"
 
@@ -92,6 +93,7 @@ int main (int argc, char *argv[])
 	parms.argv = launch.argv;
 	parms.errstate = 0;
 
+	nxnet_start ();
 	COM_InitArgv (parms.argc, parms.argv);
 	isDedicated = false;
 

@@ -12,6 +12,7 @@ SPDX-License-Identifier: Zlib
 #include <string.h>
 #include <ounze/ounze.h>
 #include "nx_hal.h"
+#include "nx_net.h"
 
 static const char *const s_tests[] = { "exit-keep-vulkan.txt", NULL };
 
@@ -50,7 +51,7 @@ bool nxhal_relaunch(const char *self)
 int nxhal_threads_report(void) { return ounze_threads_report(); }
 int nxhal_exit_report(void) { return ounze_threads_report() + 1; }
 void nxhal_yield(void) { ounze_yield(); }
-void nxhal_leave(int code) { ounze_leave(code); }
+void nxhal_leave(int code) { nxnet_stop(); ounze_leave(code); }
 
 void nxhal_trace(const char *fmt, ...)
 {

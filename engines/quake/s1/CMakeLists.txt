@@ -29,7 +29,7 @@ set(SOURCES
 	glad/glad.c
 	# the port: main_qs_nx.c replaces main_sdl.c, net_qs_nx.c replaces net_bsd.c and net_udp.c (no network play)
 	nx/main_qs_nx.c nx/net_qs_nx.c
-	nx/nx_hal_ounze.c nx/nx_s1_window.c nx/nx_i18n.cpp nx/nx_ui.cpp nx/nxq_launcher.cpp
+	nx/nx_hal_ounze.c nx/nx_net.c nx/nx_s1_window.c nx/nx_i18n.cpp nx/nx_ui.cpp nx/nxq_launcher.cpp
 )
 list(TRANSFORM SOURCES PREPEND "${Q}/")
 
