@@ -39,7 +39,8 @@ rep('Quake/net/udp.c', '	myAddr4 = htonl (INADDR_LOOPBACK);\n#ifdef __linux__\n'
     '	myAddr4 = htonl (INADDR_LOOPBACK);\n#if defined(__SWITCH__) // NXPORT net-address\n'
     '	{\n		extern unsigned nxnet_ip (void);\n		myAddr4 = nxnet_ip ();\n	}\n#elif defined(__linux__)\n', 'NXPORT net-address')
 rep('Quake/net/udp.c', '#include "udp.h"\n',
-    '#include "udp.h"\n#if defined(__SWITCH__) && !defined(IPV6_JOIN_GROUP) // NXPORT net-ipv6\n#define IPV6_JOIN_GROUP 12\n'
+    '#include "udp.h"\n#if defined(__SWITCH__) // NXPORT net-ipv6\n#ifndef IPV6_JOIN_GROUP\n#define IPV6_JOIN_GROUP 12\n#endif\n'
+    '#ifndef IN6ADDR_ANY_INIT\n#define IN6ADDR_ANY_INIT {0}\n#endif\n'
     'struct ipv6_mreq\n{\n	struct in6_addr ipv6mr_multiaddr;\n	unsigned		ipv6mr_interface;\n};\n#endif\n', 'NXPORT net-ipv6')
 
 # ---------------------------------------------------------------- 2. no downloads (no libcurl on Switch 2)
