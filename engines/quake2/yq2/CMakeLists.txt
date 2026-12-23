@@ -1,7 +1,7 @@
 # Copyright 2026 oUnZe contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Quake II for Switch 2 on Vulkan: Yamagi Quake II Remaster with its Vulkan renderer (ref_vk) and its game library,
-# both linked in and isolated, SDL2 for Switch 2 with Vulkan (libounze's patches, built by ../build.sh), OunceVK, and
+# Quake II for Switch 2 on Vulkan: Yamagi Quake II Remaster with its Vulkan (ref_vk) and OpenGL ES 3 (ref_gles3)
+# renderers and its game library, all linked in and isolated, SDL2 for Switch 2 with Vulkan (libounze's patches, built by ../build.sh), OunceVK, and
 # the port's platform layer and launcher (../nx). Configured by ../build.sh with libounce's Switch2.cmake.
 #
 #   YQ2_DIR    Yamagi Quake II Remaster at its pinned commit, patched by apply_yq2.py
@@ -61,8 +61,15 @@ add_library(refvk STATIC ${VK-Source} ${HERE}/yq2_hunk.c)
 target_compile_options(refvk PRIVATE ${YQ2_FLAGS})
 target_include_directories(refvk PRIVATE ${YQ2_INC})
 
+# Yamagi's OpenGL 3 renderer in its OpenGL ES 3 variant, on OunceVK's Zink.
+list(FILTER GL3-Source INCLUDE REGEX "\\.c$")
+add_library(refgles3 STATIC ${GL3-Source} ${REF_SRC_DIR}/gl3/glad-gles3/src/glad.c ${HERE}/yq2_hunk.c)
+target_compile_options(refgles3 PRIVATE ${YQ2_FLAGS})
+target_compile_definitions(refgles3 PRIVATE YQ2_GL3_GLES3=1 YQ2_GL3_GLES=1)
+target_include_directories(refgles3 PRIVATE ${REF_SRC_DIR}/gl3/glad-gles3/include ${YQ2_INC})
+
 set(MOD_OBJS)
-foreach(M yq2game:GetGameAPI refvk:GetRefAPI)
+foreach(M yq2game:GetGameAPI refvk:GetRefAPI refgles3:GetRefAPI)
 	string(REPLACE ":" ";" MP ${M})
 	list(GET MP 0 NAME)
 	list(GET MP 1 EXPORT)

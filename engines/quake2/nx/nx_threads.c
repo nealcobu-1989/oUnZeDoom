@@ -68,7 +68,16 @@ static uintptr_t peek(uintptr_t a)
 int __wrap_pthread_create(pthread_t *th, const pthread_attr_t *attr, void *(*start)(void *), void *arg)
 {
 	s_pending_start = start; s_pending_arg = arg; s_pending_caller = (uintptr_t)__builtin_return_address(0);
+#ifdef NXQ2_YQ2
+	// FFmpeg's frame threads ask for no stack size and would get the C library's small default.
+	pthread_attr_t big;
+	bool own = !attr && pthread_attr_init(&big) == 0;
+	if (own) { pthread_attr_setstacksize(&big, 512 * 1024); attr = &big; }
+#endif
 	int rc = __real_pthread_create(th, attr, start, arg);
+#ifdef NXQ2_YQ2
+	if (own) pthread_attr_destroy(&big);
+#endif
 	s_pending_start = NULL;
 	return rc;
 }
@@ -129,6 +138,16 @@ Result __wrap_threadCreate(Thread *t, ThreadFunc entry, void *arg, void *stack_m
 	_Unwind_Backtrace(bt_step, &s);
 	Result rc = __real_threadCreate(t, thread_trampoline, r, stack_mem, stack_sz, prio, cpuid);
 	if (R_FAILED(rc)) r->state = 0;
+#ifdef NXQ2_YQ2
+	// A thread that names no core stays on the main thread's one and takes its time (video decoding, image
+	// conversion...). Let the system put it on any core the program may use.
+	else if (cpuid < 0)
+	{
+		static u64 cores;
+		if (!cores && R_FAILED(svcGetInfo(&cores, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0))) cores = 0;
+		if (cores) svcSetThreadCoreMask(t->handle, -1, (u32)cores);
+	}
+#endif
 	return rc;
 }
 

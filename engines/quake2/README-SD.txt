@@ -3,7 +3,8 @@ oUnZe Quake II for Switch 2 (working name)  -  test build
 
 Two programs share this folder and the game data:
 
-  quake2/quake2.nro       VULKAN (recommended). Yamagi Quake II Remaster with its Vulkan renderer, running natively on
+  quake2/quake2.nro       YAMAGI (recommended). Yamagi Quake II Remaster. Launcher > Options > Graphics API picks its
+                        renderer: Vulkan (default) or OpenGL ES 3 (through Zink). Vulkan runs natively on
                         OunceVK, the console's Vulkan driver. Its game code plays the original game, both mission packs
                         and the re-release's units (Quake II 64, Call of the Machine), but it is still in development
                         upstream; we added the re-release features it still lacked (see "Known gaps").
@@ -92,7 +93,7 @@ time); maps, textures, models and sounds work.
 
 Language (the launcher; the game itself stays in English), frame rate (60, 120 handheld, 40/30), resolution,
 gyro (off / always / while ZL is held) and its sensitivity, right stick speed, invert look, confirm button,
-graphics API (OpenGL ES 3 or OpenGL), what happens after quitting, logging.
+graphics API (quake2: Vulkan or OpenGL ES 3; quake2-gl: OpenGL ES 3 or OpenGL), what happens after quitting, logging.
 The launcher's settings are in profiles/_launcher.txt (shared by both programs). The game's own settings, saves,
 screenshots and demos are in home/vk-rerelease/, home/vk-classic/ (Vulkan) and home/gl-rerelease/, home/gl-classic/
 (OpenGL): one per program and edition, so they never mix. In the Vulkan build, home/vk-*/baseq2/yq2.cfg (controller

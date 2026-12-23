@@ -9,6 +9,9 @@ import os
 import sys
 
 ROOT = sys.argv[1]
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
 fails = 0
 
 
@@ -42,10 +45,11 @@ rep('src/common/frame.c',
     '#ifdef __SWITCH__ // NXQ2 applet-quit\n\tCom_Quit();\n#endif\n}\n',
     'NXQ2 applet-quit')
 
-# The renderer is linked in (yq2_sys.c's Sys_LoadLibrary): only "vk" exists, and it is the default.
+# The renderers are linked in (yq2_sys.c's Sys_LoadLibrary): "vk" and "gles3". The launcher picks one for the session and
+# the game's own video menu offers only that one: both draw to the same window of the console.
 rep('src/client/vid/vid.c',
     '\tchar reflib_path[MAX_OSPATH] = {0};\n\tVID_GetRendererLibPath(renderer, reflib_path, sizeof(reflib_path));\n\n\tif (Sys_IsFile(reflib_path))',
-    '#ifdef __SWITCH__ // NXQ2 static-ref\n\treturn strcmp(renderer, "vk") == 0;\n#endif\n'
+    '#ifdef __SWITCH__ // NXQ2 static-ref\n\textern const char *nxyq2_renderer;\n\treturn strcmp(renderer, nxyq2_renderer) == 0;\n#endif\n'
     '\tchar reflib_path[MAX_OSPATH] = {0};\n\tVID_GetRendererLibPath(renderer, reflib_path, sizeof(reflib_path));\n\n\tif (Sys_IsFile(reflib_path))',
     'NXQ2 static-ref')
 rep('src/client/vid/vid.c',
@@ -183,6 +187,10 @@ rep('src/client/refresh/vk/vk_util.c', '#define MEMORY_THRESHOLD (512 * 512 * 4)
     'static VkBool32 nxq2_image_alloc;\n'
     'static int nxq2_blocks;\n'
     'static VkDeviceSize nxq2_block_bytes;\n'
+    '#include <stdio.h>\n'
+    '/* to quake2.log only: Com_Printf would also show the line on the screen */\n'
+    'extern int nxhal_log_level(void);\n'
+    '#define NXQ2_Log(...) do { if (nxhal_log_level() > 0) printf(__VA_ARGS__); } while (0)\n'
     '#endif\n', 'NXQ2 vk-image-pool')
 rep('src/client/refresh/vk/vk_util.c',
     '\t\tif (size < MEMORY_THRESHOLD)\n\t\t\tsize = MEMORY_THRESHOLD;\n',
@@ -198,8 +206,8 @@ rep('src/client/refresh/vk/vk_util.c',
     '\t\t\t{\n\t\t\t\tVkDeviceSize live = 0;\n'
     '\t\t\t\tfor (VkDeviceSize i = 0; i < used_memory_size; i++)\n'
     '\t\t\t\t\tif (used_memory[i].memory != VK_NULL_HANDLE) live += used_memory[i].size;\n'
-    '\t\t\t\tif (nxq2_blocks <= 8 || (nxq2_blocks % 8) == 0 || live > ((VkDeviceSize)1024 << 20))\n'
-    '\t\t\t\t\tCom_Printf("vk: GPU memory block %d (%s, type %u, %u KB): %u MB held now, %u MB asked for so far\\n",\n'
+    '\t\t\t\tif (nxq2_blocks <= 8 || (nxq2_blocks % 8) == 0 || live > ((VkDeviceSize)2048 << 20))\n'
+    '\t\t\t\t\tNXQ2_Log("vk: GPU memory block %d (%s, type %u, %u KB): %u MB held now, %u MB asked for so far\\n",\n'
     '\t\t\t\t\t\tnxq2_blocks, suballocate ? "shared" : "own", memory_type, (unsigned)(size >> 10),\n'
     '\t\t\t\t\t\t(unsigned)(live >> 20), (unsigned)(nxq2_block_bytes >> 20));\n'
     '\t\t\t}\n'
@@ -216,17 +224,6 @@ rep('src/client/refresh/vk/vk_device.c',
     '\t\tCom_Printf("vk: memory type %u: heap %u, flags 0x%x\\n", t,\n'
     '\t\t\tvk_device.mem_properties.memoryTypes[t].heapIndex, vk_device.mem_properties.memoryTypes[t].propertyFlags);\n'
     '#endif\n', 'NXQ2 vk-heaps')
-# Steps of the renderer's map load, for the crash at ~80% of the load bar (the log stopped after the client's PVS).
-rep('src/client/refresh/vk/vk_model.c',
-    '\tr_worldmodel = Mod_ForName(fullname, NULL, true);\n',
-    '#ifdef __SWITCH__ // NXQ2 vk-map-trace\n\tCom_Printf("vk: loading the map %s\\n", fullname);\n#endif\n'
-    '\tr_worldmodel = Mod_ForName(fullname, NULL, true);\n'
-    '#ifdef __SWITCH__\n\tCom_Printf("vk: the map is loaded\\n");\n#endif\n', 'NXQ2 vk-map-trace')
-rep('src/client/refresh/vk/vk_model.c',
-    'RE_EndRegistration(void)\n{\n\tint i;\n\tmodel_t *mod;\n',
-    'RE_EndRegistration(void)\n{\n\tint i;\n\tmodel_t *mod;\n'
-    '#ifdef __SWITCH__ // NXQ2 vk-endreg-trace\n\tCom_Printf("vk: the map\'s models and pictures are registered\\n");\n#endif\n',
-    'NXQ2 vk-endreg-trace')
 rep('src/client/refresh/vk/vk_util.c',
     '\t\t// suballocate allowed\n\t\thost_visible != VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,\n',
     '\t\t// suballocate allowed\n'
@@ -242,32 +239,129 @@ rep('src/client/refresh/vk/vk_util.c',
     '\tresult = memory_create_by_property(&mem_reqs, mem_properties, mem_preferences,\n\t\tmem_skip, &img->memory, &img->offset, NULL);\n'
     '#ifdef __SWITCH__\n\tnxq2_image_alloc = VK_FALSE;\n#endif\n', 'NXQ2 vk-image-flag')
 
-# Steps of the first frames of each map (the log of a crash stopped right after the map was registered).
-rep('src/client/refresh/vk/vk_model.c',
-    '\tCom_Printf("vk: the map\'s models and pictures are registered\\n");\n#endif\n',
-    '\tCom_Printf("vk: the map\'s models and pictures are registered\\n");\n'
-    '\t{ extern int nxq2_trace_frames; nxq2_trace_frames = 3; } // NXQ2 vk-frame-arm\n#endif\n', 'NXQ2 vk-frame-arm')
-rep('src/client/refresh/vk/vk_main.c',
-    '/*\n================\nRE_RenderView\n',
-    '#ifdef __SWITCH__ // NXQ2 vk-frame-trace\n'
-    'int nxq2_trace_frames;\n'
-    '#define NXQ2_STEP(what) do { if (nxq2_trace_frames > 0) Com_Printf("vk: frame: %s\\n", what); } while (0)\n'
-    '#else\n#define NXQ2_STEP(what) do { } while (0)\n#endif\n\n'
-    '/*\n================\nRE_RenderView\n', 'NXQ2 vk-frame-trace')
-for old, what in (('\tR_SetupFrame();\n\n\tR_SetupVulkan();\n', 'setup'),
-                  ('\tR_MarkLeaves(r_worldmodel); /* done here', 'leaves'),
-                  ('\tR_DrawWorld();\n\n\tR_DrawEntitiesOnList();\n', 'world'),
-                  ('\tR_RenderDlights();\n\n\tR_DrawParticles();\n', 'lights and particles'),
-                  ('\tR_DrawAlphaSurfaces();\n\n\tR_Flash();\n', 'see-through surfaces')):
-    new = f'\tNXQ2_STEP("{what}"); // NXQ2 step-{what}\n' + old
-    if what == 'world':
-        new = new.replace('\n\n\tR_DrawEntitiesOnList', '\n\n\tNXQ2_STEP("entities");\n\tR_DrawEntitiesOnList')
-    rep('src/client/refresh/vk/vk_main.c', old, new, f'NXQ2 step-{what}')
-rep('src/client/refresh/vk/vk_main.c', '\tQVk_EndFrame(false);\n\n\t// world has not rendered yet\n',
-    '\tNXQ2_STEP("sending it to the GPU"); // NXQ2 step-end\n\tQVk_EndFrame(false);\n'
-    '\tNXQ2_STEP("done");\n'
-    '#ifdef __SWITCH__\n\tif (nxq2_trace_frames > 0)\n\t\tnxq2_trace_frames--;\n#endif\n\n'
-    '\t// world has not rendered yet\n', 'NXQ2 step-end')
+# Buffer growth goes to the log only: it is normal, and Com_Printf also shows it on the screen during play.
+for what in ('"Resizing dynamic vertex', '"Resizing dynamic index', '"Resizing dynamic uniform', '"%s: %d: Resize stanging'):
+    rep('src/client/refresh/vk/vk_common.c', 'Com_Printf(' + what,
+        '/* NXQ2 quiet ' + what.split()[-1] + ' */ NXQ2_Log(' + what, 'NXQ2 quiet ' + what.split()[-1])
+rep('src/client/refresh/vk/vk_common.c', '#include "header/local.h"\n',
+    '#include "header/local.h"\n'
+    '#ifdef __SWITCH__ // NXQ2 log-only\n#include <stdio.h>\nextern int nxhal_log_level(void);\n'
+    '#define NXQ2_Log(...) do { if (nxhal_log_level() > 0) printf(__VA_ARGS__); } while (0)\n'
+    '#else\n#define NXQ2_Log Com_Printf\n#endif\n', 'NXQ2 log-only')
+
+# ref_vk made all 256 textures for dynamic lights (1024x1024 each, 1 GB in total: cleared, copied and uploaded) before the
+# first map. Only those the map has lightmaps for are ever drawn: make them once the map's lightmaps are counted.
+rep('src/client/refresh/vk/vk_lightmap.c',
+    '\t/*\n\t** initialize the dynamic lightmap textures\n\t*/\n'
+    '\tif (vk_state.lightmap_textures[DYNLIGHTMAP_OFFSET].resource.image == VK_NULL_HANDLE)\n\t{\n'
+    '\t\tfor (i = DYNLIGHTMAP_OFFSET; i < MAX_LIGHTMAPS * 2; i++)\n\t\t{\n',
+    '}\n\n/* NXQ2 lazy-dynlights: textures for the dynamic lights, one for each lightmap the map uses */\n'
+    'static void\nLM_CreateDynamicTextures(int count)\n{\n\tint i;\n\n\t{\n'
+    '\t\tfor (i = DYNLIGHTMAP_OFFSET; i < DYNLIGHTMAP_OFFSET + count && i < MAX_LIGHTMAPS * 2; i++)\n\t\t{\n'
+    '\t\t\tif (vk_state.lightmap_textures[i].resource.image != VK_NULL_HANDLE)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\n',
+    'NXQ2 lazy-dynlights')
+rep('src/client/refresh/vk/vk_lightmap.c',
+    'LM_EndBuildingLightmaps(void)\n{\n\tLM_UploadBlock();\n',
+    'LM_EndBuildingLightmaps(void)\n{\n\tLM_UploadBlock();\n'
+    '\tLM_CreateDynamicTextures(r_lms.current_lightmap_texture); /* NXQ2 lazy-dynlights-end */\n',
+    'NXQ2 lazy-dynlights-end')
+
+# Files: every file of a map was opened with its own fopen of the pak (an open on the SD card and a seek), read 1 KB at
+# a time (the C library's buffer), and each name the paks do not have was looked for on the card twice per folder, for
+# every extension the renderer tries. Now a closed pak file is kept and used again, with a 64 KB buffer, and a folder
+# such as "textures" is asked for once: when the game folder has none, its names are not looked for there.
+rep('src/common/filesystem.c', 'fsHandle_t *FS_GetFileByHandle(fileHandle_t f);\n',
+    'fsHandle_t *FS_GetFileByHandle(fileHandle_t f);\n\n'
+    '#ifdef __SWITCH__ // NXQ2 fs-pool\n'
+    '#define NXFS_POOL 6\n#define NXFS_DIRS 128\n'
+    'static struct { char name[MAX_OSPATH]; FILE *file; } nxfs_pool[NXFS_POOL];\n'
+    'static struct { char path[MAX_OSPATH]; qboolean there; } nxfs_dirs[NXFS_DIRS];\n'
+    'static int nxfs_numdirs, nxfs_next;\n'
+    'int nxfs_opens, nxfs_reused, nxfs_probes, nxfs_skipped; /* for the load times in the log */\n'
+    'long long nxfs_bytes, nxfs_us;\n\n'
+    'static FILE *\nNXFS_OpenPack(const char *name)\n{\n\tFILE *f;\n\tint i;\n\n'
+    '\tfor (i = 0; i < NXFS_POOL; i++)\n\t{\n'
+    '\t\tif (nxfs_pool[i].file && !strcmp(nxfs_pool[i].name, name))\n\t\t{\n'
+    '\t\t\tf = nxfs_pool[i].file;\n\t\t\tnxfs_pool[i].file = NULL;\n\t\t\tnxfs_reused++;\n\t\t\treturn f;\n\t\t}\n\t}\n\n'
+    '\tf = Q_fopen(name, "rb");\n\tif (f)\n\t{\n\t\tsetvbuf(f, NULL, _IOFBF, 65536);\n\t\tnxfs_opens++;\n\t}\n\treturn f;\n}\n\n'
+    'static void\nNXFS_ClosePack(const char *name, FILE *f)\n{\n\tint i;\n\n'
+    '\tif (!ferror(f))\n\t{\n\t\tfor (i = 0; i < NXFS_POOL; i++)\n\t\t{\n'
+    '\t\t\tif (!nxfs_pool[i].file)\n\t\t\t{\n'
+    '\t\t\t\tQ_strlcpy(nxfs_pool[i].name, name, sizeof(nxfs_pool[i].name));\n'
+    '\t\t\t\tnxfs_pool[i].file = f;\n\t\t\t\treturn;\n\t\t\t}\n\t\t}\n'
+    '\t\t/* full of other paks (a mod change): this one takes a place in turn */\n'
+    '\t\ti = nxfs_next++ % NXFS_POOL;\n\t\tfclose(nxfs_pool[i].file);\n'
+    '\t\tQ_strlcpy(nxfs_pool[i].name, name, sizeof(nxfs_pool[i].name));\n'
+    '\t\tnxfs_pool[i].file = f;\n\t\treturn;\n\t}\n\tfclose(f);\n}\n\n'
+    'static void\nNXFS_CloseAll(void)\n{\n\tint i;\n\n'
+    '\tfor (i = 0; i < NXFS_POOL; i++)\n\t{\n\t\tif (nxfs_pool[i].file)\n\t\t{\n'
+    '\t\t\tfclose(nxfs_pool[i].file);\n\t\t\tnxfs_pool[i].file = NULL;\n\t\t}\n\t}\n\tnxfs_numdirs = 0;\n}\n\n'
+    '/* May this game folder have the file? Only folders the game never writes to are remembered. */\n'
+    'static qboolean\nNXFS_MayHave(const char *root, const char *name)\n{\n'
+    '\tstatic const char *const fixed[] = {"textures/", "models/", "pics/", "sound/", "env/", "sprites/", "graphics/", "gfx/", "materials/"};\n'
+    '\tchar path[MAX_OSPATH];\n\tsize_t i, len;\n\n'
+    '\tfor (i = 0; i < ARRLEN(fixed); i++)\n\t{\n'
+    '\t\tlen = strlen(fixed[i]);\n\t\tif (!Q_strncasecmp(name, fixed[i], len))\n\t\t{\n\t\t\tbreak;\n\t\t}\n\t}\n'
+    '\tif (i == ARRLEN(fixed))\n\t{\n'
+    '\t\t/* pictures are also tried with no folder at all, where no game keeps them */\n'
+    '\t\tconst char *ext = COM_FileExtension(name);\n\n'
+    '\t\treturn strchr(name, \'/\') || (strcmp(ext, "tga") && strcmp(ext, "png") && strcmp(ext, "jpg") &&\n'
+    '\t\t\tstrcmp(ext, "pcx") && strcmp(ext, "wal") && strcmp(ext, "m8") && strcmp(ext, "m32") && strcmp(ext, "swl"));\n\t}\n\n'
+    '\tCom_sprintf(path, sizeof(path), "%s/%.*s", root, (int)(len - 1), fixed[i]);\n'
+    '\tfor (i = 0; i < nxfs_numdirs; i++)\n\t{\n\t\tif (!strcmp(nxfs_dirs[i].path, path))\n\t\t{\n'
+    '\t\t\treturn nxfs_dirs[i].there;\n\t\t}\n\t}\n'
+    '\tif (nxfs_numdirs == NXFS_DIRS)\n\t{\n\t\treturn true;\n\t}\n'
+    '\tQ_strlcpy(nxfs_dirs[nxfs_numdirs].path, path, sizeof(nxfs_dirs[nxfs_numdirs].path));\n'
+    '\tnxfs_dirs[nxfs_numdirs].there = Sys_IsDir(path);\n'
+    '\treturn nxfs_dirs[nxfs_numdirs++].there;\n}\n'
+    '#endif\n', 'NXQ2 fs-pool')
+rep('src/common/filesystem.c', '\tfsPackCompress_t format;\n} fsHandle_t;\n',
+    '\tfsPackCompress_t format;\n\tchar pooled[MAX_OSPATH]; /* NXQ2 fs-pooled: the pak it goes back to, or empty */\n} fsHandle_t;\n', 'NXQ2 fs-pooled')
+rep('src/common/filesystem.c', '\tif (handle->file)\n\t{\n\t\tfclose(handle->file);\n\t}\n\telse if (handle->zip)\n',
+    '#ifdef __SWITCH__ // NXQ2 fs-pool-close\n\tif (handle->file && handle->pooled[0])\n\t{\n\t\tNXFS_ClosePack(handle->pooled, handle->file);\n\t}\n\telse\n#endif\n'
+    '\tif (handle->file)\n\t{\n\t\tfclose(handle->file);\n\t}\n\telse if (handle->zip)\n', 'NXQ2 fs-pool-close')
+rep('src/common/filesystem.c', '\t\t\t\t\thandle->file = Q_fopen(pack->name, "rb");\n',
+    '#ifdef __SWITCH__ // NXQ2 fs-pool-open\n\t\t\t\t\thandle->file = NXFS_OpenPack(pack->name);\n'
+    '\t\t\t\t\tQ_strlcpy(handle->pooled, pack->name, sizeof(handle->pooled));\n#else\n'
+    '\t\t\t\t\thandle->file = Q_fopen(pack->name, "rb");\n#endif\n', 'NXQ2 fs-pool-open')
+rep('src/common/filesystem.c', '\t\t\t/* Search in a directory tree. */\n',
+    '#ifdef __SWITCH__ // NXQ2 fs-dirs\n\t\t\tif (!NXFS_MayHave(search->path, handle->name))\n\t\t\t{\n\t\t\t\tnxfs_skipped++;\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tnxfs_probes++;\n#endif\n'
+    '\t\t\t/* Search in a directory tree. */\n', 'NXQ2 fs-dirs')
+rep('src/common/filesystem.c', '\tfsSearchPath_t *cur = start;\n\tfsSearchPath_t *next;\n',
+    '\tfsSearchPath_t *cur = start;\n\tfsSearchPath_t *next;\n\n#ifdef __SWITCH__ // NXQ2 fs-pool-free\n\tNXFS_CloseAll();\n#endif\n', 'NXQ2 fs-pool-free')
+rep('src/common/filesystem.c', '\t\t*buffer = Z_Malloc(size + (pad < 0 ? 0 : pad));\n\t\tFS_Read(*buffer, size, f);\n',
+    '\t\t*buffer = Z_Malloc(size + (pad < 0 ? 0 : pad));\n#ifdef __SWITCH__ // NXQ2 fs-time\n\t\t{\n\t\t\tlong long t0 = Sys_Microseconds();\n\n'
+    '\t\t\tFS_Read(*buffer, size, f);\n\t\t\tnxfs_us += Sys_Microseconds() - t0;\n\t\t\tnxfs_bytes += size;\n\t\t}\n#else\n'
+    '\t\tFS_Read(*buffer, size, f);\n#endif\n', 'NXQ2 fs-time')
+
+# How long each part of a load took, in the log only.
+rep('src/client/cl_view.c', 'void\nCL_PrepRefresh(void)\n{\n',
+    '#ifdef __SWITCH__ // NXQ2 load-times\n#include <stdio.h>\n'
+    'extern int nxhal_log_level(void);\nextern int nxfs_opens, nxfs_reused, nxfs_probes, nxfs_skipped;\nextern long long nxfs_bytes, nxfs_us;\n\n'
+    'static void\nNXQ2_LoadTime(const char *what)\n{\n\tstatic long long last, us;\n\tstatic long long bytes;\n\tlong long now = Sys_Microseconds();\n\n'
+    '\tif (what && nxhal_log_level() > 0)\n\t{\n'
+    '\t\tprintf("load: %-22s %6lld ms, %5lld ms of it reading %lld KB (files so far: %d opened, %d reused, %d looked for on the card, %d not)\\n",\n'
+    '\t\t\twhat, (now - last) / 1000, (nxfs_us - us) / 1000, (nxfs_bytes - bytes) / 1024, nxfs_opens, nxfs_reused, nxfs_probes, nxfs_skipped);\n\t}\n'
+    '\tlast = now;\n\tus = nxfs_us;\n\tbytes = nxfs_bytes;\n}\n#else\n#define NXQ2_LoadTime(what)\n#endif\n\n'
+    'void\nCL_PrepRefresh(void)\n{\n', 'NXQ2 load-times')
+rep('src/client/cl_view.c', '\tSCR_LoadingProgress(0, 0); /* NXQ2 loadbar-map */\n\tR_BeginRegistration(mapname);\n',
+    '\tSCR_LoadingProgress(0, 0); /* NXQ2 loadbar-map */\n\tNXQ2_LoadTime(NULL); /* NXQ2 time-map */\n\tR_BeginRegistration(mapname);\n\tNXQ2_LoadTime("the map");\n', 'NXQ2 time-map')
+rep('src/client/cl_view.c', '\tCL_PrintInSameLine("Models");\n', '\tNXQ2_LoadTime("status bar, effects"); /* NXQ2 time-tent */\n\tCL_PrintInSameLine("Models");\n', 'NXQ2 time-tent')
+rep('src/client/cl_view.c', '\tCL_PrintInSameLine("Images");\n', '\tNXQ2_LoadTime("models"); /* NXQ2 time-models */\n\tCL_PrintInSameLine("Images");\n', 'NXQ2 time-models')
+rep('src/client/cl_view.c', '\tCL_PrintInSameLine("Sky");\n', '\tNXQ2_LoadTime("pictures, players"); /* NXQ2 time-pics */\n\tCL_PrintInSameLine("Sky");\n', 'NXQ2 time-pics')
+rep('src/client/cl_view.c', '\tR_EndRegistration();\n', '\tR_EndRegistration();\n\tNXQ2_LoadTime("sky, clean-up"); /* NXQ2 time-end */\n', 'NXQ2 time-end')
+rep('src/client/cl_parse.c', '\tS_BeginRegistration();\n',
+    '#ifdef __SWITCH__ // NXQ2 time-sounds\n\tint nxq2_t0 = Sys_Milliseconds();\n#endif\n\tS_BeginRegistration();\n', 'NXQ2 time-sounds')
+rep('src/client/cl_parse.c', '\tS_EndRegistration();\n',
+    '\tS_EndRegistration();\n#ifdef __SWITCH__ // NXQ2 time-sounds-end\n\textern int nxhal_log_level(void);\n\tif (nxhal_log_level() > 0) printf("load: sounds                 %6d ms\\n", Sys_Milliseconds() - nxq2_t0);\n#endif\n', 'NXQ2 time-sounds-end')
+rep('src/common/frame.c', '\tCom_Printf("==== Yamagi Quake II Initialized ====\\n\\n");\n',
+    '\tCom_Printf("==== Yamagi Quake II Initialized ====\\n\\n");\n#ifdef __SWITCH__ // NXQ2 time-start\n'
+    '\tprintf("load: the engine started in %d ms\\n", Sys_Milliseconds());\n#endif\n', 'NXQ2 time-start')
+
+# Cinematics: decoded ahead by a thread of their own (see cinema/avdecode.h), and a frame is uploaded once, when it
+# changes: Draw_StretchRaw with no data draws the last one again.
+import cinema
+cinema.apply(ROOT, rep, HERE)
 
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

@@ -17,7 +17,7 @@
  *
  * yq2_sys.c - Yamagi Quake II Remaster's system layer for Switch 2, in place of src/backends/unix/system.c (from which
  * most of it comes), main.c, signalhandler.c and shared/hunk.c.
- * - No dlopen: the game library and the Vulkan renderer are linked into the program, each isolated
+ * - No dlopen: the game library and the renderers (Vulkan, OpenGL ES 3) are linked into the program, each isolated
  *   (isolate_game.sh), and Sys_GetGameAPI / Sys_LoadLibrary hand them out from a table. Their writable data is put
  *   back to its initial state each time they are "loaded" again, as a reloaded library would be.
  * - Quitting and fatal errors return to our main() (longjmp) instead of exit(), so the port's exit path always runs.
@@ -74,17 +74,23 @@ typedef struct {
 
 void *q2g_yq2game_GetGameAPI(void *import);
 void *q2g_refvk_GetRefAPI(void *import);
+void *q2g_refgles3_GetRefAPI(void *import);
 
 #define MODULE_SECTIONS(n) \
 	extern char __start_q2g_data_##n[] __attribute__((weak)), __stop_q2g_data_##n[] __attribute__((weak)); \
 	extern char __start_q2g_bss_##n[] __attribute__((weak)), __stop_q2g_bss_##n[] __attribute__((weak));
 MODULE_SECTIONS(yq2game)
 MODULE_SECTIONS(refvk)
+MODULE_SECTIONS(refgles3)
 #define SECTIONS_OF(n) __start_q2g_data_##n, __stop_q2g_data_##n, __start_q2g_bss_##n, __stop_q2g_bss_##n
 
 static nxmodule_t s_game = { "game (Yamagi Quake II Remaster)", (void *)q2g_yq2game_GetGameAPI, SECTIONS_OF(yq2game) };
 static nxmodule_t s_refvk = { "ref_vk (Vulkan renderer)", (void *)q2g_refvk_GetRefAPI, SECTIONS_OF(refvk) };
+static nxmodule_t s_refgles3 = { "ref_gles3 (OpenGL ES 3 renderer)", (void *)q2g_refgles3_GetRefAPI, SECTIONS_OF(refgles3) };
 static qboolean s_game_loaded;
+
+// The renderer of this session ("vk" or "gles3"), from the launcher (yq2_main.cpp); vid.c offers no other.
+const char *nxyq2_renderer = "vk";
 
 // First load: keep a copy of the module's initial data. Later loads: put it back and clear its bss.
 static void
@@ -166,19 +172,21 @@ Sys_FreeLibrary(void *handle)
 void *
 Sys_LoadLibrary(const char *path, const char *sym, void **handle)
 {
+	nxmodule_t *m = strstr(path, "ref_vk") ? &s_refvk : strstr(path, "ref_gles3") ? &s_refgles3 : NULL;
+
 	*handle = NULL;
 
-	// Only renderers are loaded this way; ref_vk is the one linked in.
-	if (!strstr(path, "ref_vk") || (sym && strcmp(sym, "GetRefAPI")))
+	// Only renderers are loaded this way; these two are linked in.
+	if (!m || (sym && strcmp(sym, "GetRefAPI")))
 	{
 		Com_Printf("%s: %s is not linked in\n", __func__, path);
 		return NULL;
 	}
 
-	Com_Printf("Renderer: %s\n", s_refvk.name);
-	fresh_start(&s_refvk);
-	*handle = &s_refvk;
-	return sym ? s_refvk.entry : NULL;
+	Com_Printf("Renderer: %s\n", m->name);
+	fresh_start(m);
+	*handle = m;
+	return sym ? m->entry : NULL;
 }
 
 // The Switch's C library declares basename() (libgen.h) but has no code for it; filesystem.c uses it on pak names.

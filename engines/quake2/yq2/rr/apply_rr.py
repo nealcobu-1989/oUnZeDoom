@@ -140,11 +140,9 @@ rep(T + 'levelfields.h', '{"sound_entity", LLOFS(sound_entity), F_EDICT},\n',
     '{"health_bar_entities0", LLOFS(health_bar_entities[0]), F_EDICT}, /* RRFEAT levelfields */\n'
     '{"health_bar_entities1", LLOFS(health_bar_entities[1]), F_EDICT},\n',
     'RRFEAT levelfields')
-# landmark_name is a pointer: saved as a string (upstream wrote the raw pointer into the save).
-rep(T + 'clientfields.h', '{"pers.fog_transition_time", CLOFS(pers.fog_transition_time), F_FLOAT},\n',
-    '{"pers.fog_transition_time", CLOFS(pers.fog_transition_time), F_FLOAT},\n'
-    '{"landmark_name", CLOFS(landmark_name), F_GRAWSTRING}, /* RRFEAT clientfields */\n',
-    'RRFEAT clientfields')
+# landmark_name needs nothing here: upstream's clientfields.h saves it as a string already. (Listed a second time, the
+# save wrote its length over the pointer and then read that length as an address: a crash at every level change that
+# goes through a landmark, base1 to base2 the first.)
 rep(T + 'spawnfunc_decs.h', 'void SP_info_landmark ( edict_t * self ) ;\n',
     'void SP_info_landmark ( edict_t * self ) ;\n'
     '/* RRFEAT spawndecs */\n'

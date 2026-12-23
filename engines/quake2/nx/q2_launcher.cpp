@@ -426,7 +426,7 @@ void scan()
 struct Settings
 {
 	int lang = NXL_AUTO;
-	int fps = 0, res = 0, gyro = 1, invert = 0, abxy = 0, gl = 0, after = 0, log = 1, skill = 1;
+	int fps = 0, res = 0, gyro = 1, invert = 0, abxy = 0, gl = 0, renderer = 0, after = 0, log = 1, skill = 1;
 	int gyroSens = 4;   // index in GYRO_SENS
 	int lookSpeed = 2;  // index in LOOK_SPEED
 	int lastTab = 0, lastCamp = 0;
@@ -457,7 +457,8 @@ void load_settings()
 		else if (k == "look_speed") g_set.lookSpeed = std::clamp(n, 0, N_LOOK_SPEED - 1);
 		else if (k == "invert") g_set.invert = n ? 1 : 0;
 		else if (k == "abxy") g_set.abxy = n ? 1 : 0;
-		else if (k == "gl") g_set.gl = n ? 1 : 0;
+		else if (k == "gl") g_set.gl = n ? 1 : 0;             // the Q2PRO build's: desktop OpenGL
+		else if (k == "renderer") g_set.renderer = n ? 1 : 0;   // the Yamagi build's: OpenGL ES 3
 		else if (k == "after") g_set.after = n ? 1 : 0;
 		else if (k == "log") g_set.log = std::clamp(n, 0, 2);
 		else if (k == "skill") g_set.skill = std::clamp(n, 0, 3);
@@ -471,9 +472,9 @@ void save_settings()
 {
 	FILE *f = fopen(SETTINGS.c_str(), "w");
 	if (!f) return;
-	fprintf(f, "lang=%s\nfps=%d\nres=%d\ngyro=%d\ngyro_sens=%d\nlook_speed=%d\ninvert=%d\nabxy=%d\ngl=%d\nafter=%d\nlog=%d\n"
+	fprintf(f, "lang=%s\nfps=%d\nres=%d\ngyro=%d\ngyro_sens=%d\nlook_speed=%d\ninvert=%d\nabxy=%d\ngl=%d\nrenderer=%d\nafter=%d\nlog=%d\n"
 		"skill=%d\ntab=%d\ncamp=%d\n", nxi18n_code(g_set.lang), g_set.fps, g_set.res, g_set.gyro, g_set.gyroSens, g_set.lookSpeed,
-		g_set.invert, g_set.abxy, g_set.gl, g_set.after, g_set.log, g_set.skill, g_set.lastTab, g_set.lastCamp);
+		g_set.invert, g_set.abxy, g_set.gl, g_set.renderer, g_set.after, g_set.log, g_set.skill, g_set.lastTab, g_set.lastCamp);
 	fclose(f);
 }
 
@@ -749,9 +750,9 @@ bool screen_play(uint32_t k)
 		help = F("Starts a new game at {0}.", { cur.command.substr(cur.command.find(' ') + 1) }) + "\n" + F("Skill: {0}", { T(SKILL[g_set.skill]) });
 #ifdef NXQ2_YQ2
 	if (cur.edition == NXQ2_RERELEASE)
-		help += "\n\n" + string(T("Vulkan. Yamagi Quake II Remaster's game code plays the re-release's units; it is still in development, so some effects and rare map features are missing. The OpenGL build (ounze-quake2-gl) uses the re-release's own game code."));
+		help += "\n\n" + string(T("Yamagi Quake II Remaster's game code plays the re-release's units; it is still in development, so some effects and rare map features are missing. The OpenGL build (ounze-quake2-gl) uses the re-release's own game code."));
 	else
-		help += "\n\n" + string(T("Vulkan, with the original game code. Saved games of the two editions are kept apart."));
+		help += "\n\n" + string(T("The original game code. Saved games of the two editions are kept apart."));
 #else
 	if (cur.edition == NXQ2_RERELEASE)
 		help += "\n\n" + string(T("The re-release's game code (q2pro-rerelease-dll) plays every unit of the enhanced edition."));
@@ -836,9 +837,10 @@ bool screen_mods(uint32_t k)
 void screen_options(uint32_t k)
 {
 	enum { O_LANG, O_FPS, O_RES, O_GYRO, O_GSENS, O_LOOK, O_INV, O_ABXY, O_GL, O_AFTER, O_LOG, O_N };
-	// The rows this build shows: the Vulkan build has no resolution or GL choice (its renderer and SDL size the image).
+	// The rows this build shows: the Yamagi build has no resolution choice (SDL sizes the image), and its graphics choice
+	// is the renderer: Vulkan or OpenGL ES 3.
 #ifdef NXQ2_YQ2
-	static const int ROWS[] = { O_LANG, O_FPS, O_GYRO, O_GSENS, O_LOOK, O_INV, O_ABXY, O_AFTER, O_LOG };
+	static const int ROWS[] = { O_LANG, O_GL, O_FPS, O_GYRO, O_GSENS, O_LOOK, O_INV, O_ABXY, O_AFTER, O_LOG };
 #else
 	static const int ROWS[] = { O_LANG, O_FPS, O_RES, O_GYRO, O_GSENS, O_LOOK, O_INV, O_ABXY, O_GL, O_AFTER, O_LOG };
 #endif
@@ -859,7 +861,11 @@ void screen_options(uint32_t k)
 		case O_LOOK: g_set.lookSpeed = std::clamp(g_set.lookSpeed + d, 0, N_LOOK_SPEED - 1); break;
 		case O_INV: g_set.invert ^= 1; break;
 		case O_ABXY: g_set.abxy ^= 1; break;
+#ifdef NXQ2_YQ2
+		case O_GL: g_set.renderer ^= 1; break;
+#else
 		case O_GL: g_set.gl ^= 1; break;
+#endif
 		case O_AFTER: g_set.after ^= 1; break;
 		case O_LOG: g_set.log = (g_set.log + 3 + d) % 3; nxhal_log_setup(g_set.log); break;
 		}
@@ -880,7 +886,11 @@ void screen_options(uint32_t k)
 		{ T("Right stick speed"), ls, T("How fast the right stick turns the view.") },
 		{ T("Invert vertical look"), T(g_set.invert ? "On" : "Off"), T("Pushing up looks down, for the right stick and the gyro.") },
 		{ T("Confirm button"), g_set.abxy ? "B" : "A", T("Which button confirms in the menus (the other goes back).") },
+#ifdef NXQ2_YQ2
+		{ T("Graphics API"), g_set.renderer ? "OpenGL ES 3" : "Vulkan", T("Vulkan is the default. OpenGL ES 3 is Yamagi's other renderer, through Zink: try it if a map looks wrong or stops with Vulkan.") },
+#else
 		{ T("Graphics API"), g_set.gl ? "OpenGL" : "OpenGL ES 3", T("Both run on the console's Vulkan driver through Zink. OpenGL ES 3 is the default; try OpenGL if a map looks wrong.") },
+#endif
 		{ T("After quitting"), T(g_set.after ? "Back to this launcher (experimental)" : "Back to the homebrew menu"),
 			T("Coming back to the launcher starts the program again through the homebrew loader, which is not proven on Switch 2 yet.") },
 		{ T("Logging"), T(LOGS[g_set.log]), T("Normal keeps quake2.log and quake2-err.log, plus the last three sessions in logs/. Verbose adds more detail for bug reports. Off writes nothing except a crash report.") },
@@ -977,6 +987,10 @@ found:
 	nxq2_opt.stick_sens = LOOK_SPEED[g_set.lookSpeed];
 	nxq2_opt.invert_y = g_set.invert;
 	nxq2_opt.abxy = g_set.abxy;
+#ifdef NXQ2_YQ2
+	nxq2_opt.gl_es = g_set.renderer;   // OpenGL ES 3 instead of Vulkan
+#else
 	nxq2_opt.gl_es = g_set.gl ? 0 : 1;
+#endif
 	return true;
 }

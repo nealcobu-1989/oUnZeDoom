@@ -1,6 +1,6 @@
 // Copyright 2026 oUnZe contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-// yq2_main.cpp - the Vulkan build: launcher, then Yamagi Quake II Remaster, then the exit path (as q2_main.cpp for the
+// yq2_main.cpp - the Yamagi build: launcher, then Yamagi Quake II Remaster, then the exit path (as q2_main.cpp for the
 // OpenGL build).
 #include <switch.h>
 #include <SDL2/SDL.h>
@@ -22,8 +22,9 @@ extern "C" {
 int nxq2_edition = NXQ2_RERELEASE;
 char nxq2_basedir[256];
 char nxq2_homedir[256];
-nxq2_options_t nxq2_opt = { 0, 0, 1, 1.0f, 0, 1.0f, 0, 1 };
+nxq2_options_t nxq2_opt = { 0, 0, 1, 1.0f, 0, 1.0f, 0, 0 };
 extern char nxyq2_homedir[];   // yq2_sys.c, MAX_OSPATH
+extern const char *nxyq2_renderer;   // yq2_sys.c
 int nxyq2_run(int argc, char **argv);
 }
 
@@ -47,7 +48,7 @@ static const char *const s_yq2cfg =
 	"bind DP_LEFT invprev\nbind DP_RIGHT invnext\nbind DP_UP invuse\nbind DP_DOWN invdrop\n"
 	"bind BTN_BACK \"cmd help\"\nbind STICK_LEFT +speed\nbind STICK_RIGHT centerview\n"
 	"set viewsize 100\nset crosshair 1\nset cl_run 1\nset hand 0\nset freelook 1\n"
-	"set vid_fullscreen 1\nset vid_renderer vk\nset s_openal 0\nset cl_http_downloads 0\n";
+	"set vid_fullscreen 1\nset s_openal 0\nset cl_http_downloads 0\n";
 
 static bool write_file(const std::string &path, const std::string &text)
 {
@@ -133,6 +134,9 @@ int main(int argc, char **argv)
 	// - sound at 48 kHz, the console's rate: at 44.1 kHz SDL's audout driver finds no conversion and there is no sound
 	a.push_back("+set"); a.push_back("r_mode"); a.push_back("-2");
 	a.push_back("+set"); a.push_back("s_khz"); a.push_back("48");
+	// - the renderer picked in the launcher (here gl_es means: OpenGL ES 3 instead of Vulkan)
+	nxyq2_renderer = nxq2_opt.gl_es ? "gles3" : "vk";
+	a.push_back("+set"); a.push_back("vid_renderer"); a.push_back(nxyq2_renderer);
 	if (!L.game.empty()) { a.push_back("+set"); a.push_back("game"); a.push_back(L.game); }
 	a.push_back("+exec"); a.push_back("nx_launch.cfg");
 	if (nxhal_test_switch("no-sound.txt")) { a.push_back("+set"); a.push_back("s_initsound"); a.push_back("0"); }
