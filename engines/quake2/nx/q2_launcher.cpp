@@ -394,7 +394,7 @@ void mod_episode(const string &dir, Entry &e)
 		if (cmd.compare(0, 4, "map ")) continue;
 		string first = lower(cmd.substr(4));
 		for (const string &m : e.maps)
-			if (m == first || (m.size() > first.size() && ends_with(m, "/" + first)))   // the game's own units are not in the mod
+			if (m == first || (m.size() > first.size() && ends_with(m, ("/" + first).c_str())))   // the game's own units are not in the mod
 			{
 				e.command = "map " + m;
 				if (!name.empty() && name[0] != '$') e.title = name;

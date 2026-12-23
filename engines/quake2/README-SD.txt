@@ -82,7 +82,7 @@ folder override the ones in the .pak files.
 Mods that bring their own game code (a gamex86.dll / game.so) cannot run on Switch 2 (it cannot load code at run
 time); maps, textures, models and sounds work.
 Two that are known to work, every map opened, saved and loaded in tests:
-  N64 Jam II (Map-Center): copy n64jam2.pak, mapdb.json, music, pics and video to rerelease/n64jam2/. A mapdb.json in
+  N64 Jam II (Map-Center): copy n64jam2.pak, mapdb.json, music and video to rerelease/n64jam2/. A mapdb.json in
     a mod gives its name and first map: open it in MODS and press PLAY.
   Zaero (1998): copy pak0.pak, pak1.pak, pak2.pak, sprites and video to classic/zaero/. Its game code is built in, so
     it appears in PLAY next to the other campaigns. It needs the original edition in classic/baseq2/. That code has a
