@@ -615,6 +615,26 @@ bool nav_link_ok(const nav_node_t &o, const nav_link_t &l, const nav_asker_t &wh
 	return nav_node_ok(to, who);
 }
 
+/* Is there lava, slime or a deep hole on the straight line between two places? */
+bool nav_burns(const vec3_t &p, const vec3_t &q)
+{
+	vec3_t d = q - p;
+	int steps = static_cast<int>(sqrtf(d.x * d.x + d.y * d.y) / 32.0f);
+
+	for (int i = 1; i < steps; i++)
+	{
+		vec3_t at = p + d * (static_cast<float>(i) / steps);
+		trace_t t = i_trace(at, nullptr, nullptr, at - vec3_t{0, 0, 160}, nullptr, MASK_SOLID | CONTENTS_LAVA | CONTENTS_SLIME | CONTENTS_WATER);
+
+		if (t.fraction == 1.0f || (t.contents & (CONTENTS_LAVA | CONTENTS_SLIME)))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 int nav_closest(const vec3_t &p, const nav_asker_t &who)
 {
 	float low = 64, high = 64, radius = 512;
@@ -658,7 +678,7 @@ int nav_closest(const vec3_t &p, const nav_asker_t &who)
 	{
 		vec3_t to = nav->nodes[found[i].second].pos + vec3_t{0, 0, 32};
 
-		if (i_trace(p, nullptr, nullptr, to, nullptr, NAV_SIGHT).fraction == 1.0f)
+		if (i_trace(p, nullptr, nullptr, to, nullptr, NAV_SIGHT).fraction == 1.0f && (who.request || !nav_burns(p, to)))
 		{
 			return found[i].second;
 		}
@@ -713,6 +733,10 @@ bool nav_search(int start, int goal, const nav_asker_t &who)
 			if (l.type == LINK_ELEVATOR || l.type == LINK_TRAIN)
 			{
 				c += 300;
+			}
+			else if (!who.request && l.traversal >= 0)
+			{
+				c += 250; // a jump can go wrong
 			}
 
 			if (c < nav->cost[l.target])

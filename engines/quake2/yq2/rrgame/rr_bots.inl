@@ -91,7 +91,8 @@ struct bot_t
 	gtime_t strafe_until, jump_next, weapon_next, item_next, wander_until;
 	vec3_t wander;
 	int stuck;
-	bool fire_flip, jumping;
+	bool fire_flip, jumping, running; // for the jump of a way: in the air, or taking its run
+	gtime_t jumped;
 	vec3_t last_pos;
 	gtime_t moved;
 };
@@ -458,6 +459,7 @@ bool bot_way_to(bot_t &b, int node, const vec3_t &goal)
 	b.way = nav_way(node);
 	b.goal = goal;
 	b.step = 0;
+	b.jumping = b.running = false;
 	b.step_time = level.time;
 
 	// not back to the place that was just left
@@ -726,10 +728,70 @@ bool bot_safe(const edict_t *e, const vec3_t &dir)
 
 	trace_t down = i_trace(t.endpos, &e->mins, &e->maxs, t.endpos - vec3_t{0, 0, 80}, e, MASK_PLAYERSOLID | CONTENTS_LAVA | CONTENTS_SLIME);
 
-	return down.fraction < 1.0f && !(down.contents & (CONTENTS_LAVA | CONTENTS_SLIME));
+	if (down.fraction == 1.0f || (down.contents & (CONTENTS_LAVA | CONTENTS_SLIME)))
+	{
+		return false;
+	}
+
+	// nor a place from which the next step is into it
+	vec3_t far = e->s.origin + dir * 96.0f;
+
+	return i_trace(e->s.origin, nullptr, nullptr, far, e, MASK_SOLID).fraction < 1.0f ||
+		!(i_trace(far, nullptr, nullptr, far - vec3_t{0, 0, 256}, e, MASK_SOLID | CONTENTS_LAVA | CONTENTS_SLIME).contents & (CONTENTS_LAVA | CONTENTS_SLIME));
 }
 
-struct bot_move_t { vec3_t to; bool jump, crouch, wait, swim, ladder; };
+struct bot_move_t { vec3_t to; bool jump, crouch, wait, swim, ladder, slow, leap; vec3_t from, dir; };
+
+bool bot_floor(const edict_t *e, const vec3_t &p)
+{
+	trace_t t = i_trace(p, &PLAYER_MINS, &PLAYER_MAXS, p - vec3_t{0, 0, 24}, e, MASK_PLAYERSOLID);
+
+	return !t.startsolid && t.fraction < 1.0f;
+}
+
+/* would a jump that way end on a floor? */
+bool bot_lands(const edict_t *e, const vec3_t &dir)
+{
+	for (float far : {110.0f, 170.0f, 230.0f})
+	{
+		vec3_t to = e->s.origin + dir * far;
+
+		if (i_trace(e->s.origin, nullptr, nullptr, to, e, MASK_SOLID).fraction < 1.0f)
+		{
+			return true;
+		}
+
+		trace_t t = i_trace(to, nullptr, nullptr, to - vec3_t{0, 0, 120}, e, MASK_SOLID | CONTENTS_LAVA | CONTENTS_SLIME);
+
+		if (t.fraction == 1.0f || (t.contents & (CONTENTS_LAVA | CONTENTS_SLIME)))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/* lava or slime at the next step: what a push or its own speed can take it into */
+bool bot_burns(const edict_t *e, const vec3_t &dir)
+{
+	for (float far : {28.0f, 52.0f})
+	{
+		vec3_t to = e->s.origin + dir * far;
+
+		if (i_trace(e->s.origin, nullptr, nullptr, to, e, MASK_SOLID).fraction < 1.0f)
+		{
+			return false;
+		}
+
+		if (i_trace(to, nullptr, nullptr, to - vec3_t{0, 0, 256}, e, MASK_SOLID | CONTENTS_LAVA | CONTENTS_SLIME).contents & (CONTENTS_LAVA | CONTENTS_SLIME))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
 
 /* The place to walk to now; false when there is none. */
 bool bot_follow(bot_t &b, edict_t *e, bot_move_t &m)
@@ -747,13 +809,13 @@ bool bot_follow(bot_t &b, edict_t *e, bot_move_t &m)
 		float flat = sqrtf(d.x * d.x + d.y * d.y);
 		const nav_link_t *l = (b.step > 0 && !last) ? nav_link_between(b.way[b.step - 1], b.way[b.step]) : nullptr;
 		const nav_traversal_t *t = (l && l->traversal >= 0) ? &nav->traversals[l->traversal] : nullptr;
-		float near = last ? 20.0f : std::clamp(static_cast<float>(nav->nodes[b.way[b.step]].radius), 16.0f, 48.0f);
+		float near = last ? 20.0f : std::clamp(static_cast<float>(nav->nodes[b.way[b.step]].radius), 16.0f, 28.0f);
 
 		if (flat < near && fabsf(d.z) < (e->waterlevel >= WATER_WAIST ? 40.0f : 56.0f))
 		{
 			b.step++;
 			b.step_time = level.time;
-			b.jumping = false;
+			b.jumping = b.running = false;
 
 			if (last)
 			{
@@ -766,6 +828,27 @@ bool bot_follow(bot_t &b, edict_t *e, bot_move_t &m)
 
 		m.to = to;
 		m.swim = e->waterlevel >= WATER_WAIST;
+
+		// along the line between the two places, which was drawn to be safe, and not straight from wherever it is
+		if (l && (l->type == LINK_WALK || l->type == LINK_CROUCH))
+		{
+			vec3_t from = nav->nodes[b.way[b.step - 1]].pos + vec3_t{0, 0, 24}, line = to - from;
+
+			line.z = 0;
+
+			float length = line.length();
+
+			if (length > 48.0f)
+			{
+				line *= 1.0f / length;
+
+				vec3_t done = e->s.origin - from;
+				float along = std::clamp(done.x * line.x + done.y * line.y, 0.0f, length);
+				float off = fabsf(done.x * line.y - done.y * line.x), ahead = std::min(along + (off > 24.0f ? 24.0f : 64.0f), length);
+
+				m.to = from + (to - from) * (ahead / length);
+			}
+		}
 
 		if (!last && (nav->nodes[b.way[b.step]].flags & NODE_CROUCH))
 		{
@@ -790,20 +873,80 @@ bool bot_follow(bot_t &b, edict_t *e, bot_move_t &m)
 					break;
 				}
 
-				vec3_t start = t->start + vec3_t{0, 0, 24}, away = start - e->s.origin;
+				vec3_t start = t->start + vec3_t{0, 0, 24}, end = t->end + vec3_t{0, 0, 24}, dir = end - start, from = e->s.origin - start;
 
-				away.z = 0;
+				dir.z = from.z = 0;
 
-				if (!b.jumping && away.length() > 20.0f && e->groundentity)
+				float gap = dir.length();
+
+				dir.normalize();
+
+				if (b.jumping)
+				{
+					if (e->groundentity && level.time - b.jumped > 250_ms)
+					{
+						if ((e->s.origin - end).length() > 64.0f)
+						{
+							// short of it: from here there may be another way
+							b.way.clear();
+							b.think_way = 0_ms;
+							return false;
+						}
+					}
+
+					m.to = end;
+					break;
+				}
+
+				if (!e->groundentity)
 				{
 					m.to = start;
+					break;
 				}
-				else
+
+				// from behind, in line, and running if it is far
+				float along = from.dot(dir), side = fabsf(from.x * dir.y - from.y * dir.x);
+				vec3_t behind = start - dir * 56.0f;
+				bool room = !nav_burns(start, behind) && bot_floor(e, behind);
+
+				if (gap > 90.0f && room && !b.running)
 				{
-					m.jump = !b.jumping;
-					b.jumping = true;
-					m.to = t->end + vec3_t{0, 0, 24};
+					vec3_t to_it = behind - e->s.origin;
+
+					to_it.z = 0;
+					m.to = behind;
+
+					if (to_it.length() < 24.0f)
+					{
+						b.running = true;
+					}
+					else
+					{
+						m.slow = to_it.length() < 60.0f;
+						break;
+					}
 				}
+
+				// moving across it, it would land beside the other end
+				float across = fabsf(e->velocity.x * dir.y - e->velocity.y * dir.x);
+
+				if (side > 20.0f || along > 12.0f || (across > 70.0f && along > -20.0f))
+				{
+					b.running = false;
+					m.to = start;
+
+					if (from.length() < 24.0f)
+					{
+						m.to = room ? behind : start - dir * 8.0f;
+						m.slow = true;
+					}
+					break;
+				}
+
+				m.to = end;
+				m.leap = true;
+				m.from = start;
+				m.dir = dir;
 				break;
 			}
 			case LINK_LADDER:
@@ -924,7 +1067,7 @@ void bot_think(bot_t &b)
 			b.moved = level.time;
 		}
 
-		if (moving && level.time - b.moved > 600_ms)
+		if (moving && !m.leap && !b.running && level.time - b.moved > 600_ms)
 		{
 			m.jump = irandom(3) == 0;
 		}
@@ -1080,7 +1223,7 @@ void bot_think(bot_t &b)
 			}
 
 			// what it walks to is worth more than dancing only if it is close or needed
-			bool going = moving && (m.jump || m.ladder || m.wait || m.swim || !e->groundentity || (b.goal_ent && e->health < 50));
+			bool going = moving && (m.jump || m.leap || b.running || b.jumping || m.ladder || m.wait || m.swim || !e->groundentity || (b.goal_ent && e->health < 50));
 
 			if (!going && skill.dodge)
 			{
@@ -1112,7 +1255,7 @@ void bot_think(bot_t &b)
 					m.to = e->s.origin + dir * 100.0f;
 					moving = true;
 
-					if (skill.jump && e->groundentity && b.jump_next < level.time)
+					if (skill.jump && e->groundentity && b.jump_next < level.time && bot_lands(e, dir))
 					{
 						m.jump = true;
 						b.jump_next = level.time + random_time(1500_ms, 5_sec);
@@ -1131,6 +1274,28 @@ void bot_think(bot_t &b)
 		{
 			look = vectoangles(m.to - e->s.origin);
 			look.x = (m.swim || m.ladder) ? look.x : 0;
+		}
+	}
+
+	// its own speed is taking it into the lava: against it
+	if (e->groundentity && !e->deadflag && !m.jump && !m.leap && !b.jumping)
+	{
+		vec3_t speed = e->velocity;
+
+		speed.z = 0;
+
+		if (speed.length() > 60.0f && bot_burns(e, speed.normalized()))
+		{
+			vec3_t dir = m.to - e->s.origin;
+
+			dir.z = 0;
+
+			if (!moving || bot_burns(e, dir.normalized()) || dir.dot(speed) > 0.7f * dir.length() * speed.length())
+			{
+				m = {};
+				m.to = e->s.origin - speed.normalized() * 60.0f;
+				moving = true;
+			}
 		}
 	}
 
@@ -1161,7 +1326,7 @@ void bot_think(bot_t &b)
 		{
 			vec3_t d = m.to - e->s.origin;
 			float yaw = atan2f(d.y, d.x) - DEG2RAD(b.view.y), flat = sqrtf(d.x * d.x + d.y * d.y);
-			float speed = flat > 24 || m.jump ? 300.0f : 160.0f;
+			float speed = m.slow ? 120.0f : flat > 24 || m.jump ? 300.0f : 160.0f;
 
 			if (flat > 4)
 			{
@@ -1169,7 +1334,18 @@ void bot_think(bot_t &b)
 				cmd.sidemove = -sinf(yaw) * speed;
 			}
 
-			if (m.jump && i > 0)
+			if (m.leap && !b.jumping)
+			{
+				vec3_t from = e->s.origin - m.from;
+
+				if (from.x * m.dir.x + from.y * m.dir.y > -10.0f)
+				{
+					cmd.buttons |= BUTTON_JUMP;
+					b.jumping = true;
+					b.jumped = level.time;
+				}
+			}
+			else if (m.jump && i > 0)
 			{
 				cmd.buttons |= BUTTON_JUMP;
 			}

@@ -85,6 +85,8 @@ def patch(root, rep):
         '\t\ts_botskill_box.generic.x = 0;\n\t\ts_botskill_box.generic.y = y;\n\t\ts_botskill_box.itemnames = bot_skills;\n'
         '\t\ts_botskill_box.curvalue = Cvar_VariableString("bot_skill")[0] ? ClampCvar(0, 5, Cvar_VariableValue("bot_skill")) : 2;\n\t}\n\n'
         '\ty += 18;\n\ts_hostname_field.generic.type = MTYPE_FIELD;\n', 'NXRRC bots-items')
+    rep(M, '\t\t\ts_rules_box.curvalue = 2;\n',
+        '\t\t\ts_rules_box.curvalue = !Q_stricmp(Cvar_VariableString("nx_gamecode"), "id") ? 0 : 2; /* NXRRC rules */\n', 'NXRRC rules')
     rep(M, '\tMenu_AddItem(&s_startserver_menu, &s_hostname_field);\n',
         '\tif (!Q_stricmp(Cvar_VariableString("nx_gamecode"), "id")) /* NXRRC bots-add */\n\t{\n'
         '\t\tMenu_AddItem(&s_startserver_menu, &s_bots_box);\n\t\tMenu_AddItem(&s_startserver_menu, &s_botskill_box);\n\t}\n\n'

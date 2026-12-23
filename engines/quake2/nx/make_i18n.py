@@ -169,6 +169,31 @@ t("Invert vertical look", "Invertir eje vertical", "Inverser la vue verticale", 
 t("Pushing up looks down, for the right stick and the gyro.", "Empujar hacia arriba mira hacia abajo, con el stick derecho y el giroscopio.", "Pousser vers le haut fait regarder vers le bas, pour le stick droit et le gyroscope.", "Empurrar para cima olha para baixo, no direcional direito e no giroscópio.", "Nach oben drücken schaut nach unten, für den rechten Stick und das Gyro.", "Spingere in alto fa guardare in basso, per lo stick destro e il giroscopio.", "Вверх — взгляд вниз, для правого стика и гироскопа.", "上に倒すと下を向きます（右スティックとジャイロ）。", "向上推则向下看（右摇杆和体感）。", "위로 밀면 아래를 봅니다(오른쪽 스틱과 자이로).", "Omhoog duwen kijkt omlaag, voor de rechterstick en de gyro.")
 t("Confirm button", "Botón de confirmar", "Bouton de validation", "Botão de confirmar", "Bestätigungstaste", "Pulsante di conferma", "Кнопка подтверждения", "決定ボタン", "确认键", "확인 버튼", "Bevestigingsknop")
 t("Which button confirms in the menus (the other goes back).", "Qué botón confirma en los menús (el otro vuelve atrás).", "Le bouton qui valide dans les menus (l'autre revient en arrière).", "Qual botão confirma nos menus (o outro volta).", "Welche Taste in den Menüs bestätigt (die andere geht zurück).", "Quale pulsante conferma nei menu (l'altro torna indietro).", "Какая кнопка подтверждает в меню (другая — назад).", "メニューで決定するボタンです（もう一方は戻る）。", "菜单中用于确认的按键（另一个为返回）。", "메뉴에서 확인할 버튼입니다(다른 하나는 뒤로).", "Welke knop bevestigt in de menu's (de andere gaat terug).")
+t("Bot match", "Partida con bots", "Match contre des bots", "Partida com bots", "Match gegen Bots", "Partita con i bot", "Матч с ботами", "ボット対戦", "机器人对战", "봇 대전", "Match tegen bots")
+t("Deathmatch against five bots", "Combate a muerte contra cinco bots", "Combat à mort contre cinq bots", "Mata-mata contra cinco bots", "Deathmatch gegen fünf Bots", "Deathmatch contro cinque bot", "Смертельный бой против пяти ботов", "5体のボットとのデスマッチ", "与五个机器人的死亡竞赛", "봇 다섯과의 데스매치", "Deathmatch tegen vijf bots")
+t("Map: {0}", "Mapa: {0}", "Carte : {0}", "Mapa: {0}", "Karte: {0}", "Mappa: {0}", "Карта: {0}", "マップ：{0}", "地图：{0}", "맵: {0}", "Map: {0}")
+t("Left and right change the map. Whoever gets 20 frags first wins it.",
+  "Izquierda y derecha cambian el mapa. Gana quien llegue primero a 20 bajas.",
+  "Gauche et droite changent de carte. Le premier à 20 éliminations gagne.",
+  "Esquerda e direita mudam o mapa. Vence quem chegar primeiro a 20 abates.",
+  "Links und rechts wechseln die Karte. Wer zuerst 20 Frags hat, gewinnt.",
+  "Sinistra e destra cambiano la mappa. Vince chi arriva prima a 20 uccisioni.",
+  "Влево и вправо меняют карту. Побеждает тот, кто первым наберёт 20 фрагов.",
+  "左右でマップを変えます。先に 20 フラグ取った人の勝ちです。",
+  "左右键切换地图。先获得 20 次击杀者获胜。",
+  "왼쪽과 오른쪽으로 맵을 바꿉니다. 먼저 20킬을 달성하면 승리합니다.",
+  "Links en rechts wisselen de map. Wie het eerst 20 frags heeft, wint.")
+t("With id Software's own game code. Its saves are kept apart.",
+  "Con el código de juego oficial de id Software. Sus partidas se guardan aparte.",
+  "Avec le code de jeu officiel d'id Software. Ses sauvegardes sont à part.",
+  "Com o código de jogo oficial da id Software. Seus jogos salvos ficam à parte.",
+  "Mit dem offiziellen Spielcode von id Software. Seine Spielstände liegen getrennt.",
+  "Con il codice di gioco ufficiale di id Software. I suoi salvataggi sono a parte.",
+  "С официальным игровым кодом id Software. Его сохранения хранятся отдельно.",
+  "id Software 公式のゲームコードで動きます。セーブデータは別です。",
+  "使用 id Software 官方游戏代码。其存档单独保存。",
+  "id Software의 공식 게임 코드로 동작합니다. 저장 데이터는 따로 보관됩니다.",
+  "Met de officiële gamecode van id Software. De opslagbestanden staan apart.")
 t("Enemies and rules", "Enemigos y reglas", "Ennemis et règles", "Inimigos e regras", "Gegner und Regeln", "Nemici e regole", "Враги и правила", "敵とルール", "敌人与规则", "적과 규칙", "Vijanden en regels")
 t("The code that moves the enemies, weapons and bosses of the enhanced edition. id Software: the official one, new here. Each has its own saves.",
   "El código que mueve a los enemigos, las armas y los jefes de la edición mejorada. id Software: el oficial, nuevo aquí. Cada uno tiene sus propias partidas.",

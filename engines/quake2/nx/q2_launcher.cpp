@@ -285,7 +285,53 @@ struct Entry
 	bool ok = true;     // the data it needs is there
 	string missing;     // what is missing
 	vector<string> maps;   // mods: their maps, to pick one
+	bool bots = false;     // a match against bots, on one of BOT_MAPS
 };
+
+// The re-release's deathmatch maps, with the titles of its mapdb.json.
+const struct { const char *map, *title; } BOT_MAPS[] = {
+	{ "q2dm1", "The Edge" },
+	{ "q2dm2", "Tokay's Towers" },
+	{ "q2dm3", "The Frag Pipe" },
+	{ "q2dm4", "Lost Hallways" },
+	{ "q2dm5", "The Pits" },
+	{ "q2dm6", "Lava Tomb" },
+	{ "q2dm7", "The Slimy Place" },
+	{ "q2dm8", "WareHouse" },
+	{ "mgdm1", "Misty Heights" },
+	{ "xdm1", "Munitions Dump" },
+	{ "xdm2", "Deadly Reckoning" },
+	{ "xdm3", "Reservoir Stroggs" },
+	{ "xdm4", "The Sludge Pit" },
+	{ "xdm5", "Stomping Grounds" },
+	{ "xdm6", "Hidden Agenda" },
+	{ "xdm7", "The XEdge" },
+	{ "rdm1", "The Low Road" },
+	{ "rdm2", "The High Road" },
+	{ "rdm3", "Boxed In" },
+	{ "rdm4", "Razor's Edge" },
+	{ "rdm5", "Stone Hinge" },
+	{ "rdm6", "Nexus" },
+	{ "rdm7", "Sewer Citadel" },
+	{ "rdm8", "Styx & Stones" },
+	{ "rdm9", "Scenic Overlook" },
+	{ "rdm10", "Great Divide" },
+	{ "rdm11", "Dish It Out" },
+	{ "rdm12", "Fall From Grace" },
+	{ "rdm13", "Roads to Nowhere" },
+	{ "rdm14", "Rogue's Edge" },
+	{ "q64/dm1", "Agony" },
+	{ "q64/dm2", "Corridors" },
+	{ "q64/dm3", "War Room" },
+	{ "q64/dm4", "Twists" },
+	{ "q64/dm5", "Fortress" },
+	{ "q64/dm6", "Cold Steel" },
+	{ "q64/dm7", "Mad Dash" },
+	{ "q64/dm8", "Dying Halls" },
+	{ "q64/dm9", "Empty Space" },
+	{ "q64/dm10", "Overflow" },
+};
+const int N_BOT_MAPS = int(sizeof BOT_MAPS / sizeof BOT_MAPS[0]);
 
 vector<Entry> g_camps, g_mods;
 bool g_haveRR, g_haveClassic;
@@ -419,6 +465,11 @@ void scan()
 				{ "Quake II 64", "map q64/outpost" }, { "Call of the Machine", "map mguhub" } };
 			for (auto &u : units) g_camps.push_back({ T(u.t), T("Enhanced edition (2023)"), NXQ2_RERELEASE, "", u.cmd });
 		}
+#ifdef NXQ2_IDGAME
+		Entry bots{ T("Bot match"), T("Deathmatch against five bots"), NXQ2_RERELEASE, "", "bots" };
+		bots.bots = true;
+		g_camps.push_back(bots);
+#endif
 		g_camps.push_back({ T("Game menu"), T("Enhanced edition: load a save, settings, multiplayer"), NXQ2_RERELEASE, "", "" });
 	}
 	if (g_haveClassic || is_dir(cl + "xatrix") || is_dir(cl + "rogue"))
@@ -490,7 +541,7 @@ void scan()
 struct Settings
 {
 	int lang = NXL_AUTO;
-	int fps = 0, res = 0, gyro = 1, invert = 0, abxy = 0, gl = 0, renderer = 0, idgame = 0, after = 0, log = 1, skill = 1;
+	int fps = 0, res = 0, gyro = 1, invert = 0, abxy = 0, gl = 0, renderer = 0, idgame = 0, botMap = 0, after = 0, log = 1, skill = 1;
 	int gyroSens = 4;   // index in GYRO_SENS
 	int lookSpeed = 2;  // index in LOOK_SPEED
 	int lastTab = 0, lastCamp = 0;
@@ -522,6 +573,7 @@ void load_settings()
 		else if (k == "invert") g_set.invert = n ? 1 : 0;
 		else if (k == "abxy") g_set.abxy = n ? 1 : 0;
 		else if (k == "gl") g_set.gl = n ? 1 : 0;             // the Q2PRO build's: desktop OpenGL
+		else if (k == "botmap") g_set.botMap = std::clamp(n, 0, N_BOT_MAPS - 1);
 		else if (k == "idgame") g_set.idgame = n ? 1 : 0;
 		else if (k == "renderer") g_set.renderer = n ? 1 : 0;   // the Yamagi build's: OpenGL ES 3
 		else if (k == "after") g_set.after = n ? 1 : 0;
@@ -537,9 +589,9 @@ void save_settings()
 {
 	FILE *f = fopen(SETTINGS.c_str(), "w");
 	if (!f) return;
-	fprintf(f, "lang=%s\nfps=%d\nres=%d\ngyro=%d\ngyro_sens=%d\nlook_speed=%d\ninvert=%d\nabxy=%d\ngl=%d\nrenderer=%d\nidgame=%d\nafter=%d\nlog=%d\n"
+	fprintf(f, "lang=%s\nfps=%d\nres=%d\ngyro=%d\ngyro_sens=%d\nlook_speed=%d\ninvert=%d\nabxy=%d\ngl=%d\nrenderer=%d\nidgame=%d\nbotmap=%d\nafter=%d\nlog=%d\n"
 		"skill=%d\ntab=%d\ncamp=%d\n", nxi18n_code(g_set.lang), g_set.fps, g_set.res, g_set.gyro, g_set.gyroSens, g_set.lookSpeed,
-		g_set.invert, g_set.abxy, g_set.gl, g_set.renderer, g_set.idgame, g_set.after, g_set.log, g_set.skill, g_set.lastTab, g_set.lastCamp);
+		g_set.invert, g_set.abxy, g_set.gl, g_set.renderer, g_set.idgame, g_set.botMap, g_set.after, g_set.log, g_set.skill, g_set.lastTab, g_set.lastCamp);
 	fclose(f);
 }
 
@@ -646,9 +698,7 @@ void draw_frame(int tab)
 	Blit(art.bg, 0, 0);
 	Text(FONT_TITLE, 84, 70, 30, "QUAKE II", C_TITLE);
 	Text(FONT_TITLE, 26, 76, 140, T("F O R   S W I T C H   2"), C_EMBER);
-#ifdef NXQ2_YQ2
-	Text(FONT_TITLE, 26, 560, 140, "VULKAN", C_RR);
-#else
+#ifndef NXQ2_YQ2
 	Text(FONT_TITLE, 26, 560, 140, "OPENGL", C_CL);
 #endif
 	int x = 1010;
@@ -753,12 +803,12 @@ struct State
 } S;
 
 // What the engine gets.
-struct Launch { int edition; string game, command; } g_launch;
+struct Launch { int edition; string game, command; bool bots; } g_launch;
 
 bool start(const Entry &e, const string &command)
 {
 	if (!e.ok) { S.message = F("Missing: {0}", { e.missing }); S.msgErr = true; return false; }
-	g_launch = { e.edition, e.game, command };
+	g_launch = { e.edition, e.game, command, e.bots };
 	return true;
 }
 
@@ -786,7 +836,20 @@ bool screen_play(uint32_t k)
 	if (k & NXB_DOWN) S.camp = (S.camp + 1) % n;
 	if (k & NXB_X) { g_set.skill = (g_set.skill + 1) % 4; save_settings(); }
 	const Entry &cur = g_camps[size_t(S.camp)];
-	if (k & OK()) { g_set.lastCamp = S.camp; save_settings(); return start(cur, cur.command); }
+	if (cur.bots && (k & (NXB_LEFT | NXB_RIGHT)))
+	{
+		g_set.botMap = (g_set.botMap + N_BOT_MAPS + ((k & NXB_RIGHT) ? 1 : -1)) % N_BOT_MAPS;
+		save_settings();
+	}
+	if (k & OK())
+	{
+		g_set.lastCamp = S.camp;
+		save_settings();
+		if (!cur.bots) return start(cur, cur.command);
+		static const int BOT_SKILL[] = { 1, 2, 3, 5 };
+		return start(cur, "set deathmatch 1\nset coop 0\nset ctf 0\nset maxclients 8\nset fraglimit 20\nset bot_minclients 6\nset bot_skill "
+			+ std::to_string(BOT_SKILL[g_set.skill]) + "\nmap " + BOT_MAPS[g_set.botMap].map);
+	}
 
 	static int top = 0;
 	const int SHOWN = 5;
@@ -809,12 +872,17 @@ bool screen_play(uint32_t k)
 	Text(FONT_GOTHIC, FitSize(FONT_GOTHIC, 54, cur.title, 600, 30), PX + 44, PY + 30, cur.title, C_TITLE);
 	Line(PX + 44, PY + 112, PX + 646, PY + 112, 2, C_LINE);
 	string help;
-	if (cur.command.empty())
+	if (cur.bots)
+		help = F("Map: {0}", { string(BOT_MAPS[g_set.botMap].title) + "  (" + BOT_MAPS[g_set.botMap].map + ")" }) + "\n" + F("Skill: {0}", { T(SKILL[g_set.skill]) })
+			+ "\n\n" + T("Left and right change the map. Whoever gets 20 frags first wins it.");
+	else if (cur.command.empty())
 		help = T("Opens the game's own menu: load a saved game, change the controls and video settings, or start a multiplayer game.");
 	else
 		help = F("Starts a new game at {0}.", { cur.command.substr(cur.command.find(' ') + 1) }) + "\n" + F("Skill: {0}", { T(SKILL[g_set.skill]) });
 #ifdef NXQ2_YQ2
-	if (cur.edition == NXQ2_RERELEASE)
+	if (cur.bots || (cur.edition == NXQ2_RERELEASE && g_set.idgame))
+		help += "\n\n" + string(T("With id Software's own game code. Its saves are kept apart."));
+	else if (cur.edition == NXQ2_RERELEASE)
 		help += "\n\n" + string(T("Yamagi Quake II Remaster's game code plays the re-release's units; it is still in development, so some effects and rare map features are missing."));
 	else
 		help += "\n\n" + string(T("The original game code. Saved games of the two editions are kept apart."));
@@ -1010,7 +1078,7 @@ bool NXQ2_RunLauncher(NXQ2_Launch &out)
 		// No graphics: play the first campaign that has its data.
 		nxhal_log("launcher: graphics failed, starting the first campaign\n");
 		Shutdown();
-		for (auto &e : g_camps) if (e.ok) { g_launch = { e.edition, e.game, e.command }; goto found; }
+		for (auto &e : g_camps) if (e.ok) { g_launch = { e.edition, e.game, e.command, false }; goto found; }
 		return false;
 	}
 	apply_cjk_style();
@@ -1059,7 +1127,7 @@ found:
 	nxq2_opt.invert_y = g_set.invert;
 	nxq2_opt.abxy = g_set.abxy;
 #ifdef NXQ2_YQ2
-	nxq2_opt.id_game = g_set.idgame && g_launch.edition == NXQ2_RERELEASE;
+	nxq2_opt.id_game = g_launch.bots || (g_set.idgame && g_launch.edition == NXQ2_RERELEASE);
 	nxq2_opt.gl_es = g_set.renderer;   // OpenGL ES 3 instead of Vulkan
 #else
 	nxq2_opt.gl_es = g_set.gl ? 0 : 1;
