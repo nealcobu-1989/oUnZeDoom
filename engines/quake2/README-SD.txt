@@ -96,11 +96,16 @@ Two that are known to work, every map opened, saved and loaded in tests:
 
 Language (the launcher; the game itself stays in English), frame rate (60, 120 handheld, 40/30), resolution,
 gyro (off / always / while ZL is held) and its sensitivity, right stick speed, invert look, confirm button,
-graphics API (quake2: Vulkan or OpenGL ES 3; quake2-gl: OpenGL ES 3 or OpenGL), what happens after quitting, logging.
+enemies and rules (see below), graphics API (quake2: Vulkan or OpenGL ES 3; quake2-gl: OpenGL ES 3 or OpenGL), what happens after quitting, logging.
 The launcher's settings are in profiles/_launcher.txt (shared by both programs). The game's own settings, saves,
 screenshots and demos are in home/vk-rerelease/, home/vk-classic/ (Vulkan) and home/gl-rerelease/, home/gl-classic/
 (OpenGL): one per program and edition, so they never mix. In the Vulkan build, home/vk-*/baseq2/yq2.cfg (controller
 bindings) and nx_launch.cfg (the launcher's choices) are rewritten at every start; your own settings go in autoexec.cfg.
+
+Enemies and rules (enhanced edition and its mods; new, still being tested) picks the game code: "Yamagi" (default) is the
+one this program always had; "id Software (2023)" is the re-release's own, published by id and connected to this engine by
+yq2/rrgame/rr_bridge.cpp. Each has its own saves: home/vk-rerelease/ and home/id-rerelease/, whose settings start as a
+copy of the first one's. Not there yet with id's: the compass that shows the way, and bots.
 
 Re-release features added in our copy of the Vulkan build (not yet upstream; written to be offered upstream): the
 re-release's cinematics (.ogv, through FFmpeg) with their subtitles (.srt) in the launcher's language (English,

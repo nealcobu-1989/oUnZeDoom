@@ -412,6 +412,15 @@ for name in ('yq_abi.h', 'yq_abi_check.c'):
 rep('CMakeLists.txt', '\t${GAME_SRC_DIR}/g_target.c\n',
     '\t${GAME_SRC_DIR}/g_target.c\n\t${GAME_SRC_DIR}/rrgame/yq_abi_check.c # NXQ2 abi-check\n', 'NXQ2 abi-check')
 
+# A light whose entity has not been sent yet can be past the end of the list, which grows as they arrive.
+rep('src/client/cl_effects.c', '\t\tshadow = cl.shadowdefs + i;\n',
+    '\t\tshadow = cl.shadowdefs + i;\n\n\t\tif (shadow->number < 0 || shadow->number >= cl_numentities) /* NXQ2 shadow-entity */\n'
+    '\t\t{\n\t\t\tcontinue;\n\t\t}\n\n', 'NXQ2 shadow-entity')
+
+# The light grid of community maps: a point before the start of its leaf read memory outside the samples (a crash).
+rep('src/client/refresh/files/light.c', '\t\tif (x >= leaf->size[0] ||\n',
+    '\t\tif (x < 0 || y < 0 || z < 0 || /* NXQ2 grid-bounds */\n\t\t\tx >= leaf->size[0] ||\n', 'NXQ2 grid-bounds')
+
 # The re-release's weapon and item wheels.
 sys.path.insert(0, os.path.join(HERE, 'wheel'))
 import wheel
