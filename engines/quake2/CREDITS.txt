@@ -16,6 +16,10 @@ Vulkan build (quake2/quake2.nro)
   come from its m_arachnid.h and m_shambler.h; the health bar drawing follows Q2PRO's SCR_DrawHealthBar (Andrey
   Nazarov, GPL-2.0). Cinematics (.ogv) are decoded by FFmpeg (LGPL) through the engine's own avdecode.h; their
   subtitles (cl_subtitles.c) are our own code.
+  The weapon and item wheels and the weapon list (yq2/wheel) follow wheel.c of the "rerelease-game" branch of Q2PRO by
+  Paril and Frank Richter (res2k), GPL-2.0; their pictures come from the player's own copy of the re-release.
+  Zaero's game code, in builds with it: Team Evolve (1998), Yamagi's copy (https://github.com/yquake2/zaero), under
+  id's limited program source code license: not GPL, not for distribution with this program.
 
 OpenGL build (quake2-gl/quake2-gl.nro)
   Q2PRO - Copyright (C) 2003-2025 Andrey Nazarov and contributors; based on Quake II by id Software. GPL-2.0-or-later.

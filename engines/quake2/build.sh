@@ -125,6 +125,7 @@ if [ "$ONLY" != gl ]; then
   ROMFS=$BV/romfs
   rm -rf $ROMFS && mkdir -p $ROMFS/launcher
   cp $REPO/port/launcher/* $ROMFS/launcher/
+  mkdir -p $ROMFS/wheel && cp $HERE/yq2/wheel/*.png $ROMFS/wheel/
   $DEVKITPRO/tools/bin/nacptool --create "oUnZe Quake II" "Yamagi Quake II / id Software; oUnZe port" "0.2-${YQ2_COMMIT:0:7}" $BV/quake2.nacp
   rm -f $SD/ounze-quake2.nro
   $DEVKITPRO/tools/bin/elf2nro $BV/ounze-quake2.elf $SD/quake2.nro --icon=$HERE/icon.jpg --nacp=$BV/quake2.nacp \

@@ -60,11 +60,13 @@ Controls (change them in the game's menu; Vulkan build: Options > Gamepad, OpenG
   Left stick   move           Right stick / gyro   look
   ZR           fire           ZL or B               jump
   A or L3      crouch         R3                    center view
-  L / R        previous / next weapon (D-pad left / right too)
-  D-pad        up / down: choose item
+  R (hold)     weapon wheel: aim with the right stick, let go of R to take it
+  L (hold)     item wheel, the same way
+  D-pad        left / right: weapon list; up / down: choose item
   X            use item       Minus                 inventory
   Y            help computer  Plus                  menu
-These are the re-release's own controller settings; Yamagi has no weapon wheel, so L / R change weapon.
+These are the re-release's own controller settings, with its wheels: the game slows down while one is open (alone; "cl_wheel_slowmo 0"
+in autoexec.cfg turns that off). On other people's servers L / R just change item / weapon.
 In menus: A confirms, B goes back (swap them in OPTIONS > Confirm button), D-pad or left stick moves.
 Vulkan build: with "Gyro aiming: while ZL is held", ZL turns the gyro on (B still jumps).
 A USB keyboard works as on a PC (the ` key opens the console).

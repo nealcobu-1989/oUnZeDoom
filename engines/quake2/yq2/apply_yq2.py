@@ -385,8 +385,7 @@ rep('src/client/sound/sdl.c', '\tif (playpos >= samplesize)\n\t{\n\t\tplaypos = 
     '\t\t\tmemset(stream + have * (backend->samplebits / 8), 0, length - have * (backend->samplebits / 8));\n'
     '\t\t\tnxq2_ahead = 0;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tnxq2_ahead -= want;\n\t\t}\n\t}\n}\n', 'NXQ2 snd-silence')
 
-# "B / Jump": the on-screen hints name the console's buttons, not the keyboard's keys, and the re-release's weapon and
-# item wheels (which Yamagi has not got) point to the inventory.
+# "B / Jump": the on-screen hints name the console's buttons, not the keyboard's keys.
 rep('src/client/cl_inventory.c', 'CL_GetBindByAction(const char *binding)\n{\n\tsize_t j;\n\n',
     'CL_GetBindByAction(const char *binding)\n{\n\tsize_t j;\n\n'
     '#ifdef __SWITCH__ // NXQ2 pad-names\n'
@@ -395,7 +394,6 @@ rep('src/client/cl_inventory.c', 'CL_GetBindByAction(const char *binding)\n{\n\t
     '\t\t{"SHOULDR_LEFT", "L"}, {"SHOULDR_RIGHT", "R"}, {"TRIG_LEFT", "ZL"}, {"TRIG_RIGHT", "ZR"},\n'
     '\t\t{"BTN_BACK", "Minus"}, {"STICK_LEFT", "Left stick click"}, {"STICK_RIGHT", "Right stick click"},\n'
     '\t\t{"DP_UP", "D-pad up"}, {"DP_DOWN", "D-pad down"}, {"DP_LEFT", "D-pad left"}, {"DP_RIGHT", "D-pad right"}};\n\n'
-    '\tif (!Q_strncasecmp(binding, "+wheel", 6))\n\t{\n\t\tbinding = "inven";\n\t}\n\n'
     '\tfor (j = K_JOY_FIRST_BTN; j < K_JOY_FIRST_BTN_ALT; j++)\n\t{\n'
     '\t\tif (keybindings[j] && !Q_stricmp(keybindings[j], binding))\n\t\t{\n'
     '\t\t\tconst char *key = Key_KeynumToString(j);\n\t\t\tsize_t i;\n\n'
@@ -406,6 +404,12 @@ rep('src/client/cl_inventory.c', 'CL_GetBindByAction(const char *binding)\n{\n\t
 # changes: Draw_StretchRaw with no data draws the last one again.
 import cinema
 cinema.apply(ROOT, rep, HERE)
+
+# The re-release's weapon and item wheels.
+sys.path.insert(0, os.path.join(HERE, 'wheel'))
+import wheel
+wheel.client(ROOT, rep)
+wheel.game(ROOT, rep, 'src/game', 'src/game/g_cmds.c', '(int)itemlist_len')
 
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

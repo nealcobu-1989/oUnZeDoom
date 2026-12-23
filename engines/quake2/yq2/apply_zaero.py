@@ -15,4 +15,9 @@ def rep(path, old, new, tag):
 rep('src/zaero/acannon.c', 'const qboolean turretIdle[] = { false, false, true, true };',
     'const qboolean turretIdle[] = { false, false, true, true, true }; /* NXZAERO turret-idle */', 'NXZAERO turret-idle')
 
+# The weapon and item wheels (yq2/wheel).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wheel'))
+import wheel
+wheel.game(R, rep, 'src', 'src/g_cmds.c', '(int)itemlist_len')
+
 print('ALL_OK' if ok else 'SOME_FAILED'); sys.exit(0 if ok else 1)

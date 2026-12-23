@@ -33,13 +33,13 @@ int nxyq2_run(int argc, char **argv);
 //
 // The controller: Yamagi ships no gamepad bindings (its yq2.cfg has only keyboard and mouse), so these are the
 // re-release's own, from the GAMEPAD part of its default.cfg, by button position (SDL: SOUTH is B, EAST is A, NORTH is
-// X, WEST is Y). Yamagi has no weapon and item wheels (R and L there): R / L change weapon, and X, up, down and Minus,
-// which that file leaves free or uses for the wave, handle the items.
-#define PAD_LAYOUT 3
+// X, WEST is Y). The wheels are ours (yq2/wheel). X, up, down and Minus, which that file leaves free or uses for the
+// wave, handle the items the old way.
+#define PAD_LAYOUT 4
 static const char *const s_pad =
 	"bind TRIG_RIGHT +attack\nbind TRIG_LEFT +moveup\nbind BTN_SOUTH +moveup\nbind BTN_EAST +movedown\n"
 	"bind STICK_LEFT +movedown\nbind STICK_RIGHT centerview\nbind BTN_WEST \"cmd help\"\n"
-	"bind DP_LEFT weapprev\nbind DP_RIGHT weapnext\nbind SHOULDR_LEFT weapprev\nbind SHOULDR_RIGHT weapnext\n"
+	"bind DP_LEFT cl_weapprev\nbind DP_RIGHT cl_weapnext\nbind SHOULDR_LEFT +wheel2\nbind SHOULDR_RIGHT +wheel\n"
 	"bind DP_UP invnext\nbind DP_DOWN invprev\nbind BTN_NORTH invuse\nbind BTN_BACK inven\n";
 
 static const char *const s_yq2cfg =
@@ -91,6 +91,19 @@ int main(int argc, char **argv)
 	mkdir(NX_ROOT "home", 0777);
 	mkdir(home.c_str(), 0777);
 	mkdir((home + "baseq2").c_str(), 0777);
+	// The wheels' pictures for the original edition, which has none (the re-release has its own).
+	mkdir((home + "baseq2/gfx").c_str(), 0777);
+	for (const char *pic : { "nxwheel.png", "nxbutton.png" })
+	{
+		std::string data;
+		if (FILE *f = fopen((std::string("romfs:/wheel/") + pic).c_str(), "rb"))
+		{
+			char part[4096]; size_t n;
+			while ((n = fread(part, 1, sizeof part, f)) > 0) data.append(part, n);
+			fclose(f);
+		}
+		if (!data.empty()) write_file(home + "baseq2/gfx/" + pic, data);
+	}
 	std::string yq2cfg = s_yq2cfg;
 	yq2cfg.replace(yq2cfg.find("%PAD%"), 5, s_pad);
 	write_file(home + "baseq2/yq2.cfg", yq2cfg);

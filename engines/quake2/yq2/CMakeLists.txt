@@ -71,7 +71,7 @@ target_include_directories(refgles3 PRIVATE ${REF_SRC_DIR}/gl3/glad-gles3/includ
 
 set(MODULES yq2game:GetGameAPI refvk:GetRefAPI refgles3:GetRefAPI)
 if(ZAERO_DIR)
-	file(GLOB_RECURSE ZAERO_SRC ${ZAERO_DIR}/src/*.c)
+	file(GLOB_RECURSE ZAERO_SRC CONFIGURE_DEPENDS ${ZAERO_DIR}/src/*.c)
 	add_library(zaerogame STATIC ${ZAERO_SRC})
 	target_compile_options(zaerogame PRIVATE -fno-strict-aliasing -fwrapv -DYQ2OSTYPE="Switch2" -DYQ2ARCH="arm64")
 	target_include_directories(zaerogame PRIVATE ${NX_INC})
