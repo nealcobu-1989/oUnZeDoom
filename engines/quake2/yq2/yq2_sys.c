@@ -81,10 +81,17 @@ void *q2g_refgles3_GetRefAPI(void *import);
 	extern char __start_q2g_bss_##n[] __attribute__((weak)), __stop_q2g_bss_##n[] __attribute__((weak));
 MODULE_SECTIONS(yq2game)
 MODULE_SECTIONS(refvk)
+#ifdef NXQ2_ZAERO
+void *q2g_zaerogame_GetGameAPI(void *import);
+MODULE_SECTIONS(zaerogame)
+#endif
 MODULE_SECTIONS(refgles3)
 #define SECTIONS_OF(n) __start_q2g_data_##n, __stop_q2g_data_##n, __start_q2g_bss_##n, __stop_q2g_bss_##n
 
 static nxmodule_t s_game = { "game (Yamagi Quake II Remaster)", (void *)q2g_yq2game_GetGameAPI, SECTIONS_OF(yq2game) };
+#ifdef NXQ2_ZAERO
+static nxmodule_t s_zaero = { "zaero (Yamagi's copy of Team Evolve's code)", (void *)q2g_zaerogame_GetGameAPI, SECTIONS_OF(zaerogame) };
+#endif
 static nxmodule_t s_refvk = { "ref_vk (Vulkan renderer)", (void *)q2g_refvk_GetRefAPI, SECTIONS_OF(refvk) };
 static nxmodule_t s_refgles3 = { "ref_gles3 (OpenGL ES 3 renderer)", (void *)q2g_refgles3_GetRefAPI, SECTIONS_OF(refgles3) };
 static qboolean s_game_loaded;
@@ -143,11 +150,19 @@ Sys_GetGameAPI(void *parms)
 		return NULL;
 	}
 
-	// One game library plays everything: the original game, both mission packs and the re-release's units.
-	Com_Printf("Game code: %s\n", s_game.name);
-	fresh_start(&s_game);
+	// One game library plays everything: the original game, both mission packs and the re-release's units. Zaero has
+	// monsters, weapons and keys of its own, in a library of its own.
+	nxmodule_t *m = &s_game;
+#ifdef NXQ2_ZAERO
+	if (!Q_stricmp(Cvar_VariableString("game"), "zaero"))
+	{
+		m = &s_zaero;
+	}
+#endif
+	Com_Printf("Game code: %s\n", m->name);
+	fresh_start(m);
 	s_game_loaded = true;
-	return ((fnAPI)s_game.entry)(parms);
+	return ((fnAPI)m->entry)(parms);
 }
 
 void *

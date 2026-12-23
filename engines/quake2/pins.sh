@@ -7,6 +7,11 @@ XATRIX_URL=https://github.com/yquake2/xatrix.git
 XATRIX_COMMIT=c841a16aed29ad118b5c00a03b68796f274b9680         # 2026-12-11
 ROGUE_URL=https://github.com/yquake2/rogue.git
 ROGUE_COMMIT=9e7b3160ed27befd5c47872f8e151e5743d0a6ba          # 2026-11-11
+# Zaero's game code (Team Evolve, 1998; Yamagi's copy) is under id's 1997 "limited program source code license", not the
+# GPL: a build with it is for private use. ZAERO=0 leaves it out, for a build to publish.
+ZAERO_URL=https://github.com/yquake2/zaero.git
+ZAERO_COMMIT=57062e62fef6e7aeebb470ba0e104d48c73d530c         # 2026-11-11
+ZAERO=${ZAERO:-1}
 STB_URL=https://github.com/nothings/stb.git
 STB_COMMIT=21866938dc8288aec83f31bb02e655a0d3847cd7
 YQ2_URL=https://github.com/yquake2/yquake2remaster.git

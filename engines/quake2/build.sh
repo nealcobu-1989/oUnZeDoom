@@ -57,8 +57,10 @@ if [ "$ONLY" != vk ]; then
 fi
 if [ "$ONLY" != gl ]; then
   fetch yq2 $YQ2_URL $YQ2_COMMIT
+  ZD=""; [ "$ZAERO" = 1 ] && { fetch zaero $ZAERO_URL $ZAERO_COMMIT; ZD=$UP/zaero; }
   python3 $HERE/yq2/apply_yq2.py $UP/yq2 > $L/apply-yq2.log 2>&1; tail -1 $L/apply-yq2.log | grep -q ALL_OK || { cat $L/apply-yq2.log; exit 1; }
   python3 $HERE/yq2/rr/apply_rr.py $UP/yq2 > $L/apply-rr.log 2>&1; tail -1 $L/apply-rr.log | grep -q ALL_OK || { cat $L/apply-rr.log; exit 1; }
+  if [ -n "$ZD" ]; then python3 $HERE/yq2/apply_zaero.py $ZD > $L/apply-zaero.log 2>&1 || { cat $L/apply-zaero.log; exit 1; }; fi
 fi
 mkdir -p $SD/licenses $SD/rerelease $SD/classic
 
@@ -112,9 +114,9 @@ if [ "$ONLY" != gl ]; then
   ls -la $SDLI/lib/libSDL2.a
   BV=$W/build/$TARGET-vk
   step "configure VK"
-  if [ ! -f $BV/build.ninja ]; then
+  if [ ! -f $BV/build.ninja ] || ! grep -q "^ZAERO_DIR:PATH=$ZD\$" $BV/CMakeCache.txt; then
     cmake -S $HERE/yq2 -B $BV -G Ninja -DCMAKE_TOOLCHAIN_FILE=$TC -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE=$PY \
-      -DYQ2_DIR=$UP/yq2 -DSDL2_DIR=$SDLI -DSTB_DIR=$UP/stb -DYQ2_COMMIT=${YQ2_COMMIT:0:7} > $L/cmake-vk.log 2>&1 \
+      -DYQ2_DIR=$UP/yq2 -DSDL2_DIR=$SDLI -DSTB_DIR=$UP/stb -DYQ2_COMMIT=${YQ2_COMMIT:0:7} -DZAERO_DIR=$ZD > $L/cmake-vk.log 2>&1 \
       || { tail -40 $L/cmake-vk.log; exit 3; }
   fi
   step "build VK"

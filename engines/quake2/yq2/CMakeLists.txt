@@ -13,6 +13,7 @@ project(ounze_quake2_vk C CXX)
 set(YQ2_DIR "" CACHE PATH "Yamagi Quake II Remaster source")
 set(SDL2_DIR "" CACHE PATH "SDL2 for Switch 2, installed")
 set(STB_DIR "" CACHE PATH "stb source")
+set(ZAERO_DIR "" CACHE PATH "Zaero's game code (optional; not GPL: private builds only)")
 set(YQ2_COMMIT "unknown" CACHE STRING "")
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
@@ -68,8 +69,17 @@ target_compile_options(refgles3 PRIVATE ${YQ2_FLAGS})
 target_compile_definitions(refgles3 PRIVATE YQ2_GL3_GLES3=1 YQ2_GL3_GLES=1)
 target_include_directories(refgles3 PRIVATE ${REF_SRC_DIR}/gl3/glad-gles3/include ${YQ2_INC})
 
+set(MODULES yq2game:GetGameAPI refvk:GetRefAPI refgles3:GetRefAPI)
+if(ZAERO_DIR)
+	file(GLOB_RECURSE ZAERO_SRC ${ZAERO_DIR}/src/*.c)
+	add_library(zaerogame STATIC ${ZAERO_SRC})
+	target_compile_options(zaerogame PRIVATE -fno-strict-aliasing -fwrapv -DYQ2OSTYPE="Switch2" -DYQ2ARCH="arm64")
+	target_include_directories(zaerogame PRIVATE ${NX_INC})
+	list(APPEND MODULES zaerogame:GetGameAPI)
+endif()
+
 set(MOD_OBJS)
-foreach(M yq2game:GetGameAPI refvk:GetRefAPI refgles3:GetRefAPI)
+foreach(M ${MODULES})
 	string(REPLACE ":" ";" MP ${M})
 	list(GET MP 0 NAME)
 	list(GET MP 1 EXPORT)
@@ -104,6 +114,9 @@ target_include_directories(ounze-quake2 PRIVATE ${YQ2_INC} ${PORT}/nx ${STB_DIR}
 # AVMEDIADECODE: cinematics through FFmpeg (devkitPro's Switch build: Theora/Vorbis in Ogg, so the re-release's
 # .ogv videos play; id's .cin files still go through the engine's own decoder when FFmpeg cannot open them).
 target_compile_definitions(ounze-quake2 PRIVATE NXQ2_YQ2=1 AVMEDIADECODE)
+if(ZAERO_DIR)
+	target_compile_definitions(ounze-quake2 PRIVATE NXQ2_ZAERO=1)
+endif()
 target_link_directories(ounze-quake2 PRIVATE ${SDL2_DIR}/lib ${NX_LIBDIRS})
 target_link_options(ounze-quake2 PRIVATE
 	-Wl,--wrap=threadCreate -Wl,--wrap=threadExit -Wl,--wrap=threadClose -Wl,--wrap=pthread_create

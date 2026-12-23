@@ -30,6 +30,18 @@ int nxyq2_run(int argc, char **argv);
 
 // Our controller layout and settings, executed after default.cfg (yq2.cfg's place in Qcommon_ExecConfigs) and before
 // the player's config.cfg; then nx_launch.cfg with the launcher's choices, which win.
+//
+// The controller: Yamagi ships no gamepad bindings (its yq2.cfg has only keyboard and mouse), so these are the
+// re-release's own, from the GAMEPAD part of its default.cfg, by button position (SDL: SOUTH is B, EAST is A, NORTH is
+// X, WEST is Y). Yamagi has no weapon and item wheels (R and L there): R / L change weapon, and X, up, down and Minus,
+// which that file leaves free or uses for the wave, handle the items.
+#define PAD_LAYOUT 3
+static const char *const s_pad =
+	"bind TRIG_RIGHT +attack\nbind TRIG_LEFT +moveup\nbind BTN_SOUTH +moveup\nbind BTN_EAST +movedown\n"
+	"bind STICK_LEFT +movedown\nbind STICK_RIGHT centerview\nbind BTN_WEST \"cmd help\"\n"
+	"bind DP_LEFT weapprev\nbind DP_RIGHT weapnext\nbind SHOULDR_LEFT weapprev\nbind SHOULDR_RIGHT weapnext\n"
+	"bind DP_UP invnext\nbind DP_DOWN invprev\nbind BTN_NORTH invuse\nbind BTN_BACK inven\n";
+
 static const char *const s_yq2cfg =
 	"// oUnZe Quake II (Switch): Yamagi Quake II's yq2.cfg with controller bindings. Rewritten at every start;\n"
 	"// put your own settings in autoexec.cfg.\n"
@@ -42,11 +54,7 @@ static const char *const s_yq2cfg =
 	"bind MWHEELDOWN weapprev\nbind MWHEELUP weapnext\nbind SHIFT +speed\nbind SPACE +moveup\nbind c +movedown\n"
 	"bind F1 \"cmd help\"\nbind F5 \"echo Quick Saving...; wait; save quick\"\nbind F9 \"echo Quick Loading...; wait; load quick\"\n"
 	"bind F12 \"screenshot jpg 90\"\nbind PAUSE pause\nbind t messagemode\n"
-	// Switch controllers: SDL names the buttons by position (SOUTH is B, EAST is A, NORTH is X, WEST is Y)
-	"bind TRIG_RIGHT +attack\nbind TRIG_LEFT +movedown\nbind BTN_EAST +moveup\nbind BTN_SOUTH weaplast\n"
-	"bind BTN_NORTH invuse\nbind BTN_WEST inven\nbind SHOULDR_LEFT weapprev\nbind SHOULDR_RIGHT weapnext\n"
-	"bind DP_LEFT invprev\nbind DP_RIGHT invnext\nbind DP_UP invuse\nbind DP_DOWN inven\n"
-	"bind BTN_BACK \"cmd help\"\nbind STICK_LEFT +speed\nbind STICK_RIGHT centerview\n"
+	"%PAD%"
 	"set viewsize 100\nset crosshair 1\nset cl_run 1\nset hand 0\nset freelook 1\n"
 	"set vid_fullscreen 1\nset s_openal 0\nset cl_http_downloads 0\n";
 
@@ -83,7 +91,9 @@ int main(int argc, char **argv)
 	mkdir(NX_ROOT "home", 0777);
 	mkdir(home.c_str(), 0777);
 	mkdir((home + "baseq2").c_str(), 0777);
-	write_file(home + "baseq2/yq2.cfg", s_yq2cfg);
+	std::string yq2cfg = s_yq2cfg;
+	yq2cfg.replace(yq2cfg.find("%PAD%"), 5, s_pad);
+	write_file(home + "baseq2/yq2.cfg", yq2cfg);
 
 	// The launcher's choices, after config.cfg (exec'd from the command line, so they win).
 	char buf[256];
@@ -99,13 +109,14 @@ int main(int argc, char **argv)
 		while ((n = fread(part, 1, sizeof part, f)) > 0) saved.append(part, n);
 		fclose(f);
 	}
+	// Bindings saved with an older scheme are replaced once; after that the player's own changes stay.
+	std::string layout = "nx_pad_layout \"" + std::to_string(PAD_LAYOUT) + "\"";
+	if (saved.find(layout) == std::string::npos) launch += s_pad;
+	launch += "seta nx_pad_layout " + std::to_string(PAD_LAYOUT) + "\n";
 	if (nxq2_opt.gyro == 2)
-		launch += "bind TRIG_LEFT +gyroaction\nbind STICK_LEFT +movedown\n";
-	else if (saved.find("+gyroaction") != std::string::npos)   // the option was changed: ZL crouches again
-		launch += "bind TRIG_LEFT +movedown\nbind STICK_LEFT +speed\n";
-	if (saved.find("nx_pad_layout") == std::string::npos)   // once: the D-pad no longer drops items
-		launch += "bind DP_DOWN inven\n";
-	launch += "seta nx_pad_layout 2\n";
+		launch += "bind TRIG_LEFT +gyroaction\n";   // jump stays on B
+	else if (saved.find("+gyroaction") != std::string::npos)   // the option was changed: ZL jumps again
+		launch += "bind TRIG_LEFT +moveup\n";
 	snprintf(buf, sizeof buf, "set gyro_yawsensitivity %.2f\nset gyro_pitchsensitivity %.2f\n",
 		2.5f * nxq2_opt.gyro_sens, 2.5f * nxq2_opt.gyro_sens * (nxq2_opt.invert_y ? -1.f : 1.f));
 	launch += buf;

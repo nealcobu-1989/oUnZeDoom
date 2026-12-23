@@ -190,6 +190,26 @@ rep(T + 'gamefunc_list.h', '\t{"target_earthquake_use", (byte *)target_earthquak
     '\t{"target_poi_use", (byte *)target_poi_use},\n',
     'RRFEAT uselist')
 
+# Every save and level change linked the bots' navigation nodes of the whole map, twice, with thousands of traces (over a
+# minute on a big community map, in a debug build), and every map load did it again from the file that left. That is for
+# the deathmatch bots only: a bot added later still builds what it needs when it spawns (bot_spawn.c).
+rep('src/game/savegame/savegame.c', '\t/* Store AI navigation data */\n\tAITools_SaveNodes();\n',
+    '\t/* Store AI navigation data */\n\tif (deathmatch->value) /* RRFEAT no-sp-nav */\n\t{\n\t\tAITools_SaveNodes();\n\t}\n', 'RRFEAT no-sp-nav')
+rep('src/game/bot/ai_main.c', '\t/* Load nodes */\n\tAI_InitNavigationData();\n',
+    '\t/* Load nodes */\n\tif (deathmatch->value) /* RRFEAT no-sp-navload */\n\t{\n\t\tAI_InitNavigationData();\n\t}\n'
+    '\telse\n\t{\n\t\tAI_CleanNodesAndLinks();\n\t\tnav.loaded = false;\n\t}\n', 'RRFEAT no-sp-navload')
+
+# trigger_safe_fall, which community maps use.
+rep(T + 'spawnfunc_decs.h', 'void SP_trigger_gravity( edict_t * self ) ;\n',
+    'void SP_trigger_gravity( edict_t * self ) ;\nvoid SP_trigger_safe_fall( edict_t * self ) ; /* RRFEAT safefall-decs */\n', 'RRFEAT safefall-decs')
+rep(T + 'spawnfunc_list.h', '{"trigger_gravity", SP_trigger_gravity},\n',
+    '{"trigger_gravity", SP_trigger_gravity},\n{"trigger_safe_fall", SP_trigger_safe_fall}, /* RRFEAT safefall-list */\n', 'RRFEAT safefall-list')
+rep(T + 'gamefunc_decs.h', 'extern void trigger_gravity_touch (edict_t *, edict_t *, const cplane_t *, const csurface_t *);\n',
+    'extern void trigger_gravity_touch (edict_t *, edict_t *, const cplane_t *, const csurface_t *);\n'
+    'extern void trigger_safe_fall_touch (edict_t *, edict_t *, const cplane_t *, const csurface_t *); /* RRFEAT safefall-touch */\n', 'RRFEAT safefall-touch')
+rep(T + 'gamefunc_list.h', '\t{"trigger_gravity_touch", (byte *)trigger_gravity_touch},\n',
+    '\t{"trigger_gravity_touch", (byte *)trigger_gravity_touch},\n\t{"trigger_safe_fall_touch", (byte *)trigger_safe_fall_touch}, /* RRFEAT safefall-func */\n', 'RRFEAT safefall-func')
+
 # The level and client structs grew, so saves written before these changes cannot be read: give the save format a
 # name of its own, so such a save is refused with a message instead of being read wrongly.
 rep('src/game/savegame/savegame.c', '#define SAVEGAMEVER "YQ2-6"\n',

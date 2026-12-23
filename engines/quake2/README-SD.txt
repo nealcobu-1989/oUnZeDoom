@@ -58,15 +58,15 @@ The launcher only shows what it finds, and tells you what is missing.
 
 Controls (change them in the game's menu; Vulkan build: Options > Gamepad, OpenGL build: Options > Keys):
   Left stick   move           Right stick / gyro   look
-  ZR           fire           ZL                    crouch
-  A            jump           B                     last weapon
-  L / R        previous / next weapon
-  X            use item       Y                     inventory
-  D-pad        left/right: choose item, up: use item, down: inventory
-  Minus        help computer  Plus                  menu
-  L3           walk           R3                    center view
+  ZR           fire           ZL or B               jump
+  A or L3      crouch         R3                    center view
+  L / R        previous / next weapon (D-pad left / right too)
+  D-pad        up / down: choose item
+  X            use item       Minus                 inventory
+  Y            help computer  Plus                  menu
+These are the re-release's own controller settings; Yamagi has no weapon wheel, so L / R change weapon.
 In menus: A confirms, B goes back (swap them in OPTIONS > Confirm button), D-pad or left stick moves.
-Vulkan build: with "Gyro aiming: while ZL is held", ZL turns the gyro on and crouch moves to L3.
+Vulkan build: with "Gyro aiming: while ZL is held", ZL turns the gyro on (B still jumps).
 A USB keyboard works as on a PC (the ` key opens the console).
 
 
@@ -81,6 +81,12 @@ baseq2) are listed there too, as "Added maps". Loose files (textures, sounds, ma
 folder override the ones in the .pak files.
 Mods that bring their own game code (a gamex86.dll / game.so) cannot run on Switch 2 (it cannot load code at run
 time); maps, textures, models and sounds work.
+Two that are known to work, every map opened, saved and loaded in tests:
+  N64 Jam II (Map-Center): copy n64jam2.pak, mapdb.json, music, pics and video to rerelease/n64jam2/. A mapdb.json in
+    a mod gives its name and first map: open it in MODS and press PLAY.
+  Zaero (1998): copy pak0.pak, pak1.pak, pak2.pak, sprites and video to classic/zaero/. Its game code is built in, so
+    it appears in PLAY next to the other campaigns. It needs the original edition in classic/baseq2/. That code has a
+    non-commercial licence of its own: a build with it is for private use.
 
 
 4. OPTIONS

@@ -765,3 +765,40 @@ RR_LandmarkRestoreVelocity(edict_t *ent)
 		ent->client->landmark_free_fall = true;
 	}
 }
+
+/* ===================================================================== */
+
+/*
+ * QUAKED trigger_safe_fall (.5 .5 .5) ?
+ *
+ * Players that touch this trigger in the air are granted one safe
+ * landing (used by community maps made for the re-release).
+ */
+void
+trigger_safe_fall_touch(edict_t *self, edict_t *other, const cplane_t *plane /* unused */,
+		const csurface_t *surf /* unused */)
+{
+	if (self && other && other->client && !other->groundentity)
+	{
+		other->client->landmark_free_fall = true;
+	}
+}
+
+void
+SP_trigger_safe_fall(edict_t *self)
+{
+	if (!self)
+	{
+		return;
+	}
+
+	self->solid = SOLID_TRIGGER;
+	self->movetype = MOVETYPE_NONE;
+	self->svflags = SVF_NOCLIENT;
+	if (self->model)
+	{
+		gi.setmodel(self, self->model);
+	}
+	self->touch = trigger_safe_fall_touch;
+	gi.linkentity(self);
+}

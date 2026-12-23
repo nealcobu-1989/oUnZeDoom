@@ -373,6 +373,36 @@ bool looks_like_mod(const string &dir)
 	return false;
 }
 
+// A mod for the re-release can bring its own mapdb.json, with the name and the first map of its episode.
+void mod_episode(const string &dir, Entry &e)
+{
+	string text;
+	vector<unsigned char> d;
+	if (is_file(dir + "/mapdb.json")) { if (read_file(dir + "/mapdb.json", d)) text.assign(d.begin(), d.end()); }
+	else
+		for (const string &f : list_dir(dir, false))
+			if (ends_with(f, ".pak") && pack_find(dir + "/" + f, "mapdb.json", text)) break;
+	if (text.empty()) return;
+	Json root;
+	size_t bom = text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
+	JsonParser jp{ text.data() + bom, text.data() + text.size() };
+	const Json *eps = jp.value(root) && root.kind == Json::OBJ ? root.get("episodes") : nullptr;
+	if (!eps || eps->kind != Json::ARR) return;
+	for (auto &ep : eps->items)
+	{
+		string cmd = ep.str("command"), name = ep.str("name");
+		if (cmd.compare(0, 4, "map ")) continue;
+		string first = lower(cmd.substr(4));
+		for (const string &m : e.maps)
+			if (m == first || (m.size() > first.size() && ends_with(m, "/" + first)))   // the game's own units are not in the mod
+			{
+				e.command = "map " + m;
+				if (!name.empty() && name[0] != '$') e.title = name;
+				return;
+			}
+	}
+}
+
 void scan()
 {
 	g_camps.clear(); g_mods.clear(); g_mapdbNote.clear();
@@ -400,7 +430,12 @@ void scan()
 		if (!g_haveClassic) for (Entry *e : { &b, &x, &r, &m }) { e->ok = false; e->missing = "classic/baseq2/pak0.pak"; }
 		if (!is_file(cl + "xatrix/pak0.pak")) { x.ok = false; x.missing = "classic/xatrix/pak0.pak"; }
 		if (!is_file(cl + "rogue/pak0.pak")) { r.ok = false; r.missing = "classic/rogue/pak0.pak"; }
-		g_camps.push_back(b); g_camps.push_back(x); g_camps.push_back(r); g_camps.push_back(m);
+		g_camps.push_back(b); g_camps.push_back(x); g_camps.push_back(r);
+#ifdef NXQ2_ZAERO
+		if (is_file(cl + "zaero/pak0.pak"))   // Zaero has its own game code in this build
+			g_camps.push_back({ "Zaero", T("Original edition (1997)"), NXQ2_CLASSIC, "zaero", "map *intro.cin+zbase1", g_haveClassic, "classic/baseq2/pak0.pak" });
+#endif
+		g_camps.push_back(m);
 	}
 	// Mods: any other folder with maps or packs, beside the edition's baseq2.
 	auto mods = [&](const string &base, int ed, std::initializer_list<const char *> skip) {
@@ -411,6 +446,7 @@ void scan()
 			if (known || !looks_like_mod(base + d)) continue;
 			Entry e{ d, ed == NXQ2_RERELEASE ? T("Mod for the enhanced edition") : T("Mod for the original edition"), ed, d, "" };
 			e.maps = mod_maps(base + d);
+			mod_episode(base + d, e);
 			if (ed == NXQ2_RERELEASE ? !g_haveRR : !g_haveClassic) { e.ok = false; e.missing = (ed == NXQ2_RERELEASE ? "rerelease" : "classic") + string("/baseq2/pak0.pak"); }
 			g_mods.push_back(e);
 		}
@@ -440,7 +476,11 @@ void scan()
 	if (g_haveRR) extra(rr, NXQ2_RERELEASE, 1);
 	if (g_haveClassic) extra(cl, NXQ2_CLASSIC, 3);
 	mods(rr, NXQ2_RERELEASE, { "baseq2", "localization", "music", "video", "videos", "docs", "manual" });
+	#ifdef NXQ2_ZAERO
+	mods(cl, NXQ2_CLASSIC, { "baseq2", "xatrix", "rogue", "ctf", "zaero", "music", "docs" });
+#else
 	mods(cl, NXQ2_CLASSIC, { "baseq2", "xatrix", "rogue", "ctf", "music", "docs" });
+#endif
 	nxhal_log("launcher: enhanced %s, original %s, %d campaigns, %d mods\n", g_haveRR ? "found" : "missing",
 		g_haveClassic ? "found" : "missing", int(g_camps.size()), int(g_mods.size()));
 }
@@ -809,7 +849,7 @@ bool screen_mods(uint32_t k)
 		if (k & NXB_UP) S.mod = (S.mod + n - 1) % n;
 		if (k & NXB_DOWN) S.mod = (S.mod + 1) % n;
 		if ((k & NXB_RIGHT) && nm) S.modMap = 0;
-		if (k & OK()) return start(cur, "");
+		if (k & OK()) return start(cur, cur.command);
 	}
 	else
 	{
@@ -852,7 +892,7 @@ bool screen_mods(uint32_t k)
 			Text(FONT_MONO, 26, PX + 60, my, (on ? "> " : "  ") + cur.maps[size_t(i)], on ? C_EMBER : C_TEXT);
 		}
 	}
-	play_slab(PX, PY, S.modMap >= 0 ? T("PLAY") : T("OPEN"));
+	play_slab(PX, PY, S.modMap >= 0 || !cur.command.empty() ? T("PLAY") : T("OPEN"));
 	if (S.modMap >= 0) footer({ { OKN(), "Play this map" }, { BACKN(), "Back" }, { "minus", "Exit" } });
 	else footer({ { OKN(), "Open" }, { "L", "Tabs" }, { "minus", "Exit" } });
 	return false;
