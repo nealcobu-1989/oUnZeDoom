@@ -268,5 +268,14 @@ rep('src/refresh/shader.c',
     '        GLSL(precision highp float;) // NXQ2 highp\n        GLSL(precision highp int;)\n',
     'NXQ2 highp')
 
+# The server list (menu "browse q2servers.com") without libcurl: q2_http.c.
+rep('src/client/ui/servers.c',
+    '            Com_Printf("Can\'t fetch \'%s\', no HTTP support compiled in.\\n", s);\n',
+    '            { // NXQ2 http-list\n'
+    '                extern int nxq2_http_get(const char *url, char **out);\n                char *list;\n'
+    '                len = nxq2_http_get(s, &list);\n'
+    '                if (len < 0) {\n                    Com_Printf("Couldn\'t get the server list from %s\\n", s);\n                    continue;\n                }\n'
+    '                (*parse)(list, len, chunk);\n                free(list);\n            }\n', 'NXQ2 http-list')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

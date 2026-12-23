@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <string>
 #include <vector>
+#include "nx_net.h"
 #include "nx_hal.h"
 #include "q2_nx.h"
 #include "q2_launcher.h"
@@ -78,9 +79,11 @@ int main(int argc, char **argv)
 	for (size_t i = 1; i + 1 < av.size(); i++) nxhal_log(" \"%s\"", av[i]);
 	nxhal_log("\n");
 
+	nxnet_start();
 	int result = nxq2_run(int(av.size()) - 1, av.data());
 	nxhal_trace_heap("Exit: Q2PRO returned");
 	nxhal_trace("Exit: result %d", result);
+	nxnet_stop();
 	nxq2_input_shutdown();
 	// Quitting a game goes back to the homebrew menu; with "After quitting: back to this launcher" the loader is asked
 	// to start the NRO again (unproven on Switch 2, so off by default).

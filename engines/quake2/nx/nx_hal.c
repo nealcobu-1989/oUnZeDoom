@@ -15,6 +15,7 @@
 #include <stdalign.h>
 #include <unistd.h>
 #include "nx_hal.h"
+#include "nx_net.h"
 #include "nx_i18n.h"
 
 static PadState s_pad;
@@ -260,6 +261,7 @@ Result __wrap_fsdevUnmountAll(void)
 static void guard_stop(void);
 void nxhal_leave(int code)
 {
+	nxnet_stop();
 	guard_stop();   // our own watchdog first (it is also stopped at exit)
 	nxhal_trace("Exit: watchdog stopped");
 	int n = nxhal_exit_report();

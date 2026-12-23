@@ -133,7 +133,7 @@ if(USE_AVCODEC)
 	list(APPEND ENGINE_SRC ${Q2}/client/cin.c ${Q2}/client/sound/ogg.c)
 endif()
 
-set(PORT_SRC ${PORT}/nx/nx_hal.c ${PORT}/nx/nx_threads.c ${PORT}/nx/nx_ui.cpp ${PORT}/nx/nx_i18n.cpp ${PORT}/nx/stb_impl.c
+set(PORT_SRC ${PORT}/nx/nx_hal.c ${PORT}/nx/nx_net.c ${PORT}/nx/q2_http.c ${PORT}/nx/nx_threads.c ${PORT}/nx/nx_ui.cpp ${PORT}/nx/nx_i18n.cpp ${PORT}/nx/stb_impl.c
 	${PORT}/nx/q2_launcher.cpp ${PORT}/nx/q2_main.cpp)
 
 add_executable(ounze-quake2-gl ${ENGINE_SRC} ${PORT_SRC} ${GAME_OBJS})

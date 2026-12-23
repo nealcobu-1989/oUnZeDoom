@@ -83,7 +83,7 @@ list(FILTER Client-SDL-Source INCLUDE REGEX "\\.c$")
 set(ENGINE_SRC ${Client-Source} ${Client-SDL-Source} ${Backends-Generic-Source} ${BACKENDS_SRC_DIR}/unix/network.c
 	${HERE}/yq2_sys.c ${HERE}/yq2_hunk.c)
 # No nx/stb_impl.c here: the engine already has stb_image (src/common/models/image.c), which the launcher uses.
-set(PORT_SRC ${PORT}/nx/nx_hal.c ${PORT}/nx/nx_threads.c ${PORT}/nx/nx_ui.cpp ${PORT}/nx/nx_i18n.cpp
+set(PORT_SRC ${PORT}/nx/nx_hal.c ${PORT}/nx/nx_net.c ${PORT}/nx/nx_threads.c ${PORT}/nx/nx_ui.cpp ${PORT}/nx/nx_i18n.cpp
 	${PORT}/nx/q2_launcher.cpp ${HERE}/yq2_main.cpp)
 
 add_executable(ounze-quake2 ${ENGINE_SRC} ${PORT_SRC} ${MOD_OBJS})

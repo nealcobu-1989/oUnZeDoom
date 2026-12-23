@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <string>
 #include <vector>
+#include "nx_net.h"
 #include "nx_hal.h"
 #include "q2_nx.h"
 #include "q2_launcher.h"
@@ -144,9 +145,11 @@ int main(int argc, char **argv)
 	for (size_t i = 1; i + 1 < av.size(); i++) nxhal_log(" \"%s\"", av[i]);
 	nxhal_log("\n");
 
+	nxnet_start();
 	int result = nxyq2_run(int(av.size()) - 1, av.data());
 	nxhal_trace_heap("Exit: Yamagi Quake II returned");
 	nxhal_trace("Exit: result %d", result);
+	nxnet_stop();
 	SDL_Quit();   // SDL's own threads (audio, timers) end here
 	nxhal_trace("Exit: SDL closed");
 	chdir(NX_ROOT);
