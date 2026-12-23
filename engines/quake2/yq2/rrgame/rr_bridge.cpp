@@ -1206,7 +1206,8 @@ void i_Draw_Static(gvec3_cref_t, gvec3_cref_t, const char *, const rgba_t &, con
 void i_Draw_Cylinder(gvec3_cref_t, const float, const float, const rgba_t &, const float, const bool) {}
 void i_Draw_Ray(gvec3_cref_t, gvec3_cref_t, const float, const float, const rgba_t &, const float, const bool) {}
 void i_Draw_Arrow(gvec3_cref_t, gvec3_cref_t, const float, const rgba_t &, const rgba_t &, const float, const bool) {}
-void i_ReportMatchDetails(bool) {}
+/* Every 45 seconds the game writes the scores for the re-release's online service: not for the client. */
+void i_ReportMatchDetails(bool) { ops->clear(); }
 uint32_t i_ServerFrame() { return frame_count; }
 void i_SendToClipBoard(const char *) {}
 
