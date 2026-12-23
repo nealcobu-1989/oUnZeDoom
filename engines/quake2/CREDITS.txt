@@ -21,7 +21,9 @@ Vulkan build (quake2/quake2.nro)
   The re-release's own game code (OPTIONS > Enemies and rules > id Software): id Software, Nightdive Studios and
   MachineGames, https://github.com/id-Software/quake2-rerelease-dll, GPL-2.0, with {fmt} (Victor Zverovich and
   contributors, MIT) and JsonCpp (Baptiste Lepilleur and contributors, public domain / MIT). Its adapter to Yamagi's
-  engine (yq2/rrgame/rr_bridge.cpp) is ours.
+  engine (yq2/rrgame/rr_bridge.cpp) and its bots (rr_bots.inl) are ours. The format of the navigation files
+  (rr_nav.inl) was documented by Paril in nav.c of Q2PRO's rerelease-game branch, and the compass (cl_rrgame.c) follows
+  its CL_AddHelpPath and SCR_DrawPOIs (GPL-2.0).
   Zaero's game code, in builds with it: Team Evolve (1998), Yamagi's copy (https://github.com/yquake2/zaero), under
   id's limited program source code license: not GPL, not for distribution with this program.
 

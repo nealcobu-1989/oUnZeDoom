@@ -105,7 +105,16 @@ bindings) and nx_launch.cfg (the launcher's choices) are rewritten at every star
 Enemies and rules (enhanced edition and its mods; new, still being tested) picks the game code: "Yamagi" (default) is the
 one this program always had; "id Software (2023)" is the re-release's own, published by id and connected to this engine by
 yq2/rrgame/rr_bridge.cpp. Each has its own saves: home/vk-rerelease/ and home/id-rerelease/, whose settings start as a
-copy of the first one's. Not there yet with id's: the compass that shows the way, and bots.
+copy of the first one's. What only id's has:
+  - the compass, in the item wheel (hold L): a trail of arrows and an icon show the way to the next objective.
+  - monsters that find their way around obstacles with the re-release's navigation files.
+  - bots for deathmatch, team deathmatch and capture the flag.
+
+Bot match (PLAY tab): deathmatch against five bots, with id's game code whatever that option says. Left / right choose one
+of the re-release's maps, X the skill; 20 frags win. For other maps, more or fewer bots or other rules: the game's menu,
+Multiplayer > Start network server (with id's game code it has "bots" and "bot skill"). In the console: sv addbot [name],
+sv removebot [name | all], bot_minclients N, bot_skill 0-5. The bots' brain is ours: id published the game's code, not
+its bots. Maps without a navigation file (most community maps) get a network made on the spot, for the bots and the compass.
 
 Re-release features added in our copy of the Vulkan build (not yet upstream; written to be offered upstream): the
 re-release's cinematics (.ogv, through FFmpeg) with their subtitles (.srt) in the launcher's language (English,

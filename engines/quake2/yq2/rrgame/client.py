@@ -33,6 +33,12 @@ def patch(root, rep):
         '\tCL_AddExplosions();\n\tCL_AddMarkers(); /* NXRRC markers */\n\tCL_AddLasers();\n', 'NXRRC markers')
     rep('src/client/cl_screen.c', '\t\t\tSCR_DrawStats();\n\t\t\tSCR_DrawSpeed();\n',
         '\t\t\tCL_DrawPOIs(); /* NXRRC draw */\n\t\t\tSCR_DrawStats();\n\t\t\tSCR_DrawSpeed();\n', 'NXRRC draw')
+    # A player's name comes with its skin: only the name, when it is written on the screen.
+    rep('src/client/cl_screen.c', '\t\t\tDraw_StringScaled(x, y, scale, false, cl.configstrings[index]);\n\t\t\tcontinue;\n',
+        '\t\t\tif (index >= CS_PLAYERSKINS && index < CS_PLAYERSKINS + MAX_CLIENTS) /* NXRRC player-name */\n\t\t\t{\n'
+        '\t\t\t\tchar name[64];\n\n\t\t\t\tQ_strlcpy(name, cl.configstrings[index], sizeof(name));\n'
+        '\t\t\t\tname[strcspn(name, "\\\\")] = 0;\n\t\t\t\tDraw_StringScaled(x, y, scale, false, name);\n\t\t\t\tcontinue;\n\t\t\t}\n\n'
+        '\t\t\tDraw_StringScaled(x, y, scale, false, cl.configstrings[index]);\n\t\t\tcontinue;\n', 'NXRRC player-name')
     # The player's moves.
     C = 'src/client/cl_prediction.c'
     rep(C, '#include "header/client.h"\n', '#include "header/client.h"\n#include "rr_client.h" /* NXRRC include */\n\n'

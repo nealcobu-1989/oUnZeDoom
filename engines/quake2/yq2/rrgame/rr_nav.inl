@@ -47,6 +47,7 @@ struct nav_t
 	std::vector<nav_edict_t> edicts;
 	std::vector<float> cost;
 	std::vector<int> from;
+	std::unordered_map<int, std::pair<vec3_t, int>> things; // the place next to each item, for the bots
 	std::string map;
 } *nav;
 
@@ -413,6 +414,8 @@ nav_t *nav_get()
 		return nav->loaded ? nav : nullptr;
 	}
 
+	double began = now_ms();
+
 	nav_unload();
 	nav = new nav_t;
 	nav->map = level.mapname;
@@ -459,7 +462,7 @@ nav_t *nav_get()
 
 	nav->cost.resize(nav->nodes.size());
 	nav->from.resize(nav->nodes.size());
-	yq.dprintf("Navigation: %d places, %d ways%s\n", static_cast<int>(nav->nodes.size()), static_cast<int>(nav->links.size()),
+	yq.dprintf("Navigation: %d places, %d ways, %.0f ms%s\n", static_cast<int>(nav->nodes.size()), static_cast<int>(nav->links.size()), now_ms() - began,
 		nav->made ? " (the map has no file; made here)" : "");
 	return nav->loaded ? nav : nullptr;
 }

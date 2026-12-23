@@ -23,6 +23,7 @@
 #include "rr_client.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -54,6 +55,8 @@ inline edict_t *real_of(const yq_edict_t *p) { return p ? &ge->edicts[p - proxie
 
 /* ------------------------------------------------------------------ */
 /* Strings: "$..." keys of localization/loc_*.txt, with {0} {1}... */
+
+inline double now_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 const char *lookup(const char *s)
 {
@@ -465,6 +468,17 @@ void i_configstring(int num, const char *string)
 
 	std::string s = string ? string : "";
 
+	if (num >= CS_PLAYERSKINS && num < CS_PLAYERSKINS + static_cast<int>(MAX_CLIENTS))
+	{
+		// name\\model/skin\\dogtag: the client here takes all that follows the name for the skin
+		size_t n = s.find('\\');
+
+		if (n != std::string::npos && (n = s.find('\\', n + 1)) != std::string::npos)
+		{
+			s.resize(n);
+		}
+	}
+
 	if (s.size() > 63 && num != CONFIG_STORY)
 	{
 		size_t n = 63;
@@ -487,7 +501,14 @@ const char *i_get_configstring(int num)
 	return (out < 0) ? "" : yq.GetConfigString(out);
 }
 
-int i_modelindex(const char *name) { return (name && name[0]) ? yq.modelindex(name) : 0; }
+/* "The model of this player" is 255 to the game and the last one of the list to the engine, where 255 is a model like
+ * any other. */
+const int MODEL_255 = static_cast<int>(MAX_MODELS) - 1;
+
+int model_out(int i) { return i == MODELINDEX_PLAYER ? YQ_MAX_MODELS - 1 : i == MODEL_255 ? MODELINDEX_PLAYER : i; }
+int model_in(int i) { return i == MODELINDEX_PLAYER ? MODEL_255 : i; }
+
+int i_modelindex(const char *name) { return (name && name[0]) ? model_in(yq.modelindex(name)) : 0; }
 int i_soundindex(const char *name) { return (name && name[0]) ? yq.soundindex(name) : 0; }
 
 int i_imageindex(const char *name)
@@ -549,7 +570,7 @@ void client_out(const edict_t *e, yq_gclient_t *out)
 	}
 
 	o.viewoffset[2] += ps.pmove.viewheight; // sent apart by the re-release
-	o.gunindex = ps.gunindex;
+	o.gunindex = model_out(ps.gunindex);
 	o.gunframe = ps.gunframe;
 	o.fov = ps.fov;
 	o.rdflags = ps.rdflags & (RDF_UNDERWATER | RDF_NOWORLDMODEL | RDF_IRGOGGLES | RDF_UVGOGGLES);
@@ -631,10 +652,10 @@ void edict_out(int i)
 		p->rrs.scale[k] = s.scale ? s.scale : 1.0f;
 	}
 
-	p->s.modelindex = s.modelindex;
-	p->s.modelindex2 = s.modelindex2;
-	p->s.modelindex3 = s.modelindex3;
-	p->s.modelindex4 = s.modelindex4;
+	p->s.modelindex = model_out(s.modelindex);
+	p->s.modelindex2 = model_out(s.modelindex2);
+	p->s.modelindex3 = model_out(s.modelindex3);
+	p->s.modelindex4 = model_out(s.modelindex4);
 	p->s.frame = s.frame;
 	// Only the player and the model of its weapon: the rest of the bits are the re-release's client's business.
 	p->s.skinnum = (p->client && !(s.renderfx & RF_BEAM)) ? (s.skinnum & 0xffff) : s.skinnum;
@@ -742,7 +763,7 @@ void i_setmodel(edict_t *e, const char *name)
 	p->linkcount = e->linkcount;
 	edict_out(i);
 	yq.setmodel(p, name);
-	e->s.modelindex = p->s.modelindex;
+	e->s.modelindex = model_in(p->s.modelindex);
 
 	if (name && name[0] == '*')
 	{

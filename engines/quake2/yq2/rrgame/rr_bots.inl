@@ -93,13 +93,16 @@ struct bot_t
 	int stuck;
 	bool fire_flip, jumping, running; // for the jump of a way: in the air, or taking its run
 	gtime_t jumped;
-	vec3_t last_pos;
+	vec3_t last_pos, anchor;  // where it was the last time that it got anywhere
+	gtime_t anchored;
 	gtime_t moved;
 };
 
 std::vector<bot_t> *bots;
 yq_cvar_t *bot_min, *bot_skill;
 gtime_t bot_count_next;
+double bots_ms_most, bots_ms_all;
+int bots_ms_frames;
 
 struct bot_look_t { std::string name, skin; };
 std::vector<bot_look_t> *bot_looks;
@@ -231,7 +234,8 @@ bool bot_join(bot_t &b)
 	b.skin = skin;
 	b.playing = true;
 	b.view = e->client->v_angle;
-	b.moved = level.time;
+	b.moved = b.anchored = level.time;
+	b.anchor = e->s.origin;
 	return true;
 }
 
@@ -352,6 +356,10 @@ bool bots_command()
 
 	if (!Q_strcasecmp(cmd, "botlist"))
 	{
+		yq.dprintf("Bots: %.2f ms a frame, %.2f at most\n", bots_ms_all / std::max(bots_ms_frames, 1), bots_ms_most);
+		bots_ms_all = bots_ms_most = 0;
+		bots_ms_frames = 0;
+
 		for (const auto &b : *bots)
 		{
 			const edict_t *e = &ge->edicts[b.slot];
@@ -521,7 +529,14 @@ void bot_choose(bot_t &b, const edict_t *e, const bot_skill_t &skill)
 			continue;
 		}
 
-		int node = nav_closest(t->s.origin + vec3_t{0, 0, 16}, who);
+		auto known = nav->things.find(i);
+
+		if (known == nav->things.end() || known->second.first != t->s.origin)
+		{
+			known = nav->things.insert_or_assign(i, std::make_pair(t->s.origin, nav_closest(t->s.origin + vec3_t{0, 0, 16}, who))).first;
+		}
+
+		int node = known->second.second;
 
 		if (node < 0 || nav->cost[node] == INFINITY)
 		{
@@ -1072,7 +1087,20 @@ void bot_think(bot_t &b)
 			m.jump = irandom(3) == 0;
 		}
 
-		if (moving && (level.time - b.moved > 1500_ms || level.time - b.step_time > (m.wait || m.ladder ? 12_sec : 6_sec)))
+		if ((e->s.origin - b.anchor).length() > 72.0f || fighting)
+		{
+			b.anchor = e->s.origin;
+			b.anchored = level.time;
+		}
+
+		bool nowhere = level.time - b.anchored > 9_sec; // waiting for a lift that does not come, or running in circles
+
+		if (nowhere)
+		{
+			b.anchored = level.time;
+		}
+
+		if (moving && (nowhere || level.time - b.moved > 1500_ms || level.time - b.step_time > (m.wait || m.ladder ? 12_sec : 6_sec)))
 		{
 			if (b.step > 0 && b.step < b.way.size())
 			{
@@ -1085,7 +1113,7 @@ void bot_think(bot_t &b)
 						ge->Bot_TriggerEdict(e, nav->edicts[l->edict].ent);
 					}
 
-					const_cast<nav_link_t *>(l)->blocked_until = static_cast<int>(frame_count) + 150;
+					const_cast<nav_link_t *>(l)->blocked_until = static_cast<int>(frame_count) + (nowhere ? 900 : 150);
 				}
 			}
 			else if (b.goal_ent)
@@ -1424,6 +1452,8 @@ void bots_frame()
 		}
 	}
 
+	double began = now_ms();
+
 	for (auto &b : *bots)
 	{
 		if (b.playing && ge->edicts[b.slot].inuse)
@@ -1431,6 +1461,11 @@ void bots_frame()
 			bot_think(b);
 		}
 	}
+
+	began = now_ms() - began;
+	bots_ms_most = std::max(bots_ms_most, began);
+	bots_ms_all += began;
+	bots_ms_frames++;
 }
 
 /* A person comes in where a bot was. */

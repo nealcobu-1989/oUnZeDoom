@@ -24,5 +24,5 @@ SIZE(game_import_t, yq_import_t); OFF(game_import_t, yq_import_t, trace); OFF(ga
 OFF(game_import_t, yq_import_t, args); OFF(game_import_t, yq_import_t, GetConfigString); OFF(game_import_t, yq_import_t, clip);
 SIZE(game_export_t, yq_export_t); OFF(game_export_t, yq_export_t, ClientThink); OFF(game_export_t, yq_export_t, max_edicts);
 _Static_assert(GAME_API_VERSION == YQ_API_VERSION && MAX_EDICTS == YQ_MAX_EDICTS && MAX_CONFIGSTRINGS == YQ_CS_TOTAL &&
-	CS_STORY == YQ_CS_STORY && CS_MODELS == YQ_CS_MODELS && CS_ITEMS == YQ_CS_ITEMS && CS_GENERAL == YQ_CS_GENERAL &&
+	CUSTOM_PLAYER_MODEL == YQ_MAX_MODELS - 1 && CS_STORY == YQ_CS_STORY && CS_MODELS == YQ_CS_MODELS && CS_ITEMS == YQ_CS_ITEMS && CS_GENERAL == YQ_CS_GENERAL &&
 	CS_AIRACCEL == YQ_CS_AIRACCEL && MULTICAST_PVS == 2 && MULTICAST_PVS_R == 5 && MAXTOUCH == YQ_MAXTOUCH, "yq_abi.h: constants");
