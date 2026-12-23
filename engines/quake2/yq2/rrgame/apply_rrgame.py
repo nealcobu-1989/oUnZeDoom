@@ -33,7 +33,7 @@ rep('g_trigger.cpp', 'void SP_trigger_gravity(edict_t *self)\n{',
     '\tif (other->client && !other->groundentity)\n\t\tother->client->landmark_free_fall = true;\n}\n\n'
     'void SP_trigger_safe_fall(edict_t *self)\n{\n\tInitTrigger(self);\n\tself->touch = trigger_safe_fall_touch;\n\tgi.linkentity(self);\n}\n\n'
     'void SP_trigger_gravity(edict_t *self)\n{', 'NXRR safe-fall')
-rep('g_spawn.cpp', 'void SP_trigger_gravity(edict_t *self);\n', 'void SP_trigger_gravity(edict_t *self);\nvoid SP_trigger_safe_fall(edict_t *self); // NXRR safe-fall-decl\n', 'NXRR safe-fall-decl')
+rep('g_spawn.cpp', 'void SP_trigger_gravity(edict_t *ent);\n', 'void SP_trigger_gravity(edict_t *ent);\nvoid SP_trigger_safe_fall(edict_t *self); // NXRR safe-fall-decl\n', 'NXRR safe-fall-decl')
 rep('g_spawn.cpp', '\t{ "trigger_gravity", SP_trigger_gravity },\n', '\t{ "trigger_gravity", SP_trigger_gravity },\n\t{ "trigger_safe_fall", SP_trigger_safe_fall }, // NXRR safe-fall-list\n', 'NXRR safe-fall-list')
 
 print('ALL_OK' if ok else 'SOME_FAILED')
