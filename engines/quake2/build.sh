@@ -95,8 +95,9 @@ if [ "$ONLY" != gl ]; then
   step "SDL2 for Switch 2 with Vulkan and gyro"
   SDLS=$W/src-sdl/sdl2; SDLI=$W/sdl2-install
   if [ "$(cat $W/src-sdl/.patched 2>/dev/null)" != "$SDL_PATCH_V" ]; then
-    rm -rf $W/src-sdl $W/build/sdl2 $SDLI; mkdir -p $W/src-sdl
-    tar -xzf "$SDL_TGZ" -C $W/src-sdl || { echo "cannot read $SDL_TGZ"; exit 3; }
+    fetch sdl2 $SDL_URL $SDL_COMMIT
+    rm -rf $W/src-sdl $W/build/sdl2 $SDLI; mkdir -p $SDLS
+    git -C $UP/sdl2 archive HEAD | tar -x -C $SDLS || { echo "SDL2: no sources"; exit 3; }
     python3 $HERE/sdl2/apply_sdl.py $SDLS > $L/sdl-apply.log 2>&1 && python3 $HERE/sdl2/apply_sdl_gyro.py $SDLS >> $L/sdl-apply.log 2>&1 \
       || { cat $L/sdl-apply.log; exit 3; }
     echo $SDL_PATCH_V > $W/src-sdl/.patched
