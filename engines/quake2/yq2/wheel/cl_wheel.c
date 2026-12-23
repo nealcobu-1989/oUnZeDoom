@@ -30,7 +30,7 @@
 typedef struct
 {
 	int item, count, on, ammo, ammo_count;
-	int order, warn;
+	int order, warn, base;
 	char name[MAX_QPATH]; /* icon */
 	char icon[MAX_QPATH], selected[MAX_QPATH], ammo_icon[MAX_QPATH];
 	float dir[2];
@@ -43,17 +43,19 @@ typedef struct
 	wheel_slot_t slots[WHEEL_ITEMS];
 } wheel_list_t;
 
-/* The re-release's order around the wheel, and the ammo at which the count turns red (5 when not here). */
-static const struct { const char *icon; int warn; } wheel_order[] = {
-	{"w_blaster", 0}, {"w_chainfist", 0}, {"w_shotgun", 5}, {"w_sshotgun", 10}, {"w_machinegun", 30},
-	{"w_etf_rifle", 30}, {"w_chaingun", 60}, {"a_grenades", 2}, {"a_trap", 1}, {"a_tesla", 1},
-	{"w_glauncher", 5}, {"w_proxlaunch", 5}, {"w_rlauncher", 5}, {"w_hyperblaster", 30}, {"w_ripper", 30},
-	{"w_heatbeam", 50}, {"w_railgun", 5}, {"w_phallanx", 5}, {"w_bfg", 50}, {"w_disintegrator", 5},
-	{"p_compass", 0}, {"p_torch", 0}, {"i_powerscreen", 0}, {"i_powershield", 0}, {"p_nuke", 0},
-	{"p_quad", 0}, {"p_quadfire", 0}, {"p_invulnerability", 0}, {"p_cloaker", 0}, {"p_silencer", 0},
-	{"p_rebreather", 0}, {"p_envirosuit", 0}, {"p_adrenaline", 0}, {"p_ir", 0}, {"p_double", 0},
-	{"p_vengeance", 0}, {"p_hunter", 0}, {"p_defender", 0}, {"p_doppleganger", 0},
-	{"tech1", 0}, {"tech2", 0}, {"tech3", 0}, {"tech4", 0}
+/* The re-release's order around the wheel, and the ammo at which the count turns red (5 when not here).
+ * The ones of the original campaign always have their place; the others, which only some campaigns and mods have, get one
+ * when the player carries them: with room for all of them the pictures were tiny. */
+static const struct { const char *icon; int warn, base; } wheel_order[] = {
+	{"w_blaster", 0, 1}, {"w_chainfist", 0, 0}, {"w_shotgun", 5, 1}, {"w_sshotgun", 10, 1}, {"w_machinegun", 30, 1},
+	{"w_etf_rifle", 30, 0}, {"w_chaingun", 60, 1}, {"a_grenades", 2, 1}, {"a_trap", 1, 0}, {"a_tesla", 1, 0},
+	{"w_glauncher", 5, 1}, {"w_proxlaunch", 5, 0}, {"w_rlauncher", 5, 1}, {"w_hyperblaster", 30, 1}, {"w_ripper", 30, 0},
+	{"w_heatbeam", 50, 0}, {"w_railgun", 5, 1}, {"w_phallanx", 5, 0}, {"w_bfg", 50, 1}, {"w_disintegrator", 5, 0},
+	{"p_compass", 0, 0}, {"p_torch", 0, 0}, {"i_powerscreen", 0, 1}, {"i_powershield", 0, 1}, {"p_nuke", 0, 0},
+	{"p_quad", 0, 1}, {"p_quadfire", 0, 0}, {"p_invulnerability", 0, 1}, {"p_cloaker", 0, 0}, {"p_silencer", 0, 1},
+	{"p_rebreather", 0, 1}, {"p_envirosuit", 0, 1}, {"p_adrenaline", 0, 1}, {"p_ir", 0, 0}, {"p_double", 0, 0},
+	{"p_vengeance", 0, 0}, {"p_hunter", 0, 0}, {"p_defender", 0, 0}, {"p_doppleganger", 0, 0},
+	{"tech1", 0, 0}, {"tech2", 0, 0}, {"tech3", 0, 0}, {"tech4", 0, 0}
 };
 
 static wheel_list_t wl_in, wl;
@@ -178,6 +180,7 @@ Wheel_Item_f(void)
 		{
 			s->order = (int)i;
 			s->warn = wheel_order[i].warn;
+			s->base = wheel_order[i].base;
 			break;
 		}
 	}
@@ -235,16 +238,38 @@ Carousel_Cycle(int offset)
 static void
 Wheel_End_f(void)
 {
-	int i;
+	int i, n;
 
 	if (!wl_in.num)
 	{
 		return;
 	}
 
+	for (i = 0, n = 0; i < wl_in.num; i++)
+	{
+		int k;
+
+		/* some lists have the hand grenades twice */
+		for (k = 0; (k < wl_in.num) && ((k == i) || strcmp(wl_in.slots[k].name, wl_in.slots[i].name) ||
+			(!wl_in.slots[k].count && (k > i))); k++)
+		{
+		}
+
+		if (wl_in.slots[i].count || (wl_in.slots[i].base && (k == wl_in.num)))
+		{
+			wl_in.slots[n++] = wl_in.slots[i];
+		}
+	}
+
+	wl_in.num = n;
+
+	if (!n)
+	{
+		return;
+	}
+
 	qsort(wl_in.slots, wl_in.num, sizeof(wl_in.slots[0]), Wheel_Compare);
 
-	/* every weapon has its place, whether the player has it or not */
 	for (i = 0; i < wl_in.num; i++)
 	{
 		float a = (float)(M_PI * 2) * i / wl_in.num;
@@ -533,8 +558,7 @@ Wheel_ItemName(int item)
 static void
 Carousel_Draw(float s)
 {
-	const float cell = 52.0f * s, icon = 48.0f * s;
-	float x, y = viddef.height * 0.72f;
+	float cell, icon, x, y = viddef.height * 0.72f;
 	int i, num = 0;
 
 	for (i = 0; i < wl.num; i++)
@@ -542,6 +566,8 @@ Carousel_Draw(float s)
 		num += wl.slots[i].count ? 1 : 0;
 	}
 
+	cell = Q_min(88.0f * s, viddef.width * 0.92f / Q_max(num, 1));
+	icon = cell * 0.92f;
 	x = (viddef.width - num * cell) / 2.0f;
 
 	for (i = 0; i < wl.num; i++)
@@ -567,15 +593,15 @@ Carousel_Draw(float s)
 
 			if (frame)
 			{
-				Wheel_Pic(x - 2.0f * s, y - 2.0f * s, cell, "/pics/carousel/selected.png", 0.0f, 0.999f);
+				Wheel_Pic(x - cell * 0.04f, y - cell * 0.04f, cell, "/pics/carousel/selected.png", 0.0f, 0.999f);
 			}
 
-			Wheel_Text(viddef.width / 2.0f, y - 32.0f * s, 2.0f * s, Wheel_ItemName(slot->item));
+			Wheel_Text(viddef.width / 2.0f, y - 40.0f * s, 2.5f * s, Wheel_ItemName(slot->item));
 		}
 
 		if (slot->ammo)
 		{
-			Wheel_Number(x + icon / 2.0f, y + icon + 6.0f * s, 20.0f * s, slot->ammo_count,
+			Wheel_Number(x + icon / 2.0f, y + icon + 6.0f * s, Q_min(28.0f * s, cell * 0.4f), slot->ammo_count,
 				slot->ammo_count <= slot->warn, 0.999f);
 		}
 
@@ -587,8 +613,9 @@ void
 CL_WheelDraw(void)
 {
 	static const char *circle, *button;
-	const float s = viddef.height / 1080.0f, size = 768.0f * s;
-	float cx, cy = viddef.height / 2.0f, t, alpha;
+	/* larger than on a PC's monitor: the console's own screen is small, and the television is far */
+	const float s = viddef.height / 1080.0f, size = 1000.0f * s, ring = size * 0.2625f;
+	float cx, cy = viddef.height / 2.0f, t, alpha, room;
 	int i;
 
 	if (carousel_open)
@@ -612,13 +639,14 @@ CL_WheelDraw(void)
 	alpha = (0.5f + cosf(t * t * (float)M_PI) * 0.5f) * 0.999f;
 
 	Wheel_Pic(cx - size / 2.0f, cy - size / 2.0f, size, circle, 0.0f, alpha);
+	room = (float)(M_PI * 2) * ring / wl.num;
 
 	for (i = 0; i < wl.num; i++)
 	{
 		const wheel_slot_t *slot = &wl.slots[i];
 		qboolean selected = (wheel_selected == i);
-		float half = (selected ? 30.0f : 18.0f) * s, a = alpha;
-		float x = cx + slot->dir[0] * size * 0.2625f, y = cy + slot->dir[1] * size * 0.2625f;
+		float half = Q_min(80.0f * s, room * 0.72f) * (selected ? 0.72f : 0.5f), a = alpha;
+		float x = cx + slot->dir[0] * ring, y = cy + slot->dir[1] * ring;
 		int count = wl.powerups ? slot->count : slot->ammo_count;
 		qboolean show = wl.powerups || slot->ammo, red = !wl.powerups && (count <= slot->warn);
 
@@ -638,7 +666,7 @@ CL_WheelDraw(void)
 
 		if (show && !selected)
 		{
-			Wheel_Number(x + half, y + half * 0.6f, 16.0f * s, count, red, alpha);
+			Wheel_Number(x + half * 0.7f, y + half * 0.5f, Q_min(28.0f * s, half), count, red, alpha);
 		}
 
 		if (!selected)
@@ -648,17 +676,17 @@ CL_WheelDraw(void)
 
 		if (alpha > 0.5f)
 		{
-			Wheel_Text(cx, cy - size / 8.0f, 2.0f * s, Wheel_ItemName(slot->item));
+			Wheel_Text(cx, cy - size / 8.0f, 2.5f * s, Wheel_ItemName(slot->item));
 		}
 
 		if (slot->ammo && slot->ammo_icon[0])
 		{
-			Wheel_Pic(cx - 36.0f * s, cy - 44.0f * s, 72.0f * s, slot->ammo_icon, 2.0f * s, alpha);
-			Wheel_Number(cx, cy + 34.0f * s, 40.0f * s, count, red, alpha);
+			Wheel_Pic(cx - 48.0f * s, cy - 68.0f * s, 96.0f * s, slot->ammo_icon, 3.0f * s, alpha);
+			Wheel_Number(cx, cy + 38.0f * s, 56.0f * s, count, red, alpha);
 		}
 		else if (show)
 		{
-			Wheel_Number(cx, cy - 20.0f * s, 40.0f * s, count, red, alpha);
+			Wheel_Number(cx, cy - 28.0f * s, 56.0f * s, count, red, alpha);
 		}
 	}
 

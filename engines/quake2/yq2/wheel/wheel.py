@@ -79,7 +79,8 @@ def client(root, rep):
         '\tconst image_t *vk;\n\n\tif (!vk_frameStarted || !(vk = R_FindPic(name, (findimage_t)Vk_FindImage)))\n\t{\n\t\treturn;\n\t}\n\n'
         '\tif (vk->scrap)\n\t{\n\t\tVk_Scrap_Upload();\n\t}\n\n'
         '\tQVk_DrawTexRectTinted(x / vid.width, y / vid.height, w / vid.width, h / vid.height,\n'
-        '\t\tvk->sl, vk->tl, vk->sh - vk->sl, vk->th - vk->tl, r, g, b, a, &vk->vk_texture);\n}\n\n'
+        '\t\tvk->sl, vk->tl, vk->sh - vk->sl, vk->th - vk->tl,\n'
+        '\t\tr * 1.5f, g * 1.5f, b * 1.5f, a, /* as bright as gl3_intensity_2D makes it in OpenGL */\n\t\t&vk->vk_texture);\n}\n\n'
         'void\nRE_Draw_PicScaled(int x, int y, const char *name, float scale, const char *alttext)\n', 'NXWHEEL vk-tint')
     # The shader of tinted pictures cuts out what is under two thirds of opacity (basic_tinted.vert, in this folder).
     for name, to in (('basic_tinted.vert', 'stuff/shaders/'), ('basic_tinted_vert.c', V + 'spirv/')):
