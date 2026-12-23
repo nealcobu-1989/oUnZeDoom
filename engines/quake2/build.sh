@@ -60,6 +60,10 @@ if [ "$ONLY" != gl ]; then
   ZD=""; [ "$ZAERO" = 1 ] && { fetch zaero $ZAERO_URL $ZAERO_COMMIT; ZD=$UP/zaero; }
   python3 $HERE/yq2/apply_yq2.py $UP/yq2 > $L/apply-yq2.log 2>&1; tail -1 $L/apply-yq2.log | grep -q ALL_OK || { cat $L/apply-yq2.log; exit 1; }
   python3 $HERE/yq2/rr/apply_rr.py $UP/yq2 > $L/apply-rr.log 2>&1; tail -1 $L/apply-rr.log | grep -q ALL_OK || { cat $L/apply-rr.log; exit 1; }
+  fetch rrgame $RRGAME_URL $RRGAME_COMMIT
+  fetch fmt $FMT_URL $FMT_COMMIT
+  fetch jsoncpp $JSONCPP_URL $JSONCPP_COMMIT
+  python3 $HERE/yq2/rrgame/apply_rrgame.py $UP/rrgame/rerelease > $L/apply-rrgame.log 2>&1 || { cat $L/apply-rrgame.log; exit 1; }
   if [ -n "$ZD" ]; then python3 $HERE/yq2/apply_zaero.py $ZD > $L/apply-zaero.log 2>&1 || { cat $L/apply-zaero.log; exit 1; }; fi
 fi
 mkdir -p $SD/licenses $SD/rerelease $SD/classic
@@ -114,9 +118,10 @@ if [ "$ONLY" != gl ]; then
   ls -la $SDLI/lib/libSDL2.a
   BV=$W/build/$TARGET-vk
   step "configure VK"
-  if [ ! -f $BV/build.ninja ] || ! grep -q "^ZAERO_DIR:PATH=$ZD\$" $BV/CMakeCache.txt; then
+  if [ ! -f $BV/build.ninja ] || ! grep -q "^ZAERO_DIR:PATH=$ZD\$" $BV/CMakeCache.txt || ! grep -q "^RRGAME_DIR:PATH=." $BV/CMakeCache.txt; then
     cmake -S $HERE/yq2 -B $BV -G Ninja -DCMAKE_TOOLCHAIN_FILE=$TC -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE=$PY \
-      -DYQ2_DIR=$UP/yq2 -DSDL2_DIR=$SDLI -DSTB_DIR=$UP/stb -DYQ2_COMMIT=${YQ2_COMMIT:0:7} -DZAERO_DIR=$ZD > $L/cmake-vk.log 2>&1 \
+      -DYQ2_DIR=$UP/yq2 -DSDL2_DIR=$SDLI -DSTB_DIR=$UP/stb -DYQ2_COMMIT=${YQ2_COMMIT:0:7} -DZAERO_DIR=$ZD \
+      -DRRGAME_DIR=$UP/rrgame/rerelease -DFMT_DIR=$UP/fmt -DJSONCPP_DIR=$UP/jsoncpp > $L/cmake-vk.log 2>&1 \
       || { tail -40 $L/cmake-vk.log; exit 3; }
   fi
   step "build VK"
@@ -132,6 +137,8 @@ if [ "$ONLY" != gl ]; then
     --romfsdir=$ROMFS > $L/nro-vk.log 2>&1 || { cat $L/nro-vk.log; exit 4; }
   cp $UP/yq2/LICENSE $SD/licenses/yquake2remaster-GPL-2.0.txt
   cp $SDLS/LICENSE.txt $SD/licenses/SDL2-zlib.txt
+  cp $UP/rrgame/LICENSE.txt $SD/licenses/quake2-rerelease-dll-GPL-2.0.txt
+  cp $UP/fmt/LICENSE $SD/licenses/fmt-MIT.txt; cp $UP/jsoncpp/LICENSE $SD/licenses/jsoncpp-MIT.txt
   ls -la $SD/quake2.nro
 fi
 

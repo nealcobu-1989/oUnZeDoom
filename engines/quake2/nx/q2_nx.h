@@ -25,6 +25,7 @@ typedef struct {
     int invert_y;       // right stick and gyro pitch
     float stick_sens;   // right stick: degrees per second at full tilt / 180
     int abxy;           // 0 by label (A confirms), 1 by position (Xbox style: B confirms)
+    int id_game;        // Yamagi build: the re-release's own game code instead of Yamagi's
     int gl_es;          // 1 OpenGL ES 3 (default), 0 desktop OpenGL
 } nxq2_options_t;
 extern nxq2_options_t nxq2_opt;

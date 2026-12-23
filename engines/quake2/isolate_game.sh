@@ -23,7 +23,9 @@ SECTIONS
   q2g_bss_$NAME : { *(.bss .bss.* .gnu.linkonce.b.* COMMON) }
 }
 LDS
-$CC -r -nostdlib -o "$OUT.tmp.o" -Wl,-d -Wl,-T,"$OUT.ld" -Wl,--whole-archive "$LIB" -Wl,--no-whole-archive
+# C++: inline functions come in groups that the final link would take for the engine's own and throw away.
+GROUPS_OPT=""; $NM "$LIB" 2>/dev/null | grep -q " _Z" && GROUPS_OPT="-Wl,--force-group-allocation"
+$CC -r -nostdlib $GROUPS_OPT -o "$OUT.tmp.o" -Wl,-d -Wl,-T,"$OUT.ld" -Wl,--whole-archive "$LIB" -Wl,--no-whole-archive
 $OBJCOPY $KEEP "$OUT.tmp.o" "$OUT.tmp2.o"
 $NM -g --defined-only "$OUT.tmp2.o" | awk -v re="$RE" '$3 ~ re {print $3" q2g_'"$NAME"'_"$3}' > "$OUT.syms"
 [ -s "$OUT.syms" ] || { echo "isolate_game.sh: $LIB defines none of: $EXPORTS"; exit 1; }

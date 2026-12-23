@@ -70,6 +70,7 @@ typedef struct {
 	char *data_start, *data_end, *bss_start, *bss_end;
 	char *data_copy;
 	qboolean loaded;
+	qboolean keep; // C++: its constructors ran before main, so its data can't be put back; it starts over by itself
 } nxmodule_t;
 
 void *q2g_yq2game_GetGameAPI(void *import);
@@ -80,6 +81,10 @@ void *q2g_refgles3_GetRefAPI(void *import);
 	extern char __start_q2g_data_##n[] __attribute__((weak)), __stop_q2g_data_##n[] __attribute__((weak)); \
 	extern char __start_q2g_bss_##n[] __attribute__((weak)), __stop_q2g_bss_##n[] __attribute__((weak));
 MODULE_SECTIONS(yq2game)
+#ifdef NXQ2_IDGAME
+void *q2g_idgame_GetGameAPI(void *import);
+MODULE_SECTIONS(idgame)
+#endif
 MODULE_SECTIONS(refvk)
 #ifdef NXQ2_ZAERO
 void *q2g_zaerogame_GetGameAPI(void *import);
@@ -92,6 +97,9 @@ static nxmodule_t s_game = { "game (Yamagi Quake II Remaster)", (void *)q2g_yq2g
 #ifdef NXQ2_ZAERO
 static nxmodule_t s_zaero = { "zaero (Yamagi's copy of Team Evolve's code)", (void *)q2g_zaerogame_GetGameAPI, SECTIONS_OF(zaerogame) };
 #endif
+#ifdef NXQ2_IDGAME
+static nxmodule_t s_idgame = { "the re-release's own (id Software, 2023)", (void *)q2g_idgame_GetGameAPI, SECTIONS_OF(idgame), .keep = true };
+#endif
 static nxmodule_t s_refvk = { "ref_vk (Vulkan renderer)", (void *)q2g_refvk_GetRefAPI, SECTIONS_OF(refvk) };
 static nxmodule_t s_refgles3 = { "ref_gles3 (OpenGL ES 3 renderer)", (void *)q2g_refgles3_GetRefAPI, SECTIONS_OF(refgles3) };
 static qboolean s_game_loaded;
@@ -103,6 +111,11 @@ const char *nxyq2_renderer = "vk";
 static void
 fresh_start(nxmodule_t *m)
 {
+	if (m->keep)
+	{
+		return;
+	}
+
 	size_t data = m->data_end - m->data_start, bss = m->bss_end - m->bss_start;
 
 	if (!m->data_start || !m->data_end)
@@ -157,6 +170,13 @@ Sys_GetGameAPI(void *parms)
 	if (!Q_stricmp(Cvar_VariableString("game"), "zaero"))
 	{
 		m = &s_zaero;
+	}
+#endif
+#ifdef NXQ2_IDGAME
+	// "nx_gamecode id": the launcher's choice, for the re-release and its mods.
+	if (m == &s_game && !Q_stricmp(Cvar_VariableString("nx_gamecode"), "id"))
+	{
+		m = &s_idgame;
 	}
 #endif
 	Com_Printf("Game code: %s\n", m->name);

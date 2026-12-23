@@ -86,11 +86,24 @@ int main(int argc, char **argv)
 	const char *ed = L.edition == NXQ2_RERELEASE ? "rerelease" : "classic";
 	snprintf(nxq2_basedir, sizeof nxq2_basedir, NX_ROOT "%s", ed);
 	// Configs, saves and screenshots of this build, one folder per edition: home/vk-rerelease/baseq2/...
-	snprintf(nxyq2_homedir, 256, NX_ROOT "home/vk-%s/", ed);
+	// The re-release's own game code (id-rerelease) has saves of another format.
+	snprintf(nxyq2_homedir, 256, NX_ROOT "home/%s-%s/", nxq2_opt.id_game ? "id" : "vk", ed);
 	std::string home = nxyq2_homedir;
 	mkdir(NX_ROOT "home", 0777);
 	mkdir(home.c_str(), 0777);
 	mkdir((home + "baseq2").c_str(), 0777);
+	if (nxq2_opt.id_game && access((home + "baseq2/config.cfg").c_str(), F_OK) != 0)
+	{
+		// First time: the settings and bindings of the other one.
+		std::string cfg;
+		if (FILE *f = fopen(NX_ROOT "home/vk-rerelease/baseq2/config.cfg", "r"))
+		{
+			char part[4096]; size_t n;
+			while ((n = fread(part, 1, sizeof part, f)) > 0) cfg.append(part, n);
+			fclose(f);
+		}
+		if (!cfg.empty()) write_file(home + "baseq2/config.cfg", cfg);
+	}
 	// The wheels' pictures for the original edition, which has none (the re-release has its own).
 	mkdir((home + "baseq2/gfx").c_str(), 0777);
 	for (const char *pic : { "nxwheel.png", "nxbutton.png" })
@@ -174,6 +187,7 @@ int main(int argc, char **argv)
 	// - the renderer picked in the launcher (here gl_es means: OpenGL ES 3 instead of Vulkan)
 	nxyq2_renderer = nxq2_opt.gl_es ? "gles3" : "vk";
 	a.push_back("+set"); a.push_back("vid_renderer"); a.push_back(nxyq2_renderer);
+	a.push_back("+set"); a.push_back("nx_gamecode"); a.push_back(nxq2_opt.id_game ? "id" : "yamagi");
 	if (!L.game.empty()) { a.push_back("+set"); a.push_back("game"); a.push_back(L.game); }
 	a.push_back("+exec"); a.push_back("nx_launch.cfg");
 	if (nxhal_test_switch("no-sound.txt")) { a.push_back("+set"); a.push_back("s_initsound"); a.push_back("0"); }

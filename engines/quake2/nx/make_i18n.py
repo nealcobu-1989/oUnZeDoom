@@ -169,6 +169,18 @@ t("Invert vertical look", "Invertir eje vertical", "Inverser la vue verticale", 
 t("Pushing up looks down, for the right stick and the gyro.", "Empujar hacia arriba mira hacia abajo, con el stick derecho y el giroscopio.", "Pousser vers le haut fait regarder vers le bas, pour le stick droit et le gyroscope.", "Empurrar para cima olha para baixo, no direcional direito e no giroscópio.", "Nach oben drücken schaut nach unten, für den rechten Stick und das Gyro.", "Spingere in alto fa guardare in basso, per lo stick destro e il giroscopio.", "Вверх — взгляд вниз, для правого стика и гироскопа.", "上に倒すと下を向きます（右スティックとジャイロ）。", "向上推则向下看（右摇杆和体感）。", "위로 밀면 아래를 봅니다(오른쪽 스틱과 자이로).", "Omhoog duwen kijkt omlaag, voor de rechterstick en de gyro.")
 t("Confirm button", "Botón de confirmar", "Bouton de validation", "Botão de confirmar", "Bestätigungstaste", "Pulsante di conferma", "Кнопка подтверждения", "決定ボタン", "确认键", "확인 버튼", "Bevestigingsknop")
 t("Which button confirms in the menus (the other goes back).", "Qué botón confirma en los menús (el otro vuelve atrás).", "Le bouton qui valide dans les menus (l'autre revient en arrière).", "Qual botão confirma nos menus (o outro volta).", "Welche Taste in den Menüs bestätigt (die andere geht zurück).", "Quale pulsante conferma nei menu (l'altro torna indietro).", "Какая кнопка подтверждает в меню (другая — назад).", "メニューで決定するボタンです（もう一方は戻る）。", "菜单中用于确认的按键（另一个为返回）。", "메뉴에서 확인할 버튼입니다(다른 하나는 뒤로).", "Welke knop bevestigt in de menu's (de andere gaat terug).")
+t("Enemies and rules", "Enemigos y reglas", "Ennemis et règles", "Inimigos e regras", "Gegner und Regeln", "Nemici e regole", "Враги и правила", "敵とルール", "敌人与规则", "적과 규칙", "Vijanden en regels")
+t("The code that moves the enemies, weapons and bosses of the enhanced edition. id Software: the official one, new here. Each has its own saves.",
+  "El código que mueve a los enemigos, las armas y los jefes de la edición mejorada. id Software: el oficial, nuevo aquí. Cada uno tiene sus propias partidas.",
+  "Le code qui anime les ennemis, les armes et les boss de l'édition améliorée. id Software : l'officiel, nouveau ici. Chacun a ses propres sauvegardes.",
+  "O código que move os inimigos, as armas e os chefes da edição aprimorada. id Software: o oficial, novo aqui. Cada um tem seus próprios jogos salvos.",
+  "Der Code für Gegner, Waffen und Bosse der verbesserten Edition. id Software: der offizielle, hier neu. Jeder hat eigene Spielstände.",
+  "Il codice che muove nemici, armi e boss dell'edizione migliorata. id Software: quello ufficiale, nuovo qui. Ognuno ha i propri salvataggi.",
+  "Код, который управляет врагами, оружием и боссами улучшенного издания. id Software: официальный, здесь новый. У каждого свои сохранения.",
+  "強化版の敵、武器、ボスを動かすコードです。id Software は公式のもので、ここでは新機能です。セーブデータは別々です。",
+  "控制增强版中敌人、武器和首领的代码。id Software 为官方代码，在此为新增。两者的存档各自独立。",
+  "향상판의 적, 무기, 보스를 움직이는 코드입니다. id Software는 공식 코드이며 여기서는 새로 추가되었습니다. 저장 데이터는 따로 보관됩니다.",
+  "De code die de vijanden, wapens en bazen van de verbeterde editie aanstuurt. id Software: de officiële, hier nieuw. Elk heeft eigen opslagbestanden.")
 t("Graphics API", "API gráfica", "API graphique", "API gráfica", "Grafik-API", "API grafica", "Графический API", "グラフィックスAPI", "图形 API", "그래픽 API", "Grafische API")
 t("Both run on the console's Vulkan driver through Zink. OpenGL ES 3 is the default; try OpenGL if a map looks wrong.",
   "Ambas funcionan sobre el controlador Vulkan de la consola mediante Zink. OpenGL ES 3 es la predeterminada; prueba OpenGL si un mapa se ve mal.",

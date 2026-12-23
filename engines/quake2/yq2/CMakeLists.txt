@@ -14,6 +14,9 @@ set(YQ2_DIR "" CACHE PATH "Yamagi Quake II Remaster source")
 set(SDL2_DIR "" CACHE PATH "SDL2 for Switch 2, installed")
 set(STB_DIR "" CACHE PATH "stb source")
 set(ZAERO_DIR "" CACHE PATH "Zaero's game code (optional; not GPL: private builds only)")
+set(RRGAME_DIR "" CACHE PATH "The re-release's game code, patched by rrgame/apply_rrgame.py (optional)")
+set(FMT_DIR "" CACHE PATH "{fmt} source")
+set(JSONCPP_DIR "" CACHE PATH "JsonCpp source")
 set(YQ2_COMMIT "unknown" CACHE STRING "")
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
@@ -78,6 +81,23 @@ if(ZAERO_DIR)
 	list(APPEND MODULES zaerogame:GetGameAPI)
 endif()
 
+# The re-release's own game code, in C++, on Yamagi's interface (rrgame/rr_bridge.cpp).
+function(add_rrgame NAME DIR)
+	file(GLOB_RECURSE SRC CONFIGURE_DEPENDS ${DIR}/*.cpp)
+	list(FILTER SRC EXCLUDE REGEX "/cg_[a-z]*\\.cpp$") # its client half
+	add_library(${NAME} STATIC ${SRC} ${HERE}/rrgame/rr_bridge.cpp ${JSONCPP_DIR}/src/lib_json/json_reader.cpp
+		${JSONCPP_DIR}/src/lib_json/json_value.cpp ${JSONCPP_DIR}/src/lib_json/json_writer.cpp)
+	set_target_properties(${NAME} PROPERTIES CXX_STANDARD 20)
+	target_compile_options(${NAME} PRIVATE -w -fno-strict-aliasing -fwrapv -fno-gnu-unique)
+	target_compile_definitions(${NAME} PRIVATE KEX_Q2GAME_DYNAMIC=1 FMT_HEADER_ONLY=1)
+	target_include_directories(${NAME} PRIVATE ${DIR} ${HERE}/rrgame ${FMT_DIR}/include ${JSONCPP_DIR}/include)
+endfunction()
+
+if(RRGAME_DIR)
+	add_rrgame(idgame ${RRGAME_DIR})
+	list(APPEND MODULES idgame:GetGameAPI)
+endif()
+
 set(MOD_OBJS)
 foreach(M ${MODULES})
 	string(REPLACE ":" ";" MP ${M})
@@ -114,6 +134,9 @@ target_include_directories(ounze-quake2 PRIVATE ${YQ2_INC} ${PORT}/nx ${STB_DIR}
 # AVMEDIADECODE: cinematics through FFmpeg (devkitPro's Switch build: Theora/Vorbis in Ogg, so the re-release's
 # .ogv videos play; id's .cin files still go through the engine's own decoder when FFmpeg cannot open them).
 target_compile_definitions(ounze-quake2 PRIVATE NXQ2_YQ2=1 AVMEDIADECODE)
+if(RRGAME_DIR)
+	target_compile_definitions(ounze-quake2 PRIVATE NXQ2_IDGAME=1)
+endif()
 if(ZAERO_DIR)
 	target_compile_definitions(ounze-quake2 PRIVATE NXQ2_ZAERO=1)
 endif()

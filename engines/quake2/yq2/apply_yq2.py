@@ -405,6 +405,13 @@ rep('src/client/cl_inventory.c', 'CL_GetBindByAction(const char *binding)\n{\n\t
 import cinema
 cinema.apply(ROOT, rep, HERE)
 
+# The interface that rrgame/rr_bridge.cpp was written for: the build stops if upstream's changes.
+os.makedirs(os.path.join(ROOT, 'src/game/rrgame'), exist_ok=True)
+for name in ('yq_abi.h', 'yq_abi_check.c'):
+    shutil.copyfile(os.path.join(HERE, 'rrgame', name), os.path.join(ROOT, 'src/game/rrgame', name))
+rep('CMakeLists.txt', '\t${GAME_SRC_DIR}/g_target.c\n',
+    '\t${GAME_SRC_DIR}/g_target.c\n\t${GAME_SRC_DIR}/rrgame/yq_abi_check.c # NXQ2 abi-check\n', 'NXQ2 abi-check')
+
 # The re-release's weapon and item wheels.
 sys.path.insert(0, os.path.join(HERE, 'wheel'))
 import wheel

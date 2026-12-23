@@ -12,6 +12,13 @@ ROGUE_COMMIT=9e7b3160ed27befd5c47872f8e151e5743d0a6ba          # 2026-11-11
 ZAERO_URL=https://github.com/yquake2/zaero.git
 ZAERO_COMMIT=57062e62fef6e7aeebb470ba0e104d48c73d530c         # 2026-11-11
 ZAERO=${ZAERO:-1}
+# The re-release's game code (GPL-2.0) and what it needs: {fmt} (MIT) and JsonCpp (MIT / public domain).
+RRGAME_URL=https://github.com/id-Software/quake2-rerelease-dll.git
+RRGAME_COMMIT=8dc1fc9794c01ece06881e703851b768fb3994de       # 2023-10-03
+FMT_URL=https://github.com/fmtlib/fmt.git
+FMT_COMMIT=40626af88bd7df9a5fb80be7b25ac85b122d6c21         # 11.2.0
+JSONCPP_URL=https://github.com/open-source-parsers/jsoncpp.git
+JSONCPP_COMMIT=89e2973c754a9c02a49974d839779b151e95afd6     # 1.9.6
 STB_URL=https://github.com/nothings/stb.git
 STB_COMMIT=21866938dc8288aec83f31bb02e655a0d3847cd7
 YQ2_URL=https://github.com/yquake2/yquake2remaster.git
