@@ -94,3 +94,82 @@ def apply(root, rep, here):
         '\tif (data)\n\t{\n\t\tglTexImage2D(GL_TEXTURE_2D, 0, gl3_tex_solid_format,\n\t\t             cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, img);\n\t}\n', 'NXQ2 gl-raw-upload')
     rep(G, '\tif (img != image32 && img != (unsigned *)data)\n\t{\n\t\tfree(img);\n', '\tif (data && img != image32 && img != (unsigned *)data) /* NXQ2 gl-raw-free */\n\t{\n\t\tfree(img);\n', 'NXQ2 gl-raw-free')
     rep(G, '\tglDeleteTextures(1, &glTex);\n\n\tGL3_Bind(0);\n', '\tGL3_Bind(0); /* NXQ2 gl-raw-keep */\n', 'NXQ2 gl-raw-keep')
+    # Old videos are 4:3, and many (Zaero's, for one) are a wide picture with black bars of its own above and below: with
+    # the bars at the sides of the screen it was a small frame in the middle. The picture grows by what its bars allow.
+    C = 'src/client/cl_cin.c'
+    rep(C, '''qboolean
+SCR_DrawCinematic(void)
+''', '''/*
+ * NXQ2 cin-bars: rows above and below that have been black in every picture of
+ * this video so far, up to the ones that have to go to fill the screen.
+ */
+static int
+SCR_CinematicBars(int need)
+{
+	static const byte *last_pic;
+	static int bars, last_frame, last_w, last_h, last_need;
+	int row, i;
+
+	if ((cl.cinematicframe < last_frame) || (cin.width != last_w) ||
+		(cin.height != last_h) || (need != last_need) ||
+		((cl.cinematicframe <= 0) && (cin.pic != last_pic)))
+	{
+		bars = need;
+	}
+	else if (cl.cinematicframe == last_frame)
+	{
+		return bars;
+	}
+
+	last_pic = cin.pic;
+	last_frame = cl.cinematicframe;
+	last_w = cin.width;
+	last_h = cin.height;
+	last_need = need;
+
+	/* the edge itself may be a couple of rows blurry */
+	for (row = 0; row < bars - cin.height / 80; row++)
+	{
+		int lit = 0;
+
+		for (i = 0; i < cin.width * 2; i++)
+		{
+			const int at = (i < cin.width) ? row * cin.width + i :
+				(cin.height - 1 - row) * cin.width + i - cin.width;
+			const byte *c = (cin.color_bits == 32) ? cin.pic + at * 4 :
+				(const byte *)cl.cinematicpalette + cin.pic[at] * 3;
+
+			lit += (c[0] > 32) || (c[1] > 32) || (c[2] > 32);
+		}
+
+		if (lit > cin.width / 100)
+		{
+			bars = row;
+			break;
+		}
+	}
+
+	return bars;
+}
+
+qboolean
+SCR_DrawCinematic(void)
+''', 'NXQ2 cin-bars')
+    rep(C, '''		w &= ~3;
+		h = w * cin.height / cin.width;
+''', '''		h = w * cin.height / cin.width;
+
+		if (w < viddef.width) /* NXQ2 cin-fill */
+		{
+			const int need = (cin.height - cin.width * viddef.height / viddef.width) / 2;
+			const int bars = (need > 0) ? SCR_CinematicBars(need) : 0;
+
+			if (bars > 0)
+			{
+				h = viddef.height * cin.height / (cin.height - 2 * bars);
+				w = Q_min(h * cin.width / cin.height, viddef.width);
+			}
+		}
+
+		w &= ~3;
+''', 'NXQ2 cin-fill')

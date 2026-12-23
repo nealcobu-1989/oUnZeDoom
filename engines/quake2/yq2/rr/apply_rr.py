@@ -399,7 +399,7 @@ rep('src/client/cl_cin.c', '\t\t\tcin.video_type = video_av;\n\t\t\treturn;\n',
     'RRFEAT subtitles-load')
 rep('src/client/cl_cin.c', '\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, cin.pic, cin.color_bits);\n',
     '\tDraw_StretchRaw(x, y, w, h, cin.width, cin.height, cin.pic, cin.color_bits);\n'
-    '\tSCR_DrawSubtitles(cls.realtime - cl.cinematictime, x, y, w, h); /* RRFEAT subtitles-draw */\n',
+    '\tSCR_DrawSubtitles(cls.realtime - cl.cinematictime, x, Q_max(y, 0), w, Q_min(h, viddef.height)); /* RRFEAT subtitles-draw */\n',
     'RRFEAT subtitles-draw')
 
 # "health_bars <stat> <configstring>": the boss name, centred, and up to two bars under it (from Q2PRO's
