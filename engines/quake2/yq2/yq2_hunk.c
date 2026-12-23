@@ -14,6 +14,7 @@
 
 #include <malloc.h>
 #include <stdlib.h>
+#include <string.h>
 #include "common/header/common.h"
 
 static byte *membase;
@@ -51,6 +52,8 @@ Hunk_Alloc(int size)
 
 	buf = membase + sizeof(size_t) + curhunksize;
 	curhunksize += size;
+	// mmap hands out zeroed pages and the loaders count on it: they fill only some of the fields.
+	memset(buf, 0, size);
 	return buf;
 }
 

@@ -52,6 +52,9 @@ void *Hunk_TryAlloc(memhunk_t *hunk, size_t size, size_t align)
 
     buf = (byte *)hunk->base + hunk->cursize;
     hunk->cursize += size;
+    // mmap hands out zeroed pages and the map loader counts on it (a second map died with "Duplicate face": the faces'
+    // marks were left over from the first one); the heap gives memory back as it was.
+    memset(buf, 0, size);
     return buf;
 }
 

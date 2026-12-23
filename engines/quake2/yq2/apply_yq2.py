@@ -242,5 +242,32 @@ rep('src/client/refresh/vk/vk_util.c',
     '\tresult = memory_create_by_property(&mem_reqs, mem_properties, mem_preferences,\n\t\tmem_skip, &img->memory, &img->offset, NULL);\n'
     '#ifdef __SWITCH__\n\tnxq2_image_alloc = VK_FALSE;\n#endif\n', 'NXQ2 vk-image-flag')
 
+# Steps of the first frames of each map (the log of a crash stopped right after the map was registered).
+rep('src/client/refresh/vk/vk_model.c',
+    '\tCom_Printf("vk: the map\'s models and pictures are registered\\n");\n#endif\n',
+    '\tCom_Printf("vk: the map\'s models and pictures are registered\\n");\n'
+    '\t{ extern int nxq2_trace_frames; nxq2_trace_frames = 3; } // NXQ2 vk-frame-arm\n#endif\n', 'NXQ2 vk-frame-arm')
+rep('src/client/refresh/vk/vk_main.c',
+    '/*\n================\nRE_RenderView\n',
+    '#ifdef __SWITCH__ // NXQ2 vk-frame-trace\n'
+    'int nxq2_trace_frames;\n'
+    '#define NXQ2_STEP(what) do { if (nxq2_trace_frames > 0) Com_Printf("vk: frame: %s\\n", what); } while (0)\n'
+    '#else\n#define NXQ2_STEP(what) do { } while (0)\n#endif\n\n'
+    '/*\n================\nRE_RenderView\n', 'NXQ2 vk-frame-trace')
+for old, what in (('\tR_SetupFrame();\n\n\tR_SetupVulkan();\n', 'setup'),
+                  ('\tR_MarkLeaves(r_worldmodel); /* done here', 'leaves'),
+                  ('\tR_DrawWorld();\n\n\tR_DrawEntitiesOnList();\n', 'world'),
+                  ('\tR_RenderDlights();\n\n\tR_DrawParticles();\n', 'lights and particles'),
+                  ('\tR_DrawAlphaSurfaces();\n\n\tR_Flash();\n', 'see-through surfaces')):
+    new = f'\tNXQ2_STEP("{what}"); // NXQ2 step-{what}\n' + old
+    if what == 'world':
+        new = new.replace('\n\n\tR_DrawEntitiesOnList', '\n\n\tNXQ2_STEP("entities");\n\tR_DrawEntitiesOnList')
+    rep('src/client/refresh/vk/vk_main.c', old, new, f'NXQ2 step-{what}')
+rep('src/client/refresh/vk/vk_main.c', '\tQVk_EndFrame(false);\n\n\t// world has not rendered yet\n',
+    '\tNXQ2_STEP("sending it to the GPU"); // NXQ2 step-end\n\tQVk_EndFrame(false);\n'
+    '\tNXQ2_STEP("done");\n'
+    '#ifdef __SWITCH__\n\tif (nxq2_trace_frames > 0)\n\t\tnxq2_trace_frames--;\n#endif\n\n'
+    '\t// world has not rendered yet\n', 'NXQ2 step-end')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

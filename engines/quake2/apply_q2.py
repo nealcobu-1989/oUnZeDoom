@@ -260,5 +260,13 @@ rep('src/refresh/main.c',
     '    gl_md5_use = Cvar_Get("gl_md5_use", "1", 0);\n#endif\n',
     'NXQ2 md5-off')
 
+# On OpenGL ES the shaders asked for "mediump" floats and ints in every stage. PC drivers ignore it; the Switch 2's GPU
+# has real 16-bit floats, and vertex positions, depth and fog distances lose their precision in them: objects and doors
+# flickered against the floor when the view moved, and the fog had a visible shell around the player (console test).
+rep('src/refresh/shader.c',
+    '        GLSL(precision mediump float;)\n        if (bits & GLS_MESH_ANY)\n            GLSL(precision mediump int;)\n',
+    '        GLSL(precision highp float;) // NXQ2 highp\n        GLSL(precision highp int;)\n',
+    'NXQ2 highp')
+
 print('ALL_OK' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
