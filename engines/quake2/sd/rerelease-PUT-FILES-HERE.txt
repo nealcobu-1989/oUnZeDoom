@@ -1,4 +1,0 @@
-Put the enhanced edition (2023) here, from Steam/GOG "Quake 2/rerelease":
-  Q2Game.kpf
-  baseq2/pak0.pak (and any other .pak), baseq2/music/, baseq2/video/
-Not the .exe or .dll files. Mods for the enhanced edition go in folders next to baseq2. See ../README-SD.txt.

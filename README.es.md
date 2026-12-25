@@ -1,129 +1,165 @@
 <div align="center">
 
-<img src="docs/img/ports.png" alt="Íconos de los seis ports: UZDoom, Raze, Quake, Quake II, Hexen II y RTCW" width="780">
+# oUnZeDoom
 
-# oUnZe
+**UZDoom para Switch 2.** Port homebrew no oficial de [UZDoom](https://github.com/UZDoom/uzdoom), el port moderno de Doom, para
+Nintendo Switch 2. Corre de forma nativa en la GPU de la consola con Vulkan y trae su propio launcher
+para juegos base, campañas y mods de gameplay.
 
-**Shooters clásicos corriendo de forma nativa en la Nintendo Switch 2.**
-Seis ports homebrew no oficiales de motores de código abierto, cada uno con su propio launcher.
-
-[English](README.md) · [Descargas](../../releases) · [Archivos de los juegos](docs/GAME-FILES.es.md) · [Cómo se construyeron](#cómo-se-construyeron) · [Agradecimientos](#agradecimientos) · [Compilar](BUILDING.md) · [Créditos](CREDITS.md)
+[English](README.md) · [Guía de la SD (inglés)](docs/SD-GUIDE.txt) · [Qué va dónde (inglés)](docs/MODS.md) ·
+[Compilar](BUILDING.md) · [Cómo funciona](docs/ARCHITECTURE.md) · [Créditos](CREDITS.md)
 
 </div>
 
-> **No oficial.** Sin afiliación ni respaldo de los equipos de los motores, id Software, Bethesda, Raven, 3D Realms,
-> Nintendo ni nadie más nombrado aquí. Los problemas de estos ports se reportan aquí, no a los autores de los motores.
-> **No incluye datos de los juegos:** necesitas tu propia copia de cada uno.
+> **No oficial.** Este proyecto no está afiliado, respaldado ni soportado por el equipo de UZDoom,
+> id Software, Bethesda ni Nintendo. Los problemas de este port se reportan aquí, no a UZDoom.
+> No incluye datos de juegos comerciales: usa tus propios `DOOM.WAD`, `DOOM2.WAD`, etc., o
+> [Freedoom](https://freedoom.github.io/), que es libre.
 
-El nombre junta **Ounce** (libounce y OunceVK, las librerías homebrew de Switch 2 sobre las que corre todo esto) y
-**UZDoom**, el primer port. Por eso el repositorio se llama oUnZeDoom.
+El nombre junta **Ounce** (libounce y OunceVK, las librerías homebrew de Switch 2 sobre las que corre)
+y **UZDoom**. En el menú homebrew aparece como oUnZeDoom; en la SD conserva los nombres de UZDoom
+(`sdmc:/switch/uzdoom/uzdoom.nro`).
 
-## Los ports
+Tiene hermanos con otros motores: Blood, Duke Nukem 3D, Quake, Quake II, Hexen II y más. Están en
+[los otros ports](#los-otros-ports).
 
-| Port | Juegos | Motor | Gráficos | Guía |
-| --- | --- | --- | --- | --- |
-| **oUnZeDoom** | Doom, Doom II, Heretic, Hexen, Strife, Doom 64 CE, campañas y mods | [UZDoom](https://github.com/UZDoom/uzdoom) | Vulkan | [Leer](docs/UZDOOM.es.md) |
-| **oUnZe Raze** | Blood, Duke Nukem 3D, Shadow Warrior, Redneck Rampage, Exhumed / PowerSlave, NAM, WWII GI | [Raze](https://github.com/ZDoom/Raze) | Vulkan | [Leer](engines/raze/README.md) (inglés) |
-| **oUnZe Quake** | Quake (reedición de 2021 o 1996), sus expansiones y mods | [vkQuake](https://github.com/Novum/vkQuake) | Vulkan | [Leer](engines/quake/README.md) (inglés) |
-| **oUnZe Quake II** | Quake II (reedición de 2023 o 1997), sus expansiones, Quake II 64, Call of the Machine | [Yamagi Quake II Remaster](https://github.com/yquake2/yquake2remaster) + el código de juego de id Software de 2023 | Vulkan u OpenGL ES 3 | [Leer](engines/quake2/README.md) (inglés) |
-| **oUnZe Hexen II** | Hexen II, Portal of Praevus | [Hammer of Thyrion](https://sourceforge.net/projects/uhexen2/) | Software | [Leer](engines/hexen2/README.md) (inglés) |
-| **oUnZe RTCW** | Return to Castle Wolfenstein (un jugador) | [iortcw](https://github.com/iortcw/iortcw) | OpenGL | [Leer](engines/rtcw/README.md) (inglés) |
+## Qué trae
 
-Los seis se han jugado en una Switch 2 real. Cada guía dice qué ha tenido menos pruebas.
+- **El motor completo de UZDoom** (línea de desarrollo 5.1), con el renderizador Vulkan sobre OunceVK,
+  el driver Vulkan abierto para Switch 2. Luces dinámicas, pisos 3D, ZScript, DECORATE, ACS y el resto
+  de lo que permite UZDoom para mods funcionan igual que en PC.
+- **Portátil y en dock.** 60 fps, 120 fps en la pantalla de la consola, o ahorro de batería a 40/30 fps.
+  En el televisor: la resolución nativa del TV (hasta 4K), 1440p o 1080p.
+- **Controles pensados para la consola**: Joy-Con, Pro Controller, apuntado con giroscopio (siempre,
+  nunca o mientras se sostiene ZL), vibración y teclados USB o Bluetooth.
+- **También las reediciones**: el launcher reconoce Heretic + Hexen (2025), Doom 64 CE y Strife: Veteran
+  Edition.
+- **Un launcher gráfico** que organiza la SD en juegos base, campañas y mods de gameplay, reconoce qué es
+  cada archivo (de qué juego es, cuántos niveles tiene, imagen de título, si es una conversión total),
+  recuerda cada combinación jugada con sus propias partidas guardadas, y ofrece favoritos y opciones de
+  arranque.
+- **En once idiomas**: el launcher, el menú Switch dentro del juego y la pantalla de error están en
+  español, inglés, francés, portugués de Brasil, alemán, italiano, ruso, japonés, chino simplificado,
+  coreano y neerlandés. El idioma sigue al de la consola; OPCIONES › Idioma permite elegir otro, y los
+  menús propios de UZDoom también lo siguen salvo que elijas un idioma dentro del juego.
+- **Sonido y música**: OpenAL Soft con un backend de audio nativo, MIDI con FluidSynth y el soundfont de
+  UZDoom, emulación OPL/OPN, y música y sonidos en Ogg, FLAC, MP3 y WAV.
+- **Estable en consola**: un fallo de CPU o un
+  congelamiento de más de tres minutos cierra UZDoom limpiamente en vez de colgar el sistema, y los
+  logs de las últimas sesiones quedan guardados para reportar errores.
+
+Cada versión se probó en una Switch 2 real durante el desarrollo. Jugado en la consola hasta ahora:
+
+| Juego base | Campaña | Mods de gameplay |
+| --- | --- | --- |
+| The Ultimate Doom | (ninguna) | Brutal Doom v22 test 6, IDKFA banda sonora v2, Precise Crosshair |
+| The Ultimate Doom | Sigil | Brutal Doom, Sigil "Shreds" banda sonora (Buckethead), Precise Crosshair |
+| The Ultimate Doom | Sigil II | Brutal Doom, Sigil II banda sonora (Thorr), Precise Crosshair |
+| Doom II | (ninguna) | Brutal Doom, Doom Metal Vol. 5, Precise Crosshair |
+| Doom II | No Rest for the Living | Brutal Doom, Doom Metal Vol. 5, Precise Crosshair |
+| Doom II | Eviternity | Precise Crosshair |
+| Doom II | Eviternity II | Precise Crosshair |
+| Doom II | Legacy of Rust | Precise Crosshair |
+
+## Requisitos
+
+- Una Nintendo Switch 2 que pueda correr homebrew `.nro` desde la SD. Este proyecto no explica cómo
+  llegar a eso.
+- Datos de juego (IWADs) que tengas, o Freedoom.
 
 ## Instalación
 
-1. Necesitas una Switch 2 que ya pueda correr homebrew `.nro` desde la SD. Este proyecto no explica cómo llegar a eso.
-2. Descarga el zip del port que quieras en [Releases](../../releases). Cada port tiene su propio release.
-3. Descomprímelo en la raíz de la SD. Cada uno queda en su carpeta: `sdmc:/switch/<port>/`.
-4. Copia los archivos de tu juego. **[Archivos de los juegos: qué copiar y qué versiones sirven](docs/GAME-FILES.es.md)** trae una tabla por port, con nombres y tamaños.
-5. Ábrelo desde el menú homebrew.
+1. Descarga el zip más reciente en [Releases](https://github.com/nealcobu-1989/oUnZeDoom/releases). Hay dos:
+   - `ounzedoom-<versión>.zip`: solo el port.
+   - `ounzedoom-<versión>-freedoom.zip`: lo mismo, más Freedoom Phase 1 y Phase 2, listo para jugar.
+2. Descomprímelo en la raíz de la SD. Queda `sdmc:/switch/uzdoom/uzdoom.nro` (y, en el segundo zip,
+   `sdmc:/switch/uzdoom/games/` con Freedoom).
+3. Pon tus IWADs en `sdmc:/switch/uzdoom/games/`, las campañas en `levels/` y los mods de gameplay en
+   `mods/`. El launcher crea estas carpetas la primera vez y ofrece mover los archivos que estén en la
+   carpeta equivocada.
+4. Abre **oUnZeDoom** desde el menú homebrew.
 
-### Qué ediciones sirven
+## Controles del launcher
 
-| Port | Ediciones |
+| Botón | Acción |
 | --- | --- |
-| UZDoom | Doom + Doom II (2024) y todas las anteriores, Final Doom, Heretic + Hexen (2025) y los originales, Strife, Chex Quest 3, Doom 64 CE, Freedoom |
-| Raze | Blood (recomendada: Refreshed Supply), Duke Nukem 3D 1.5, Shadow Warrior, Redneck Rampage y Rides Again, Exhumed / PowerSlave (DOS), NAM, WWII GI |
-| Quake | La reedición de 2021, hasta su actualización de 2026 (recomendada), y la versión de 1996 |
-| Quake II | La reedición de 2023 (recomendada) y la versión de 1997 (3.20) |
-| Hexen II | La versión 1.11 (GOG, Steam) o el CD 1.03, que se actualiza en la consola. Portal of Praevus, desde su CD |
-| RTCW | La versión de PC, de GOG o Steam, más un archivo gratuito de iortcw |
+| L / R | Cambiar entre las pestañas RECENT, PLAY y OPTIONS |
+| A / B | Elegir / volver |
+| + | Jugar de inmediato con la última configuración |
+| X | Guardar la combinación como favorita (con nombre) |
+| Y | Opciones de arranque: dificultad, mapa inicial, monstruos rápidos, argumentos extra (en la lista de mods: subir un mod) |
+| ZL | Mostrar solo los mods hechos para el juego elegido, o todos |
+| ZR | Cambiar los mods (RECENT) o abrir las opciones de arranque (PLAY) |
+| − | Cerrar UZDoom |
 
-## Qué comparten
+Dentro del juego, **Opciones › Switch 2** tiene el giroscopio, la sensibilidad, la distribución de
+botones, los fps y la resolución en TV.
 
-- **Un launcher** que encuentra tus juegos, expansiones y mods, en once idiomas, español incluido.
-- **Portátil y en dock**, con fps y resolución a elección.
-- **Joy-Con y Pro Controller**, con apuntado por giroscopio.
-- **Salidas cuidadas y registros.** Una falla o un congelamiento cierra el programa y deja un reporte en la SD, en vez de
-  colgar la consola.
+## Problemas conocidos
 
-## Cómo se construyeron
+- Si algo falla, `sdmc:/switch/uzdoom/uzdoom.log`, `logs/` y `logs/crash.txt` dicen qué ocurrió:
+  adjúntalos en un issue.
+- No soporta videos VP8/VP9 (ningún juego de Doom los necesita).
 
-Ninguno de estos motores sabía qué era una Switch 2. Cada port es un conjunto de parches y una capa de plataforma nueva,
-aplicados sobre una versión exacta del motor original. El repositorio nunca lleva una copia de los motores: los scripts
-los descargan, así siempre queda claro qué es de ellos y qué es nuestro.
+## Archivos de los juegos
 
-| Port | Lo interesante |
-| --- | --- |
-| **UZDoom** | Una capa de plataforma nueva (ventana, controles, sonido, archivos, launcher), sin SDL. Vulkan va enlazado dentro del programa, porque el homebrew no puede cargar drivers al vuelo. Lo más largo de resolver fue la caída al salir, corregida en la 1.0. |
-| **Raze** | La capa de UZDoom llevada a su motor hermano. El launcher reconoce cada juego por tamaño y checksum, como hace Raze en PC. Las cinemáticas de Blood corren con FFmpeg. |
-| **Quake** | vkQuake dibujando directo en la ventana de la consola, con sus hilos repartidos uno por núcleo y los shaders compilados de antemano. |
-| **Quake II** | El más grande: sigue abajo. |
-| **Hexen II** | El renderizador por software: la CPU dibuja cada píxel y la pantalla escala la imagen. Puede actualizar una copia original en CD a la versión 1.11 en la propia consola. |
-| **RTCW** | El renderizador OpenGL original, traducido a Vulkan por Zink, de Mesa. Las tres librerías que el PC carga como DLL van dentro del programa, aisladas entre sí. |
+[Archivos de los juegos](docs/GAME-FILES.es.md) dice qué copiar, a dónde y qué ediciones están verificadas.
 
-### Quake II: Yamagi, llevado hasta la reedición completa
+## Compilar
 
-No había un motor abierto que jugara la reedición de 2023 con todo lo que trae. Partimos de **Yamagi Quake II Remaster**,
-que ya abría sus mapas y modelos, y le agregamos lo que faltaba:
+El port es un conjunto de parches y archivos de plataforma que se aplican sobre un commit fijo de
+UZDoom, más scripts de compilación para devkitPro. Los pasos completos están en
+[BUILDING.md](BUILDING.md) (en inglés):
 
-- **Las cinemáticas y los subtítulos** de la reedición, las barras de vida de los jefes, los cambios de nivel sin corte y
-  los ataques completos del Guardian.
-- **Las ruedas de armas y objetos**, con su cámara lenta, dibujadas con las imágenes de tu propia copia.
-- **El código de juego de id Software de 2023**, como opción. id lo publicó en C++ y escrito para otro motor, así que
-  hicimos un adaptador para que el motor de Yamagi lo corra. Con él llegan **la brújula**, los monstruos que rodean
-  obstáculos con los archivos de navegación oficiales y el movimiento propio de la reedición.
-- **Bots.** id publicó el juego, pero no el cerebro de sus bots, así que escribimos uno. Juegan a muerte, por equipos y
-  captura la bandera. Un mapa sin archivo de navegación recibe uno hecho al momento.
-- **Dos renderizadores en un solo programa**: Vulkan y OpenGL ES 3, a elección en el launcher.
+```sh
+./scripts/setup-devkitpro.sh   # una vez: devkitA64, libounce, OunceVK, portlibs, herramientas
+./scripts/build-all.sh         # fuentes, herramientas, OpenAL, UZDoom -> out/switch/uzdoom/uzdoom.nro
+```
 
-La historia completa está en [su guía](engines/quake2/README.md) (en inglés).
+## Créditos y agradecimientos
 
-## Agradecimientos
+**UZDoom** es obra del equipo de UZDoom y sus colaboradores, sobre la base de **ZDoom** de Marisa Heit,
+**GZDoom** de Christoph Oelckers y sus mantenedores, y el **Doom** original de id Software. Este port
+existe gracias a décadas de trabajo abierto de todos ellos: gracias. El logo de UZDoom lo diseñó Carlos
+"Cardboard Marty" Sanchez.
 
-Estos ports son una capa delgada sobre décadas de trabajo ajeno, regalado. Gracias a:
+El port se apoya en **devkitPro**, los autores de **libnx** (switchbrew), **libounce** y **OunceVK** de
+ouncebrew (OunceVK está construido sobre NVK de Mesa), **OpenAL Soft**, **FreeType**, **HarfBuzz**,
+**stb** de Sean Barrett y **dr_libs** de David Reid. Freedoom es del proyecto Freedoom. La lista
+completa, con licencias, está en [CREDITS.md](CREDITS.md) y [THIRD_PARTY.md](THIRD_PARTY.md).
 
-- **id Software**, **Raven Software**, **3D Realms**, **Monolith**, **Gray Matter**, **Nerve**, **Xatrix**, **Rogue**,
-  **Nightdive Studios** y **MachineGames** por los juegos, y a quienes liberaron su código. A **Ken Silverman** por el
-  motor Build.
-- **UZDoom, GZDoom y ZDoom**: el equipo de UZDoom, Christoph Oelckers, Marisa Heit y todos sus colaboradores. **Raze**:
-  Christoph Oelckers y colaboradores, sobre el trabajo de los proyectos **EDuke32**, **NBlood** y **BuildGDX**.
-- **vkQuake** (Axel Gneiting), **QuakeSpasm** (Ozkan Sezer, Eric Wasylishen y otros) y **FitzQuake** (John Fitzgibbons).
-- **El equipo de Yamagi Quake II**, y muy especialmente a quienes hacen Yamagi Quake II Remaster. **Krzysztof Kondrak** por
-  el renderizador Vulkan de vkQuake2. **Andrey Nazarov** por Q2PRO y por llevar a C el código de la reedición. **Paril** y
-  **Frank Richter (res2k)** por las ruedas y por documentar los archivos de navegación.
-- **Hammer of Thyrion** (Ozkan Sezer, Steven Atkinson y otros) y **hazevauks** por HeXen2NX.
-- **iortcw** e **ioquake3**.
-- **fgsfds**, cuyos ports de Quake y Quake II para la primera Switch mostraron el camino.
-- **Renan (Æon)** y **DidierSardine**, por RDoom NX y UZDoom NX2, y por lo que aprendieron en consolas reales.
-- **ouncebrew**, por libounce y OunceVK: sin ellos no habría nada aquí. **switchbrew** y **devkitPro** por libnx y las
-  herramientas, y a los desarrolladores de **Mesa** y **NVK**.
-- Los autores de SDL, OpenAL Soft, FluidSynth, FFmpeg, FreeType, HarfBuzz, stb, dr_libs, {fmt} y JsonCpp, y de las fuentes
-  Cinzel, New Rocker, Noto Sans y M PLUS 1 Code.
+### A Didier
 
-Los nombres, enlaces y licencias de cada port están en [CREDITS.md](CREDITS.md) y en la carpeta de cada motor.
+Un agradecimiento especial a **DidierSardine**, autor de **[UZDoom NX2](https://github.com/DidierSardine/UZDoom-NX2)**, otro
+port de UZDoom para la misma consola. Nos conocimos por Reddit, y nos dejó estudiar su código y usarlo.
+De ahí, y de **RDoom NX** de **Renan (Æon)**, en el que se apoya, salieron buena parte de las mejoras de rendimiento y
+estabilidad de la 1.0: cómo se le entrega el trabajo a la GPU, el estabilizador de fps, el límite de luces dinámicas, las
+esperas acotadas y el orden de cierre de Vulkan al salir.
 
 ### Hecho con Claude
 
-Los ports se desarrollaron con **Claude**, el modelo de IA de Anthropic. Claude escribió la mayor parte del código, los
-parches, los scripts y la documentación. El mantenedor del proyecto dirigió el trabajo, decidió qué debía ser cada port y
-probó las versiones en una Switch 2 real.
+Este port se desarrolló con **Claude**, el modelo de IA de Anthropic, a través de sus herramientas de
+programación. Claude escribió la mayor parte del código, los parches, los scripts de compilación y la
+documentación; el mantenedor del proyecto dirigió el trabajo, decidió qué debía ser el port y probó
+cada compilación en una Switch 2 real.
 
-## Compilar y licencias
+## Los otros ports
 
-Los pasos están en [BUILDING.md](BUILDING.md) (en inglés). Cada port conserva la licencia de su motor: la tabla está en
-[el README en inglés](README.md#licences). Raze incluye código bajo la licencia BUILD de Ken Silverman, que permite
-distribuirlo gratis, pero **no venderlo**.
+- [oUnZe-Raze](https://github.com/nealcobu-1989/oUnZe-Raze): Blood, Duke Nukem 3D, Shadow Warrior y más
+- [oUnZe-Quake](https://github.com/nealcobu-1989/oUnZe-Quake): Quake
+- [oUnZe-Quake2](https://github.com/nealcobu-1989/oUnZe-Quake2): Quake II
+- [oUnZe-Hexen2](https://github.com/nealcobu-1989/oUnZe-Hexen2): Hexen II
+- [oUnZe-RTCW](https://github.com/nealcobu-1989/oUnZe-RTCW): Return to Castle Wolfenstein
+- [libounze](https://github.com/nealcobu-1989/libounze): la librería que comparten, para quien quiera traer otro motor
 
-Todos los nombres y marcas son de sus dueños y se mencionan solo para decir qué corre este software, y en qué.
+## Licencia
+
+El código propio del port tiene licencia **GNU General Public License v3.0 o posterior**, igual que
+UZDoom ([LICENSE](LICENSE)). El backend de OpenAL Soft en `port/openal/` es LGPL-2.0 o posterior, como
+OpenAL Soft. El ícono y el arte del launcher derivan del logo de UZDoom y tienen licencia
+**CC BY-SA 4.0**. Las fuentes del launcher usan la SIL Open Font License 1.1. Los componentes de
+terceros conservan sus licencias, reunidas en [`licenses/`](licenses) y descritas en
+[THIRD_PARTY.md](THIRD_PARTY.md).
+
+Nintendo Switch es una marca de Nintendo. Doom es una marca de id Software. Se mencionan solo para
+decir en qué corre este software y qué corre.

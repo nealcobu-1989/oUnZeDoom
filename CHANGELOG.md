@@ -1,7 +1,5 @@
 # Changelog
 
-Changes in oUnZeDoom (the UZDoom port). The other ports have their own release notes.
-
 ## 1.0.0 (December 2026)
 
 - **Quitting a game returns to the launcher.** The program used to close: its built-in files (romfs) were unmounted while

@@ -1,3 +1,0 @@
-Put the game's files here (from the Main folder of Return to Castle Wolfenstein on your PC, Steam or GOG):
-  pak0.pk3, sp_pak1.pk3, sp_pak2.pk3, sp_pak3.pk3
-and sp_pak4.pk3 from iortcw's patch-data-141.zip. See ../README.txt.

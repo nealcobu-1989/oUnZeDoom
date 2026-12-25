@@ -1,9 +1,5 @@
 # Credits
 
-This page covers UZDoom and what the ports share. Each of the others has its own list:
-[Raze](engines/raze/README.md#thanks), [Quake](engines/quake/CREDITS.txt), [Quake II](engines/quake2/CREDITS.txt),
-[Hexen II](engines/hexen2/CREDITS.md) and [RTCW](engines/rtcw/CREDITS.txt).
-
 ## UZDoom and its history
 
 This port is UZDoom. All of the engine, and nearly everything a player sees, is the work of:
@@ -28,9 +24,9 @@ Thank you for keeping Doom alive and open for more than thirty years.
 - **switchbrew** and the **libnx** authors.
 - **ouncebrew**: **libounce** (libnx for Switch 2) and **OunceVK** (NVK for Switch 2).
 - The **Mesa** and **NVK** developers, whose Vulkan driver OunceVK is built on.
-- **RDoom NX** by **Renan (Æon)** and **UZDoom NX2** by **DidierSardine** (both GPLv3): fixes learned on
-  hardware and ported here, among them the Vulkan teardown order at quit (RDoom NX patch 0062), the
-  performance and stability changes, and the original Switch's Vulkan workarounds.
+- **DidierSardine**, author of [UZDoom NX2](https://github.com/DidierSardine/UZDoom-NX2) (GPLv3), who shared his port with us and allowed its
+  use, and **Renan (Æon)**, author of **RDoom NX** (GPLv3), which it builds on. From them come the performance and stability
+  changes of 1.0, the Vulkan teardown order at quit (RDoom NX patch 0062), and the original Switch's Vulkan workarounds.
 
 ## Libraries and assets
 

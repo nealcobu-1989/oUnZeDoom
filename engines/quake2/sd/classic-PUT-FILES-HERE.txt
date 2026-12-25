@@ -1,4 +1,0 @@
-Put the original edition (1997) here, from Steam/GOG "Quake 2":
-  baseq2/pak0.pak, pak1.pak, pak2.pak (plus players/, video/, music/ if you have them)
-  xatrix/pak0.pak (The Reckoning), rogue/pak0.pak (Ground Zero)
-Mods for the original edition go in folders next to baseq2. See ../README-SD.txt.

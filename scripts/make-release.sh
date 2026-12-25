@@ -16,7 +16,7 @@ pack_base() {   # $1 = staging root
   mkdir -p "$D/licenses"
   cp "$NRO" "$D/"
   cp "$REPO/docs/SD-GUIDE.txt" "$REPO/docs/MODS.md" "$D/"
-  cp "$REPO/docs/UZDOOM.md" "$D/README.md"; cp "$REPO/CREDITS.md" "$REPO/THIRD_PARTY.md" "$D/"
+  cp "$REPO/README.md" "$REPO/docs/GAME-FILES.md" "$REPO/docs/GAME-FILES.es.md" "$REPO/CREDITS.md" "$REPO/THIRD_PARTY.md" "$D/"
   cp "$REPO/LICENSE" "$D/LICENSE.txt"
   cp -r "$REPO/licenses/." "$D/licenses/"
   cp "$REPO"/port/launcher/OFL-*.txt "$D/licenses/"
