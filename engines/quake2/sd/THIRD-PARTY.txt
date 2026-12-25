@@ -1,4 +1,4 @@
-Libraries linked into ounze-quake2.nro and ounze-quake2-gl.nro (FFmpeg in both), besides the engine and game code (see CREDITS.txt):
+Libraries linked into quake2.nro, besides the engine and game code (see CREDITS.txt):
 
 Switch 2: libounce (ISC; based on libnx, ISC) and OunceVK (Mesa: NVK, Zink, EGL; MIT, see OunceVK-Mesa-license.rst).
 Switch:   libnx (ISC) and devkitPro's Mesa for Switch (MIT).

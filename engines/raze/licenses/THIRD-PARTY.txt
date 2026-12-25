@@ -1,0 +1,11 @@
+Libraries linked into raze.nro, besides Raze itself and what it bundles (see its source, https://github.com/ZDoom/Raze):
+
+libounce (ISC; based on libnx, ISC) and OunceVK (Mesa's NVK; MIT and other permissive licences).
+OpenAL Soft 1.24.3 - LGPL-2.0-or-later, with this port's audio backend. FluidSynth - LGPL-2.1-or-later.
+FFmpeg 7.1 (libavformat, libavcodec, libavutil, libswresample, libswscale) - LGPL-2.1-or-later, https://ffmpeg.org
+dav1d - BSD-2-Clause, https://code.videolan.org/videolan/dav1d
+FreeType - FreeType licence; HarfBuzz - MIT; zlib; libpng; bzip2. stb and dr_libs - public domain / MIT.
+The sources and build scripts are in https://github.com/nealcobu-1989/oUnZeDoom (engines/raze), so the program can be
+rebuilt with modified versions of these libraries.
+Launcher fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code - SIL Open Font License 1.1. Launcher art: CC BY-SA 4.0,
+derived from the UZDoom logo.
