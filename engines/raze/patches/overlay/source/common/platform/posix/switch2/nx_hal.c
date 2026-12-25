@@ -212,7 +212,9 @@ __attribute__((constructor(101))) static void exit_trace_register(void)
 // libounce (and libnx) call userAppExit first in __appExit, before the graphics driver's exit hook and the window.
 void userAppExit(void)
 {
-	nxhal_trace("Exit: libounce's exit started (userAppExit)");
+	nxhal_trace("Exit: libounce's exit started (userAppExit); newlib has closed the files left open");
+	Result rc = romfsExit();
+	nxhal_trace("Exit: romfs unmounted (rc 0x%x)", rc);
 }
 
 // Link-time wrappers (-Wl,--wrap, apply.py "exittrace-wrap") around three steps of libounce's __appExit, so the trace
@@ -404,9 +406,10 @@ void nxhal_log_setup(int level)
 	}
 }
 
+// romfs stays mounted until userAppExit (above): the engine's archives in romfs:/ (raze.pk3, the soundfont) can still be
+// open here, and newlib closes the files left open only after the last atexit handler. Same fix as in oUnZeDoom.
 void nxhal_exit(void)
 {
-	romfsExit();
 	fflush(stdout);
 	fflush(stderr);
 }

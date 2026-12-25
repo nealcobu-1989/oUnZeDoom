@@ -328,6 +328,16 @@ rep('source/common/utility/cmdlib.cpp',
     "    if (IsSeperator(name[0])) return true;\n#ifdef __SWITCH__ // NX2PORT devpath-abs: \"sdmc:/...\"\n    {\n        const char *c = strchr(name, ':'), *s = strchr(name, '/');\n        if (c && c[1] == '/' && (!s || c < s)) return true;\n    }\n#endif\n",
     'NX2PORT devpath-abs')
 
+# $PROGDIR is "romfs:/", so the fallback path came out as "romfs://soundfonts/raze.sf2". libounce's romfs refuses an empty
+# path component: the soundfont was never found and MIDI music played through the OPL emulator.
+rep('source/common/audio/music/i_soundfont.cpp',
+    '		ProcessOneFile(NicePath("$PROGDIR/soundfonts/" GAMENAMELOWERCASE ".sf2").GetChars());\n',
+    '#ifdef __SWITCH__ // NX2PORT romfs-soundfont\n'
+    '		ProcessOneFile("romfs:/soundfonts/" GAMENAMELOWERCASE ".sf2");\n'
+    '#else\n'
+    '		ProcessOneFile(NicePath("$PROGDIR/soundfonts/" GAMENAMELOWERCASE ".sf2").GetChars());\n'
+    '#endif\n', 'NX2PORT romfs-soundfont')
+
 # ---------------------------------------------------------------- 6. Raze: where the games are, logs, start-up
 # Search paths. On PC they come from raze.ini ([GameSearch.Directories]). On the console the launcher passes the folder
 # of the chosen game (-nxgamedir); Raze scans it and every folder below it (Fresh Supply keeps Cryptic Passage in
