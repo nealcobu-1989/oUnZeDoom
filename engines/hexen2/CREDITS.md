@@ -1,6 +1,6 @@
-# ounze-hexen2: credits and licences
+# oUnZe Hexen II: credits and licences
 
-ounze-hexen2 is Hexen II on Switch 2 and Switch, part of oUnZeDoom (github.com/nealcobu-1989/oUnZeDoom).
+oUnZe Hexen II is Hexen II on Switch 2 and Switch, part of oUnZeDoom (github.com/nealcobu-1989/oUnZeDoom).
 
 | Part | Authors | Licence | Where |
 |---|---|---|---|

@@ -1,5 +1,5 @@
 // Copyright 2026 oUnZe contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 // q2_main.cpp - the program: launcher, then Q2PRO, then the exit path (modelled on oUnZeDoom's i_main.cpp).
 #include <switch.h>
 #include <locale.h>

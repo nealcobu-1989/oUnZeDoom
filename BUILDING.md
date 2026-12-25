@@ -1,4 +1,24 @@
-# Building UZDoom for Switch 2
+# Building the ports
+
+First install the tools (steps 1 to 3 below, the same for every port). Then:
+
+| Port | Command, from the root of the repository | Result |
+| --- | --- | --- |
+| UZDoom | `./scripts/build-all.sh` | `out/switch/uzdoom/` |
+| Raze | `engines/raze/scripts/build.sh` | `work/raze/sd/switch/raze/` |
+| libounze (Quake needs it) | `engines/libounze/jobs/build.sh nosdl no1` | `work/libounze/out/switch2/` |
+| Quake | `engines/quake/scripts/build.sh switch2` | `work/quake/sd/switch/quake/` |
+| Quake II | `engines/quake2/build.sh switch2` | `work/quake2/sd/switch/quake2/` |
+| Hexen II | `engines/hexen2/scripts/build.sh` | `engines/hexen2/out/sd/switch/hexen2/` |
+| RTCW | `engines/rtcw/build.sh switch2` | `work/rtcw/sd/switch/rtcw/` |
+
+Each script downloads its engine at a fixed commit, applies the patches and packages the `.nro`. The releases were built on
+Windows, in devkitPro's MSYS2 shell. Linux and macOS have not been tried for all of them. Copies of the sources and build
+trees stay in `work/`; the variables at the top of each script move them elsewhere.
+
+The rest of this page is about UZDoom.
+
+# UZDoom for Switch 2
 
 The port does not carry a copy of UZDoom. The scripts download one pinned UZDoom commit, apply the
 port's patches and new files to it, build OpenAL Soft and UZDoom with devkitPro, and package an `.nro`.

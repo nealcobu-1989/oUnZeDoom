@@ -1,7 +1,7 @@
 oUnZe Quake (vkQuake for Switch 2) - SD card guide
 ===================================================
 
-Working name: ounze-quake. Engine: vkQuake (GPL-2.0-or-later), Vulkan through OunceVK.
+Engine: vkQuake (GPL-2.0-or-later), Vulkan through OunceVK.
 This program does not include any game data: you need your own copy of Quake (Steam or GOG, 2021 re-release).
 
 1. The program
@@ -28,7 +28,7 @@ A) Recommended: the 2021 re-release, copied as it is.
     sdmc:/switch/quake/mg1/pak0.pak         (Dimension of the Machine)
     sdmc:/switch/quake/mg3/pak0.pak         (Dawn of the Machine, from the 2026 update)
 
-   You do not need the .exe and .dll files, or ctf/ (Capture the Flag is online only). Music (the "music" folders) is used if present.
+   You do not need the .exe and .dll files, or ctf/ (Capture the Flag, an online mode). Music (the "music" folders) is used if present.
    Add-ons that the re-release downloaded (Quake 64 and others) live in your Windows user folder:
    "Saved Games\Nightdive Studios\Quake\" (for example the "q64" folder). Copy those folders next to id1 too:
     sdmc:/switch/quake/q64/...
@@ -73,5 +73,6 @@ Quitting the game from its menu returns to the launcher.
     exit-release-layer.txt   releases the display layer after Vulkan closes
     exit-keep-vulkan.txt     quitting leaves the Vulkan device to the driver's own exit (no teardown)
 
-What is not in this version: network play (single player only, by choice), downloading add-ons from the internet
-(copy them from the PC), ray-traced shadows (turned off).
+Network play: the game's own Multiplayer menu works over the local network or the internet (IPv4) when the console is
+connected. It is new and has had little testing.
+What is not in this version: downloading add-ons from the internet (copy them from the PC), ray-traced shadows.

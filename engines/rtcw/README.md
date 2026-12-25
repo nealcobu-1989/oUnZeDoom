@@ -1,7 +1,40 @@
-# ounze-rtcw: iortcw single player for Switch 2 (and Switch)
+# oUnZe RTCW
 
-Working name `ounze-rtcw`. Engine: [iortcw](https://github.com/iortcw/iortcw) at the commit in `UPSTREAM.txt`, single
-player (`SP/`), original OpenGL renderer (`renderer/`, "GL1"). GPLv3.
+**Return to Castle Wolfenstein (single player) on the Nintendo Switch 2**, with [iortcw](https://github.com/iortcw/iortcw).
+
+[All the ports](../../README.md) · [Downloads](https://github.com/nealcobu-1989/oUnZeDoom/releases) · [Credits](CREDITS.txt)
+
+> Unofficial, and without game data: you need your own copy. Please report problems with this port here.
+
+## Installing
+
+1. Unzip the release at the root of the SD card.
+2. Copy `pak0.pk3`, `sp_pak1.pk3`, `sp_pak2.pk3` and `sp_pak3.pk3` from the game's `Main` folder into `sdmc:/switch/rtcw/main/`, and add iortcw's `sp_pak4.pk3`.
+3. Open it from the homebrew menu.
+
+[Game files](../../docs/GAME-FILES.md#ounze-rtcw) lists what to copy, with sizes, and which editions work ([en español](../../docs/GAME-FILES.es.md#ounze-rtcw)).
+
+## What it does
+
+- Plays the whole campaign, with saves, cutscenes and the mission notes, all with the controller. The on-screen keyboard
+  opens only when you edit a text field.
+- Data-only single-player mods.
+- A launcher in eleven languages, gyro aiming, and a choice of frame rate and resolution.
+- Logs and a crash report on the SD card, to attach to a bug report.
+
+Not included: multiplayer, and mods with their own program code. The first time each effect appears its shader is compiled,
+with a short stutter; the next runs are smoother.
+
+## Thanks
+
+To the **iortcw** team and to **ioquake3**, on whose work it stands; to **Gray Matter Interactive, Nerve Software and id
+Software** for the game and for releasing its source; and to the **Mesa** developers, whose Zink makes an OpenGL game of
+2001 run on this console. Details in [CREDITS.txt](CREDITS.txt).
+
+## How it was built
+
+The engine is iortcw at the commit in `UPSTREAM.txt`, single player (`SP/`), with its original OpenGL renderer.
+
 
 ## Renderer decision
 iortcw has only OpenGL renderers. On Switch 2, OunceVK ships Mesa's OpenGL frontend on Zink (OpenGL over NVK's

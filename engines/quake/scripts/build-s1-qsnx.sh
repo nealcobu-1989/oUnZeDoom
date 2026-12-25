@@ -10,8 +10,9 @@ set -o pipefail
 E=$(cd "$(dirname "$0")/.." && pwd)
 source "$E/pin.sh"
 DEVKITPRO=${DEVKITPRO:-/opt/devkitpro}
-W=${WORK:-/e/UZDoom/ounze/quake/work}
-OUT_ROOT=${OUT_ROOT:-/e/UZDoom/ounze/quake}
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+W=${WORK:-$REPO_ROOT/work/quake/work}
+OUT_ROOT=${OUT_ROOT:-$REPO_ROOT/work/quake}
 OUT=$OUT_ROOT/sd1/switch/quake
 B=$W/build-s1q
 source "$DEVKITPRO/switchvars.sh"

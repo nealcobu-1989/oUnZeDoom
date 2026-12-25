@@ -1,5 +1,5 @@
 // Copyright 2026 UZDoom for Switch 2 contributors (copied from oUnZeDoom for the Quake II port, see CREDITS)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 // nx_threads.c - keeps a list of every thread the port starts, so the exit can tell which ones are still running.
 //
 // An NRO runs inside the homebrew loader's process. A thread still running when the program returns to the loader keeps

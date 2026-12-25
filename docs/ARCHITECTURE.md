@@ -40,8 +40,7 @@ from this repository is reproducible.
    brightmaps, the soundfont, the FM banks) is read from `romfs:/`.
 4. When the player quits from the game's menu, the NRO asks the homebrew loader to start it again
    (`envSetNextLoad`), which brings back a fresh launcher. UZDoom's engine is not designed to restart
-   inside one process, so starting over is the reliable way back. (In 0.9 this step does not work yet:
-   the program closes instead. See the next section.)
+   inside one process, so starting over is the reliable way back.
 
 ### The launcher
 

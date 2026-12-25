@@ -1,5 +1,5 @@
 // Copyright 2026 UZDoom for Switch 2 contributors (copied from oUnZeDoom for the Quake II port, see CREDITS)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 // nx_hal.h - oUnZe Quake II (copied from oUnZeDoom's nx_hal.h): a thin layer over libounce (libnx).
 // Engine files include this instead of <switch.h>, so that libnx names
 // (Event, Mutex, Thread...) don't clash with engine names.

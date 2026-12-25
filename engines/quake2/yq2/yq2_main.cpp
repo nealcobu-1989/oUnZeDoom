@@ -1,5 +1,5 @@
 // Copyright 2026 oUnZe contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 // yq2_main.cpp - the Yamagi build: launcher, then Yamagi Quake II Remaster, then the exit path (as q2_main.cpp for the
 // OpenGL build).
 #include <switch.h>

@@ -9,7 +9,7 @@ Nothing in the UZDoom port was changed: its files keep `GPL-3.0-or-later`. libou
 ## Method
 
 1. **Git history.** The repository's history starts at `2694ee1` ("oUnZeDoom 0.9.0"), a single import, so the
-   pre-0.9.0 history is not available here. Every commit is by `nealcobu-1989` (Alejandro) with Claude as co-author;
+   pre-0.9.0 history is not available here. Every commit is by `nealcobu-1989` (the maintainer) with Claude as co-author;
    no outside contributor has a commit. Three later commits name outside sources in their messages and were read
    line by line: `068c73d` (performance and stability fixes from UZDoom NX2 / RDoom NX), `d973be7` (Switch 1
    Vulkan, TPIDR_EL0 bridge from RDoom NX patch 0014) and `c5f38c2` (Switch 1 window reset, "found by RDoom NX /
@@ -20,7 +20,7 @@ Nothing in the UZDoom port was changed: its files keep `GPL-3.0-or-later`. libou
    read by hand: most are API calls any code must write the same way (`padConfigureInput(1, ...)`,
    `swkbdConfigMakePresetDefault(&kbd)`, UZDoom's own function signatures).
 3. **OpenAL Soft.** `nxaudio.cpp` was compared with OpenAL Soft 1.24.3's backends on the PC
-   (`E:\UZDoom\openal-soft\alc\backends`).
+   (`alc/backends`).
 
 | File | Code lines | Same lines in UZDoom | Same lines in NX2/RDoom |
 |---|---|---|---|
@@ -74,7 +74,7 @@ written from OunceVK's documented API (`vkCreateViSurfaceNN` on `nwindowGetDefau
 Also from NX2/RDoom but outside the two folders audited: the Vulkan teardown order (RDoom 0062) and the performance
 patches in `apply.py`, the Switch 1 NVK workarounds. They are UZDoom patches and stay there.
 
-### C. Written by us (Alejandro and Claude): can be relicensed
+### C. Written by us (the maintainer and Claude): can be relicensed
 
 | File | Notes | In libounze as |
 |---|---|---|
@@ -99,7 +99,7 @@ unchanged copy in `openal/` under that licence.
 
 ## Decision: the zlib licence
 
-**Decided by Alejandro on 2026-12-14: zlib** ("whatever lets us develop most freely"). libounze's own code is
+**Decided by the maintainer on 2026-12-14: zlib** ("whatever lets us develop most freely"). libounze's own code is
 released under the zlib licence (`LICENSE`). The reasons it was recommended:
 
 1. **It links with every engine on the list.** zlib-licensed code can be combined with GPL-2.0-only (vkQuake,
@@ -116,16 +116,16 @@ released under the zlib licence (`LICENSE`). The reasons it was recommended:
    anyone porting to Switch 2, use ours in return.
 
 The cost is that the library carries no copyleft. The engines keep theirs, so an engine built with libounze stays GPL
-as a whole. If Alejandro prefers copyleft for the library itself, **GPL-2.0-or-later** is the alternative. It still
+as a whole. If the maintainer prefers copyleft for the library itself, **GPL-2.0-or-later** is the alternative. It still
 links with all the GPL engines, but point 2 above then matters for Half-Life.
 
-Who can relicense: every commit is by Alejandro (with Claude). The current headers say "UZDoom for Switch 2
+Who can relicense: every commit is by the maintainer (with Claude). The current headers say "UZDoom for Switch 2
 contributors". libounze's headers say "oUnZe contributors" and SPDX `Zlib`.
 
 ## Decisions
 
-1. **Licence: zlib** (Alejandro, 2026-12-14). Final in `LICENSE` and every header.
-2. **The two RDoom NX / UZDoom NX2 pieces** (Alejandro, 2026-12-14): he has asked Renan (RDoom NX) and Didier
+1. **Licence: zlib** (the maintainer, 2026-12-14). Final in `LICENSE` and every header.
+2. **The two RDoom NX / UZDoom NX2 pieces** (the maintainer, 2026-12-14): he has asked Renan (RDoom NX) and Didier
    (UZDoom NX2) to allow them under zlib. Until they confirm in writing, they live in a separate, optional
    **GPL-3.0-or-later add-on, `libounze_s1gpl.a`** (`s1gpl/ounze_s1compat.c`), credited to them, built for Switch 1
    only and linked only by GPL-3 programs (README.md lists which engines may). The zlib core keeps only the hooks.

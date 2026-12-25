@@ -1,5 +1,5 @@
 // Copyright 2026 UZDoom for Switch 2 contributors (copied from oUnZeDoom for the Quake II port, see CREDITS)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 // nx_ui.cpp - software 2D renderer for the Switch 2 launcher.
 #include <switch.h>
 #include <ft2build.h>

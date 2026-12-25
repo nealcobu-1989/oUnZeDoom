@@ -1,7 +1,7 @@
-ounze-rtcw - Return to Castle Wolfenstein (single player) for Nintendo Switch 2 and Switch
+oUnZe RTCW - Return to Castle Wolfenstein (single player) for Nintendo Switch 2 and Switch
 =======================================================================================
 Engine: iortcw (GPLv3), single-player game, with its original OpenGL renderer. Switch 2: OpenGL through OunceVK's
-Zink (Mesa's OpenGL on the console's Vulkan driver). Switch: devkitPro's Mesa. Working name, not final.
+Zink (Mesa's OpenGL on the console's Vulkan driver). Switch: devkitPro's Mesa.
 
 No game data comes with this program. You need your own copy of the game (Steam or GOG).
 
@@ -77,9 +77,8 @@ Test switches (empty files in sdmc:/switch/rtcw/):
 Quit from the game's main menu (Exit). The program returns to the homebrew menu. If any thread is still running at
 that point the program ends the whole process instead (safer), and says so in logs/exit-trace.txt.
 
-7. Known limits of this first build
------------------------------------
-- Untested on the console when this was written: the first run is the test.
+7. Known limits
+---------------
 - Single player only. No network, no multiplayer.
 - OpenGL runs through Zink on Switch 2: the first time each effect is drawn its shader is compiled (short stutters);
   the shader cache in sdmc:/switch/rtcw/cache/ makes the next runs smoother.

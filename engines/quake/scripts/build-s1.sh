@@ -8,8 +8,9 @@ E=$(cd "$(dirname "$0")/.." && pwd)
 REPO=$(cd "$E/../.." && pwd)
 source "$E/pin.sh"
 DEVKITPRO=${DEVKITPRO:-/opt/devkitpro}
-W=${WORK:-/e/UZDoom/ounze/quake/work}
-OUT_ROOT=${OUT_ROOT:-/e/UZDoom/ounze/quake}
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+W=${WORK:-$REPO_ROOT/work/quake/work}
+OUT_ROOT=${OUT_ROOT:-$REPO_ROOT/work/quake}
 OUT=$OUT_ROOT/sd1/switch/quake
 B=$W/build-s1
 source "$DEVKITPRO/switchvars.sh"
@@ -49,7 +50,7 @@ python3 "$E/s1/apply_qs.py" "$W/src/quakespasm" > "$L/s1-apply.log" 2>&1
 tail -1 "$L/s1-apply.log" | grep -q ALL_OK || { cat "$L/s1-apply.log"; fail "patches"; }
 
 step "libounze"
-OUNZE_SRC=${OUNZE_SRC:-/e/UZDoom/ounze/libounze/out/switch1}
+OUNZE_SRC=${OUNZE_SRC:-$REPO_ROOT/work/libounze/out/switch1}
 [ -f "$OUNZE_SRC/lib/libounze.a" ] || fail "libounze is not built at $OUNZE_SRC"
 rm -rf "$B/libounze" && cp -r "$OUNZE_SRC" "$B/libounze" || fail "libounze copy"
 ls -la "$B/libounze/lib/libounze.a"

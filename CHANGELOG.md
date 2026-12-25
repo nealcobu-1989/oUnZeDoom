@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.9.0 (beta, unreleased)
+Changes in oUnZeDoom (the UZDoom port). The other ports have their own release notes.
+
+## 1.0.0 (December 2026)
+
+- **Quitting a game returns to the launcher.** The program used to close: its built-in files (romfs) were unmounted while
+  the engine still had some open. They now stay available until the last step of the exit.
+- The launcher recognises Heretic + Hexen (2025), Doom 64 CE (with its installer's `DOOM64.IWAD` and add-ons) and
+  Strife: Veteran Edition.
+- Performance and stability changes from UZDoom NX2 (DidierSardine) and RDoom NX (Renan, Æon): smaller Vulkan
+  submissions, the 3D scene sent before post-processing, no busy wait between tics. See `docs/ARCHITECTURE.md`.
+- Launcher, in-game Switch menu and error screen in eleven languages.
+- Exit trace (`logs/exit-trace.txt`) and quit test switches, and the Vulkan teardown order from RDoom NX.
+- The source also builds for the original Switch. That build is not in the releases: it has not been tested on a console.
+
+## 0.9.0 (beta, 9 December 2026)
 
 First public release, as oUnZeDoom.
 
@@ -12,15 +26,4 @@ First public release, as oUnZeDoom.
 - OpenAL Soft with a native audout backend; FluidSynth MIDI with UZDoom's soundfont; built-in Ogg,
   FLAC, MP3 and WAV decoding.
 - Crash and freeze handling, session logs.
-- Eleven languages for the launcher, the in-game Switch menu and the error screen (English, Spanish,
-  French, Portuguese (Brazil), German, Italian, Russian, Japanese, Simplified Chinese, Korean, Dutch),
-  chosen from the console's language or in OPTIONS › Language. UZDoom's own menus follow the same
-  language unless one is picked in the game. Letters missing from the launcher fonts (Cyrillic in the
-  title fonts, Chinese, Japanese, Korean) come from Noto Sans or the console's shared fonts, and long
-  texts shrink or wrap to fit.
-- Known issue: quitting a game closes the program instead of returning to the launcher.
-- The exit now logs every thread still running, to track that issue down.
-- Exit trace (`logs/exit-trace.txt`) and quit test switches (`no-sound.txt`, `exit-release-layer.txt`,
-  `exit-skip-dtors.txt`, `exit-kill.txt`, besides `no-relaunch.txt`) to find where quitting a game
-  crashes. The Vulkan teardown empties its delete lists while the descriptor pools still exist (from
-  RDoom NX patch 0062 by Renan / Aeon, via UZDoom NX2 by DidierSardine).
+- Known issue: quitting a game closes the program instead of returning to the launcher (fixed in 1.0.0).

@@ -1,12 +1,12 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # build.sh [switch2|switch1] [clean] - builds ounze-rtcw (iortcw single player) on the PC, in devkitPro's MSYS2.
-# Work folder: E:\UZDoom\ounze\rtcw (this branch is cloned into src/repo by the queue job). Result:
-#   switch2: E:\UZDoom\ounze\rtcw\sd\switch\rtcw\    switch1: E:\UZDoom\ounze\rtcw\sd1\switch\rtcw\
+# Work folder: $RTCW_WORK (work/rtcw in this repository unless you set it). Result:
+#   switch2: $RTCW_WORK/sd/switch/rtcw/    switch1: $RTCW_WORK/sd1/switch/rtcw/
 # Steps: iortcw at its pinned commit -> patches/apply.py + overlay/ -> (Switch 2) SDL2 for libounce -> the game modules
 # as static libraries -> tools/isolate_module.sh -> the program -> NRO and the SD card folder.
 TARGET=${1:-switch2}
-E=${RTCW_WORK:-/e/UZDoom/ounze/rtcw}
+E=${RTCW_WORK:-$(cd "$(dirname "$0")/../.." && pwd)/work/rtcw}
 P=$(cd "$(dirname "$0")" && pwd)
 IORTCW_PIN=$(sed -n 's/^iortcw *//p' "$P/UPSTREAM.txt")
 SDL_PIN=$(sed -n 's/^sdl *//p' "$P/UPSTREAM.txt")
@@ -117,7 +117,7 @@ ls -la "$ELF"
 
 step "NRO and SD folder"
 mkdir -p "$SDOUT/licenses" "$SDOUT/main"
-$DEVKITPRO/tools/bin/nacptool --create "oUnZe RTCW" "iortcw team; Switch port: oUnZe" "1.51c" "$B/rtcw.nacp" || exit 6
+$DEVKITPRO/tools/bin/nacptool --create "oUnZe RTCW" "iortcw team; Switch port: oUnZe" "${PORT_VERSION:-1.0.0}" "$B/rtcw.nacp" || exit 6
 $DEVKITPRO/tools/bin/elf2nro "$ELF" "$SDOUT/rtcw.nro" --icon="$ICON" --nacp="$B/rtcw.nacp" || exit 6
 cp "$P/sd/README-SD.txt" "$SDOUT/README.txt"
 cp "$P/sd/PUT-GAME-FILES-HERE.txt" "$SDOUT/main/"

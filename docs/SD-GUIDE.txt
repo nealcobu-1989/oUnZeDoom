@@ -112,9 +112,8 @@ Test switches (for bug reports)
 
 Launcher (before the game starts)
   L/R switch between the three tabs, - exits.
-  Quitting a game from its menu is meant to bring you back here (UZDoom
-  starts again, fresh). In 0.9 it closes the program instead: start it again
-  from the homebrew menu. To close UZDoom, press - in the launcher.
+  Quitting a game from its menu brings you back here (UZDoom starts again,
+  fresh). To close UZDoom, press - in the launcher.
 
   RECENT     Everything you played, favorites first. Each card shows the
              campaign's title picture, the mods and the play time.

@@ -1,3 +1,4 @@
+PORT_VERSION=1.0.0
 # The upstream sources the Quake II port builds on, at fixed commits (all GPL-2.0-or-later, stb public domain / MIT).
 Q2PRO_URL=https://github.com/q2pro/q2pro.git
 Q2PRO_COMMIT=601a8df8433b0c50dbbe37c0716c3793fff140a7          # 2025-12-11
@@ -8,10 +9,10 @@ XATRIX_COMMIT=c841a16aed29ad118b5c00a03b68796f274b9680         # 2026-12-11
 ROGUE_URL=https://github.com/yquake2/rogue.git
 ROGUE_COMMIT=9e7b3160ed27befd5c47872f8e151e5743d0a6ba          # 2026-11-11
 # Zaero's game code (Team Evolve, 1998; Yamagi's copy) is under id's 1997 "limited program source code license", not the
-# GPL: a build with it is for private use. ZAERO=0 leaves it out, for a build to publish.
+# GPL: it is left out unless you ask for it with ZAERO=1, and a build with it is for your own use only, not to share.
 ZAERO_URL=https://github.com/yquake2/zaero.git
 ZAERO_COMMIT=57062e62fef6e7aeebb470ba0e104d48c73d530c         # 2026-11-11
-ZAERO=${ZAERO:-1}
+ZAERO=${ZAERO:-0}
 # The re-release's game code (GPL-2.0) and what it needs: {fmt} (MIT) and JsonCpp (MIT / public domain).
 RRGAME_URL=https://github.com/id-Software/quake2-rerelease-dll.git
 RRGAME_COMMIT=8dc1fc9794c01ece06881e703851b768fb3994de       # 2023-10-03

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Builds the Quake port (vkQuake) for Switch 2 or Switch, in devkitPro's MSYS2 on Windows (or any devkitPro shell).
 # Usage: build.sh [switch2|switch1] [clean]
-# Work tree: $WORK (default /e/UZDoom/ounze/quake/work). Result: $OUT_ROOT/sd/switch/quake/ (Switch 2) or
+# Work tree: $WORK (default work/quake/work in this repository). Result: $OUT_ROOT/sd/switch/quake/ (Switch 2) or
 # $OUT_ROOT/sd1/switch/quake/ (Switch), with the NRO, README-SD.txt and the licences.
 set -o pipefail
 TARGET=${1:-switch2}
@@ -10,8 +10,9 @@ E=$(cd "$(dirname "$0")/.." && pwd)              # engines/quake in the clone of
 REPO=$(cd "$E/../.." && pwd)
 source "$E/pin.sh"
 DEVKITPRO=${DEVKITPRO:-/opt/devkitpro}
-W=${WORK:-/e/UZDoom/ounze/quake/work}
-OUT_ROOT=${OUT_ROOT:-/e/UZDoom/ounze/quake}
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+W=${WORK:-$REPO_ROOT/work/quake/work}
+OUT_ROOT=${OUT_ROOT:-$REPO_ROOT/work/quake}
 case "$TARGET" in
   switch2) TC=$DEVKITPRO/libounce/cmake/Switch2.cmake; VARS=$DEVKITPRO/switch2vars.sh; B=$W/build-s2; OUT=$OUT_ROOT/sd/switch/quake ;;
   switch1) TC=$DEVKITPRO/cmake/Switch.cmake; VARS=$DEVKITPRO/switchvars.sh; B=$W/build-s1; OUT=$OUT_ROOT/sd1/switch/quake ;;
@@ -70,7 +71,7 @@ python3 "$E/scripts/bin2c.py" pak "$E/gen" "$B/gen/embedded_pak.c" || fail "embe
 
 step "libounze"
 # A copy of libounze's install (its own queue job builds it from the engine/libounze branch), as its README asks.
-OUNZE_SRC=${OUNZE_SRC:-/e/UZDoom/ounze/libounze/out/$TARGET}
+OUNZE_SRC=${OUNZE_SRC:-$REPO_ROOT/work/libounze/out/$TARGET}
 [ -f "$OUNZE_SRC/lib/libounze.a" ] || fail "libounze is not built at $OUNZE_SRC"
 rm -rf "$B/libounze" && cp -r "$OUNZE_SRC" "$B/libounze" || fail "libounze copy"
 ls -la "$B/libounze/lib/libounze.a"

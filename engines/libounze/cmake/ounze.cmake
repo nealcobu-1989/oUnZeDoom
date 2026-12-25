@@ -1,5 +1,5 @@
 # ounze.cmake - include() this in an engine's CMake build to link libounze from an install prefix.
-#   set(OUNZE_PREFIX /e/UZDoom/ounze/libounze/out/switch2)   # or switch1
+#   set(OUNZE_PREFIX <repository>/work/libounze/out/switch2)   # or switch1
 #   include(${OUNZE_PREFIX}/share/ounze/ounze.cmake)
 #   target_link_libraries(myengine PRIVATE ounze::ounze)          # + ounze::vk, ounze::sdl as needed
 # Copyright (c) 2026 oUnZe contributors. SPDX-License-Identifier: Zlib

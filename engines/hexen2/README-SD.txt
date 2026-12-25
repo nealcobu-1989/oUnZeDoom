@@ -1,7 +1,7 @@
-ounze-hexen2 - Hexen II (Hammer of Thyrion / uHexen2) for Switch 2 and Switch
+oUnZe Hexen II - Hexen II (Hammer of Thyrion / uHexen2) for Switch 2 and Switch
 ==============================================================================
 
-Early test build. Software renderer (the CPU draws every pixel), audout sound, music from OGG files,
+Software renderer (the CPU draws every pixel), audout sound, music from OGG files,
 a launcher in eleven languages. No game data is included: use your own copy of Hexen II.
 
 1. What goes on the SD card
@@ -56,11 +56,10 @@ a launcher in eleven languages. No game data is included: use your own copy of H
   sdmc:/switch/hexen2/args.txt (optional) holds extra engine arguments, e.g. "-heapsize 65536" or "+skill 2".
 
   IF THE PICTURE DOES NOT FILL THE SCREEN (or looks wrong): Options > Scaling > By the CPU.
-  "By the system" lets the display enlarge the picture and costs no CPU; whether it works on Switch 2 is
-  one of the things this test build is here to find out.
+  "By the system" lets the display enlarge the picture and costs no CPU.
 
-6. Benchmark (please run it once and send the log)
----------------------------------------------------
+6. Benchmark
+------------
   Launcher > Benchmark loads the first map and draws 96 frames in every render size, with both kinds of
   scaling. The results are in sdmc:/switch/hexen2/hexen2.log, lines starting with "Bench:". During normal
   play a "Perf:" line every ten seconds tells the frame rate and where the time goes.

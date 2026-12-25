@@ -1,5 +1,5 @@
 // Copyright 2026 oUnZe contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 // q2_launcher.cpp - the front end of the Quake II port: campaigns of both editions, mods with their maps, options.
 // It draws with nx_ui (a libnx framebuffer, FreeType) like oUnZeDoom's launcher, whose look, art and helpers
 // (wrap_text, the input repeat, the footer) it reuses; the screens are its own. Its texts go through nx_i18n (11

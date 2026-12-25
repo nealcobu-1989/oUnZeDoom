@@ -1,8 +1,8 @@
-oUnZe Raze (working name: ounze-raze) - Raze for Nintendo Switch 2
-===================================================================
+oUnZe Raze - Raze for Nintendo Switch 2
+=======================================
 
 Raze plays Blood, Duke Nukem 3D, Shadow Warrior, Redneck Rampage, Exhumed / PowerSlave, NAM and World War II GI.
-This is an early test build. No game data is included: you copy the games you own.
+No game data is included: you copy the games you own.
 
 
 1. What goes on the SD card
@@ -18,24 +18,6 @@ Copy the folder "switch/raze" from this package to the root of the SD card, so t
 The program creates config/, saves/, profiles/, logs/, cache/ and screenshots/ by itself.
 
 
-1b. Ready-made folder (E:\UZDoom\ounze\SD-LISTO)
------------------------------------------------
-
-On Alejandro's PC, scripts/make-sd.sh fills E:\UZDoom\ounze\SD-LISTO\switch\raze\ with the program AND his games,
-already in place (about 1.1 GB). Copy the folder "switch" from SD-LISTO to the root of the SD card and skip section 2.
-It contains:
-  games/Blood          Blood: Refreshed Supply (GOG): classic files, CD music, addons/ with Cryptic Passage,
-                       Death Wish and MARROW
-  games/Duke3D         Duke Nukem 3D Atomic Edition 1.5 + Duke it out in D.C., Caribbean, Nuclear Winter
-  games/ShadowWarrior  Shadow Warrior (GOG Classic Complete) + Wanton Destruction + Twin Dragon + CD music
-  games/Exhumed        Exhumed (European release) with its intro movie
-  games/Redneck        Redneck Rampage
-  games/RedneckRides   Redneck Rampage Rides Again
-  games/NAM            NAM
-  games/WW2GI          World War II GI
-  mods/Blood New Sprites   a small sprite pack that was in the package (optional, untested)
-
-
 2. Where your game files go
 ---------------------------
 
@@ -44,8 +26,7 @@ The launcher recognises each game the same way Raze does on PC (file size and ch
 anything. Copy whole folders: music, movies and add-ons that sit next to the game are found automatically.
 
   Blood: Refreshed Supply (GOG; the edition chosen for this port)
-      Make the folder   games/Blood/   and copy into it, from the game's install folder
-      (for example E:\UZDoom\Blood\Blood Refreshed Supply v3.1\):
+      Make the folder   games/Blood/   and copy into it, from the game's install folder:
           BLOOD.RFF  GUI.RFF  sounds.rff  surface.dat  tables.dat  voxel.dat  blood.ini
           tiles000.art ... tiles018.art
           blood02.ogg ... blood09.ogg          (the CD music)
@@ -58,8 +39,9 @@ anything. Copy whole folders: music, movies and add-ons that sit next to the gam
           BLOOD: Death Wish               from addons/Death Wish (started with its dw.ini)
           BLOOD: MARROW                   from addons/MARROW (started with its MARROW.ini)
       Death Wish and Marrow are classic Build maps. Their cutscenes are .ogv videos, which this port plays with
-      FFmpeg (scaled to 720p). The episode and map titles come from the game's own localization: make-sd.sh writes
-      games/Blood/language.csv from BloodEX.kpf (English, French, German, Italian, Spanish). Copying by hand, the
+      FFmpeg (scaled to 720p). The episode and map titles come from the game's own localization: to have them, run
+      scripts/kexloc2csv.py (in the project's repository, engines/raze) on your PC; it writes games/Blood/language.csv
+      from your BloodEX.kpf (English, French, German, Italian, Spanish). The
       classic cutscenes are DOS\BLOOD121\CS1.SMK ... CS6.SMK and CS1822M.WAV ... CS6822M.WAV, renamed to lower
       case into games/Blood/movie/.
 
@@ -133,6 +115,6 @@ Quitting from the game's menu brings the launcher back (see "Test switches" to r
 7. Licences
 -----------
 
-Raze: GPL v2 for the non-Build code; the Build engine code is under Ken Silverman's BUILD licence (licenses/BUILDLIC.TXT):
+Raze, by Christoph Oelckers, the ZDoom team and contributors: GPL v2 for the non-Build code; the Build engine code is under Ken Silverman's BUILD licence (licenses/BUILDLIC.TXT):
 free distribution over the internet only, not for sale. The Switch platform layer comes from oUnZeDoom (UZDoom for
 Switch 2). OpenAL Soft (LGPL), ZMusic, FluidSynth, FreeType; fonts under the SIL Open Font License.

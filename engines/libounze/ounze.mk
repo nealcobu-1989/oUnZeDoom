@@ -1,5 +1,5 @@
 # ounze.mk - include in a devkitPro-style Makefile after setting OUNZE_PREFIX (an install prefix of libounze):
-#   OUNZE_PREFIX := /e/UZDoom/ounze/libounze/out/switch2
+#   OUNZE_PREFIX := <repository>/work/libounze/out/switch2
 #   include $(OUNZE_PREFIX)/share/ounze/ounze.mk
 #   LIBS := $(OUNZE_LIBS) ... -lnx       (libounze before libnx/libounce)
 # Copyright (c) 2026 oUnZe contributors. SPDX-License-Identifier: Zlib

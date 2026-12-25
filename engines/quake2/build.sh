@@ -6,7 +6,7 @@
 #             quake2-gl/quake2-gl.nro (OpenGL ES / OpenGL through Zink: Q2PRO + the re-release's game code).
 #   Switch:   quake2-gl/quake2-gl.nro only (Q2PRO on devkitPro's Mesa).
 # "vk" or "gl" builds only that one. Upstream sources come at the commits in pins.sh into
-# /e/UZDoom/ounze/quake2/upstream; build trees stay between runs. Result: /e/UZDoom/ounze/quake2/sd/switch/quake2/
+# $Q2_WORK/upstream; build trees stay between runs. Q2_WORK defaults to work/quake2 in this repository. Result: $Q2_WORK/sd/switch/quake2/
 # (Switch 2) or sd1/switch/quake2/ (Switch).
 set -o pipefail
 TARGET=switch2; ONLY=""
@@ -15,7 +15,7 @@ for a in "$@"; do case $a in switch|switch2) TARGET=$a;; vk|gl|all) ONLY=$a;; es
 [ -z "$ONLY" ] && ONLY=vk; [ "$ONLY" = all ] && ONLY=""
 HERE=$(cd "$(dirname "$0")" && pwd)          # engines/quake2 in the port's clone
 REPO=$(cd "$HERE/../.." && pwd)
-W=/e/UZDoom/ounze/quake2
+W=${Q2_WORK:-$REPO/work/quake2}
 UP=$W/upstream; L=$W/logs
 mkdir -p $UP $L
 source $HERE/pins.sh
@@ -85,7 +85,7 @@ if [ "$ONLY" != vk ]; then
   rm -rf $ROMFS && mkdir -p $ROMFS/launcher
   cp $REPO/port/launcher/* $ROMFS/launcher/
   cp $UP/q2pro/src/client/ui/q2pro.menu $ROMFS/
-  $DEVKITPRO/tools/bin/nacptool --create "oUnZe Quake II (OpenGL)" "Q2PRO / id Software; oUnZe port" "0.2-${Q2PRO_COMMIT:0:7}" $B/quake2.nacp
+  $DEVKITPRO/tools/bin/nacptool --create "oUnZe Quake II (OpenGL)" "Q2PRO / id Software; oUnZe port" "$PORT_VERSION" $B/quake2.nacp
   GLSD=$(dirname $SD)/quake2-gl; mkdir -p $GLSD; rm -f $SD/ounze-quake2-gl.nro
   $DEVKITPRO/tools/bin/elf2nro $B/ounze-quake2-gl.elf $GLSD/quake2-gl.nro --icon=$HERE/icon-gl.jpg --nacp=$B/quake2.nacp \
     --romfsdir=$ROMFS > $L/nro-gl.log 2>&1 || { cat $L/nro-gl.log; exit 4; }
@@ -131,7 +131,7 @@ if [ "$ONLY" != gl ]; then
   rm -rf $ROMFS && mkdir -p $ROMFS/launcher
   cp $REPO/port/launcher/* $ROMFS/launcher/
   mkdir -p $ROMFS/wheel && cp $HERE/yq2/wheel/*.png $ROMFS/wheel/
-  $DEVKITPRO/tools/bin/nacptool --create "oUnZe Quake II" "Yamagi Quake II / id Software; oUnZe port" "0.2-${YQ2_COMMIT:0:7}" $BV/quake2.nacp
+  $DEVKITPRO/tools/bin/nacptool --create "oUnZe Quake II" "Yamagi Quake II / id Software; oUnZe port" "$PORT_VERSION" $BV/quake2.nacp
   rm -f $SD/ounze-quake2.nro
   $DEVKITPRO/tools/bin/elf2nro $BV/ounze-quake2.elf $SD/quake2.nro --icon=$HERE/icon.jpg --nacp=$BV/quake2.nacp \
     --romfsdir=$ROMFS > $L/nro-vk.log 2>&1 || { cat $L/nro-vk.log; exit 4; }

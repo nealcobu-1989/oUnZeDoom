@@ -1,11 +1,11 @@
 #!/bin/bash
 # Builds libounze for Switch 2 and Switch, our SDL2 with Vulkan for Switch 2, and the test NROs. Runs on the PC in
-# devkitPro's MSYS2 (from a queue job, after the branch was fetched into /e/UZDoom/ounze/libounze/src).
+# devkitPro's MSYS2 or on Linux. Work folder: $OUNZE_WORK (work/libounze in this repository unless you set it).
 # Usage: build.sh [clean] [nosdl] [no1]
 # Copyright (c) 2026 oUnZe contributors. SPDX-License-Identifier: Zlib
 set -u
-W=/e/UZDoom/ounze/libounze
-S=$W/src/engines/libounze
+S=$(cd "$(dirname "$0")/.." && pwd)
+W=${OUNZE_WORK:-$(cd "$S/../.." && pwd)/work/libounze}
 OUT=$W/out
 LOGS=$W/logs
 mkdir -p $OUT $LOGS
@@ -23,8 +23,9 @@ if [[ " $* " != *" nosdl "* ]]; then
   step "SDL2 for Switch 2 with Vulkan"
   SDLS=$W/src-sdl/sdl2
   if [ ! -d "$SDLS" ]; then
-    mkdir -p $W/src-sdl
-    tar -xzf "/e/PokeDaisy NX2/port/pd-sdl.tgz" -C $W/src-sdl || { echo "no pd-sdl.tgz"; exit 3; }
+    # devkitPro's SDL 2.28.5 (branch switch-sdl-2.28), the commit our patches are written for
+    git init -q $SDLS && git -C $SDLS fetch -q --depth 1 https://github.com/devkitPro/SDL 0738d3c9f6993875e2f3dd0e8cc0bb4ae4440b4e &&
+      git -C $SDLS checkout -q FETCH_HEAD || { rm -rf $SDLS; echo "SDL2: no sources"; exit 3; }
   fi
   python3 $S/sdl2/apply_sdl.py $SDLS > $LOGS/sdl-apply.log 2>&1
   tail -1 $LOGS/sdl-apply.log | grep -q ALL_OK || { cat $LOGS/sdl-apply.log; exit 3; }

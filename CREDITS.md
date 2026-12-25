@@ -1,5 +1,9 @@
 # Credits
 
+This page covers UZDoom and what the ports share. Each of the others has its own list:
+[Raze](engines/raze/README.md#thanks), [Quake](engines/quake/CREDITS.txt), [Quake II](engines/quake2/CREDITS.txt),
+[Hexen II](engines/hexen2/CREDITS.md) and [RTCW](engines/rtcw/CREDITS.txt).
+
 ## UZDoom and its history
 
 This port is UZDoom. All of the engine, and nearly everything a player sees, is the work of:

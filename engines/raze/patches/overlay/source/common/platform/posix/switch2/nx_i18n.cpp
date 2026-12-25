@@ -6,7 +6,8 @@
 #include <string.h>
 #include <string>
 #include <string_view>
-#include <unordered_map>
+#include <algorithm>
+#include <vector>
 #include "nx_hal.h"
 #include "nx_i18n.h"
 
@@ -18,14 +19,19 @@ const Entry kStrings[] = {
 #include "nx_i18n_strings.inc"
 };
 
-const std::unordered_map<std::string_view, const Entry *> &Table()
+// The row of an English text, or null. The rows are looked up through an index sorted by that text, made on first use
+// (the same method as libounze's src/i18n.cpp).
+const Entry *find_row(const char *en)
 {
-	static const std::unordered_map<std::string_view, const Entry *> table = [] {
-		std::unordered_map<std::string_view, const Entry *> t;
-		for (const Entry &e : kStrings) t.emplace(e.s[NXL_EN], &e);
-		return t;
-	}();
-	return table;
+	static std::vector<const Entry *> index;
+	auto before = [](const Entry *e, const char *text) { return strcmp(e->s[NXL_EN], text) < 0; };
+	if (index.empty())
+	{
+		for (const Entry &e : kStrings) if (e.s[NXL_EN]) index.push_back(&e);
+		std::stable_sort(index.begin(), index.end(), [&](const Entry *a, const Entry *b) { return before(a, b->s[NXL_EN]); });
+	}
+	auto at = std::lower_bound(index.begin(), index.end(), en, before);
+	return at != index.end() && !strcmp((*at)->s[NXL_EN], en) ? *at : nullptr;
 }
 
 int s_choice = NXL_AUTO;
@@ -135,24 +141,15 @@ int nxi18n_from_code(const char *code)
 const char *nxi18n_tr(const char *en)
 {
 	if (s_lang == NXL_EN || !en) return en;
-	auto it = Table().find(en);
-	if (it == Table().end()) return en;
-	const char *t = it->second->s[s_lang];
-	return t && *t ? t : en;
+	const Entry *row = find_row(en);
+	return row && row->s[s_lang] && row->s[s_lang][0] ? row->s[s_lang] : en;
 }
 
 } // extern "C"
 
 namespace nxi18n {
 
-std::string T(const std::string &en)
-{
-	if (s_lang == NXL_EN) return en;
-	auto it = Table().find(en);
-	if (it == Table().end()) return en;
-	const char *t = it->second->s[s_lang];
-	return t && *t ? t : en;
-}
+std::string T(const std::string &en) { return nxi18n_tr(en.c_str()); }
 
 std::string F(const char *en, std::initializer_list<std::string> args) { return fill(nxi18n_tr(en), args); }
 

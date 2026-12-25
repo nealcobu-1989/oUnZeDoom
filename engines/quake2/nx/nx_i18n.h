@@ -1,10 +1,10 @@
 // Copyright 2026 UZDoom for Switch 2 contributors (copied from oUnZeDoom for the Quake II port, see CREDITS)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 // nx_i18n.h - the language of the port's own screens (launcher, error screen).
 //
-// Every string is written in English in the source and goes through T(); nx_i18n_strings.inc holds the
-// translations. A string without a translation is shown in English. The idea of keying the table by the English text
-// comes from Didier's UZDoom NX2 launcher (i18n.cpp, GPLv3).
+// The port's texts are looked up by their English wording in nx_i18n_strings.inc, one row per text and one column per
+// language. A text with no row, or an empty column, stays in English. (UZDoom NX2's launcher, by DidierSardine, works
+// by English keys too: the idea came from there, this code is our own.)
 #pragma once
 
 #ifdef __cplusplus

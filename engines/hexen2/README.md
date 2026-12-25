@@ -1,8 +1,36 @@
-# ounze-hexen2
+# oUnZe Hexen II
 
-Hexen II on Switch 2 (libounce) and Switch (libnx): Hammer of Thyrion (uHexen2) 1.5.10 with its software renderer,
-an audout sound driver, OGG music through stb_vorbis, gyro aiming, and a launcher in oUnZeDoom's style and eleven
-languages (Hexen II, Portal of Praevus, mods, benchmark, options). Working name; the final name comes later.
+**Hexen II and Portal of Praevus on the Nintendo Switch 2**, with [Hammer of Thyrion (uHexen2)](https://sourceforge.net/projects/uhexen2/).
+
+[All the ports](../../README.md) · [Downloads](https://github.com/nealcobu-1989/oUnZeDoom/releases) · [Credits](CREDITS.md)
+
+> Unofficial, and without game data: you need your own copy. Please report problems with this port here.
+
+## Installing
+
+1. Unzip the release at the root of the SD card.
+2. Copy the `data1` folder of your Hexen II (paks, `progs.dat`, `progs2.dat`, `hexen.rc` and `strings.txt`) into `sdmc:/switch/hexen2/`.
+3. Open it from the homebrew menu.
+
+[Game files](../../docs/GAME-FILES.md#ounze-hexen-ii) lists what to copy, with sizes, and which editions work ([en español](../../docs/GAME-FILES.es.md#ounze-hexen-ii)).
+
+## What it does
+
+- Plays Hexen II 1.11 and the expansion, with CD music from OGG files, and mods.
+- Updates an original CD copy (1.03) to 1.11 on the console, with uHexen2's own patcher.
+- Draws with the original software renderer, in four sizes from 640x360 to 1280x720. It has a benchmark to compare them.
+- Network play over UDP. It is new and has had little testing.
+- A launcher in eleven languages, gyro aiming, and a choice of frame rate and resolution.
+- Logs and a crash report on the SD card, to attach to a bug report.
+
+## Thanks
+
+To **Ozkan Sezer, Steven Atkinson** and everyone behind Hammer of Thyrion and Anvil of Thyrion, who have kept this game
+alive; to **hazevauks**, whose HeXen2NX is where our platform layer started; to **Joshua MacDonald** for xdelta3; and to
+**Raven Software** and **id Software**. Details in [CREDITS.md](CREDITS.md).
+
+## How it was built
+
 
 ## Layout
 

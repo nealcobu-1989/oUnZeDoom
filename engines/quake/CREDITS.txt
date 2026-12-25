@@ -11,4 +11,4 @@ oUnZe Quake - credits
 - libogg and libvorbis: Xiph.Org Foundation, BSD licence.
 - libounce, OunceVK: the Switch 2 homebrew toolchain and Vulkan driver.
 - Launcher fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (SIL Open Font License, texts in romfs/launcher).
-- Platform layer (nx_hal, nx_threads, nx_ui, nx_i18n) and launcher art: oUnZeDoom (Alejandro and Claude).
+- Platform layer (nx_hal, nx_threads, nx_ui, nx_i18n) and launcher art: oUnZeDoom (its maintainer, with Claude).

@@ -2,7 +2,7 @@
 
 The shared platform layer of the oUnZe engines for Nintendo Switch 2 (libounce, OunceVK) and Switch (libnx). It
 grew out of oUnZeDoom's `port/patches/overlay/src/common/platform/posix/switch2/`, rewritten as a static library
-with a C API (C++ inside) under the **zlib licence** (Alejandro's decision, 2026-12-14), so every engine, GPL-2.0-only
+with a C API (C++ inside) under the **zlib licence** (decided 2026-12-14), so every engine, GPL-2.0-only
 ones included, can link it. See `LICENSE-AUDIT.md` for
 what was relicensed, what was left out and why.
 
@@ -24,7 +24,7 @@ what was relicensed, what was left out and why.
 
 ## Build
 
-On the PC the queue job does everything (`jobs/build.sh`). By hand, in devkitPro's MSYS2:
+`jobs/build.sh` does everything. By hand, in devkitPro's MSYS2:
 
 ```sh
 source /opt/devkitpro/switch2vars.sh
@@ -34,9 +34,9 @@ ninja -C build2 install
 # Switch: source switchvars.sh, toolchain /opt/devkitpro/cmake/Switch.cmake, -DOUNZE_VK=OFF, prefix out/switch1
 ```
 
-Installed on the PC (after the job): `E:\UZDoom\ounze\libounze\out\switch2\` and `out\switch1\` with `lib/`,
+`jobs/build.sh` installs into `work/libounze/out/switch2/` and `out/switch1/` with `lib/`,
 `include/ounze/`, `share/ounze/ounze.cmake` and `share/ounze/ounze.mk`. Our SDL2 with Vulkan:
-`out\switch2\sdl2\` (`lib/libSDL2.a`, `include/SDL2/`). Take a copy into your own engine folder (or build libounze in
+`out/switch2/sdl2/` (`lib/libSDL2.a`, `include/SDL2/`). Take a copy into your own engine folder (or build libounze in
 your job from this branch) rather than linking another engine's folder.
 
 ## Adopting libounze in an engine
@@ -244,7 +244,7 @@ OpenAL Soft statically as oUnZeDoom's `scripts/build-openal.sh` does. Close the 
 
 ## Test programs and test plans
 
-Built by the job into `E:\UZDoom\ounze\libounze\sd\switch\ounze-test\` (Switch 2) and `sd1\...` (Switch 1: chain,
+Built by the job into `work/libounze/sd/switch/ounze-test/` (Switch 2) and `sd1\...` (Switch 1: chain,
 demo and isotest). Copy the `ounze-test` folder to `sdmc:/switch/ounze-test/`.
 
 **Chaining (chain_a.nro, chain_b.nro).**
@@ -297,7 +297,7 @@ does not have, because they are RDoom NX code (patches 0013/0014/0016, kept in U
 They are in a separate library, `libounze_s1gpl.a` (`s1gpl/`, GPL-3.0-or-later, built for Switch 1 only), credited
 to RDoom NX (Renan, Aeon) and UZDoom NX2 (DidierSardine). Use: link it with libounze, call
 `ounze_s1compat_install()` first in `main()`, and `ounze_window_prepare()` before the renderer takes the window.
-On Switch 2 neither is needed. Alejandro has asked Renan and Didier to allow them under zlib; until they agree in
+On Switch 2 neither is needed. The maintainer has asked Renan and Didier to allow them under zlib; until they agree in
 writing, the add-on stays separate.
 
 | Engine (Switch 1 build) | Its licence | May link libounze_s1gpl? |
