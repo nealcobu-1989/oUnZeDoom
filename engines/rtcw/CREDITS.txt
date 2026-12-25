@@ -1,0 +1,28 @@
+ounze-rtcw credits
+==================
+Return to Castle Wolfenstein: id Software, Gray Matter Interactive, Nerve Software. Source code released by
+id Software under the GNU GPL version 3 with additional terms (see iortcw-COPYING-GPL-3.0.txt).
+
+iortcw: the iortcw team and contributors (github.com/iortcw/iortcw), based on ioquake3. The engine, renderer, game
+modules and the files in this port's overlay that start from iortcw's own (sys_switch.c from sys_unix.c,
+net_switch.c from net_ip.c) keep their authors and licence.
+
+SDL 2 for Switch: Sam Lantinga and the SDL contributors; devkitPro's Switch port (github.com/devkitPro/SDL,
+switch-sdl-2.28). Zlib licence. The Switch 2 changes to it (audio through audout, 1080p, input) come from our
+PokeDaisy for Switch 2 port.
+
+OpenGL on Switch 2: OunceVK (Mesa's NVK and Zink for Switch 2, MIT) and libounce (libnx for Switch 2), by the
+ouncebrew contributors. On Switch: libnx and devkitPro's Mesa (switchbrew, devkitPro).
+
+The console layer (nx_hal.c, nx_threads.c, nx_ui.cpp: crash handler, watchdog, exit trace, thread tracker, launcher
+drawing) comes from oUnZeDoom, our UZDoom port for Switch 2 (UZDoom for Switch 2 contributors). Module isolation
+(tools/isolate_module.sh) generalises isolate_core.sh of our PokeDaisy port.
+
+The 2020 Switch 1 single-player port of iortcw by capsterx (github.com/capsterx-switch/iortcw) was looked at: its
+Switch source code was never published (only a binary pre-release), so nothing from it is used here. Its notes about
+the data files (sp_pak4.pk3) and its problems (slow loading, text entry, aspect) informed this port.
+
+FreeType (launcher text): portions of this software are copyright (C) 2018 The FreeType Project
+(www.freetype.org). All rights reserved. Used under the FreeType License (FreeType-FTL.txt), from iortcw's copy.
+
+Port: oUnZe contributors, 2026. GNU GPL version 3 or later.
