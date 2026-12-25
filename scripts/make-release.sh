@@ -3,13 +3,13 @@
 # Makes the release zips from out/switch/uzdoom/uzdoom.nro:
 #   release-assets/ounzedoom-<version>.zip            the port alone
 #   release-assets/ounzedoom-<version>-freedoom.zip   the port plus Freedoom (if FREEDOOM_ZIP is given)
-# Usage: FREEDOOM_ZIP=path/to/freedoom-0.13.0.zip scripts/make-release.sh
+# Usage: [TARGET=switch1] FREEDOOM_ZIP=path/to/freedoom-0.13.0.zip scripts/make-release.sh
 set -e
 source "$(dirname "$0")/common.sh"
-NRO=$OUT/switch/uzdoom/uzdoom.nro
+NRO=$OUT_DIR/switch/uzdoom/uzdoom.nro
 [ -f "$NRO" ] || { echo "Build first: $NRO is missing"; exit 1; }
-DIST=$REPO/release-assets; NAME=ounzedoom-$PORT_VERSION
-STAGE=$WORK/release; rm -rf "$STAGE" && mkdir -p "$DIST"
+DIST=$REPO/release-assets; NAME=ounzedoom${SFX}-$PORT_VERSION   # ounzedoom-<v> (Switch 2), ounzedoom-switch1-<v>
+STAGE=$WORK/release$SFX; rm -rf "$STAGE" && mkdir -p "$DIST"
 
 pack_base() {   # $1 = staging root
   local D="$1/switch/uzdoom"

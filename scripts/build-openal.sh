@@ -1,14 +1,14 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds OpenAL Soft for Switch 2 as a static library, with the native audout backend
+# Builds OpenAL Soft for the chosen console (TARGET) as a static library, with the native audout backend
 # from port/openal (no SDL). Usage: build-openal.sh [clean]
 set -e
 source "$(dirname "$0")/common.sh"
-source "$DEVKITPRO/switch2vars.sh"
+source "$TARGET_VARS"
 python3 "$REPO/port/openal/apply_openal.py" "$OPENAL_SRC"
 [[ " $* " == *" clean "* ]] && rm -rf "$OPENAL_BUILD" "$OPENAL_PREFIX"
 cmake -S "$OPENAL_SRC" -B "$OPENAL_BUILD" -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/libounce/cmake/Switch2.cmake" \
+  -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$OPENAL_PREFIX" \
   -DLIBTYPE=STATIC -DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_TESTS=OFF \
   -DALSOFT_DLOPEN=OFF -DALSOFT_RTKIT=OFF -DALSOFT_EAX=OFF -DALSOFT_INSTALL_CONFIG=OFF \

@@ -13,6 +13,15 @@ extern "C" {
 
 #define NX_ROOT "sdmc:/switch/uzdoom/"
 
+// The same code builds for Switch 2 (libounce, __SWITCH2__) and the original Switch (libnx).
+#ifdef __SWITCH2__
+#define NX_SYSTEM_NAME "Switch 2"
+#define NX_PORT_LIBS "libounce and OunceVK"
+#else
+#define NX_SYSTEM_NAME "Switch"
+#define NX_PORT_LIBS "libnx and Mesa"
+#endif
+
 // Buttons, with our own names so engine code doesn't depend on libnx.
 enum
 {
@@ -42,7 +51,16 @@ void nxhal_log(const char *fmt, ...);
 bool nxhal_relaunch(const char *self);   // start this NRO again after it closes (back to the launcher)
 int nxhal_threads_report(void); // nx_threads.c: logs the threads still running, returns how many
 int nxhal_exit_report(void);    // logs how many threads are left (only the main one should be) and returns it
-void nxhal_leave(void);          // last step before returning to the loader: ends the process if threads are left
+void nxhal_yield(void);           // give the core to another thread (svcSleepThread(0))
+// Last step of main() after a game: ends the process if threads are left, or for the exit test switches.
+void nxhal_leave(int code);
+// Exit trace: one line in uzdoom.log and in logs/exit-trace.txt (fsync'ed), with the time since the first line.
+// Also used after main() returns (static destructors, libounce's exit), up to the SD card being unmounted.
+void nxhal_trace(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void nxhal_trace_heap(const char *what);   // the same, with the heap's free memory (Switch 2)
+// Test switches: a file of that name in sdmc:/switch/uzdoom/ (see docs/SD-GUIDE.txt, "Test switches").
+bool nxhal_test_switch(const char *name);
+void nxhal_video_released(void);   // after I_ShutdownGraphics: the exit-release-layer.txt test switch
 // Logging: 0 off, 1 normal, 2 verbose. Read from profiles/_launcher.txt at startup.
 int nxhal_read_log_setting(void);
 void nxhal_log_setup(int level);
@@ -60,6 +78,7 @@ int nxhal_read_keyboard(uint8_t *keys, int max, uint32_t *modifiers);
 
 // Video
 void *nxhal_window(void);                        // NWindow* of the default window
+void nxhal_window_prepare(void);                // before the renderer takes the window
 void nxhal_set_video_mode(int docked_mode, int fps_mode);
 void nxhal_window_size(int *w, int *h);
 

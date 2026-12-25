@@ -27,6 +27,60 @@ static std::vector<unsigned char> s_fontData[FONT_COUNT];
 struct Glyph { int w, h, left, top, adv; std::vector<uint8_t> a; };
 static std::map<uint64_t, Glyph> s_glyphs;
 
+// Letters our fonts lack (Cyrillic in the title fonts, Chinese, Japanese) come from the next face that has them:
+// Noto Sans (Cyrillic), M PLUS 1 Code (Japanese), then the console's own shared fonts, which every Switch has in
+// memory (Standard, Simplified, extended Simplified, Traditional Chinese and Korean), so nothing big ships with us.
+static const int SHARED_COUNT = 5;
+static FT_Face s_shared[SHARED_COUNT];
+static bool s_sharedTried, s_plOpen;
+static CjkStyle s_cjk = CJK_NONE;
+
+static void LoadSharedFonts()
+{
+	if (s_sharedTried) return;
+	s_sharedTried = true;
+	if (R_FAILED(plInitialize(PlServiceType_User))) { nxhal_log("launcher: shared fonts unavailable\n"); return; }
+	s_plOpen = true;
+	static const PlSharedFontType types[SHARED_COUNT] = { PlSharedFontType_Standard, PlSharedFontType_ChineseSimplified,
+		PlSharedFontType_ExtChineseSimplified, PlSharedFontType_ChineseTraditional, PlSharedFontType_KO };
+	for (int i = 0; i < SHARED_COUNT; i++)
+	{
+		PlFontData fd;
+		if (R_FAILED(plGetSharedFontByType(&fd, types[i])) ||
+			FT_New_Memory_Face(s_ft, (const FT_Byte *)fd.address, FT_Long(fd.size), 0, &s_shared[i]))
+		{
+			s_shared[i] = nullptr;
+			nxhal_log("launcher: shared font %d not loaded\n", i);
+		}
+	}
+}
+
+void SetCjkStyle(CjkStyle style)
+{
+	if (style == s_cjk) return;
+	s_cjk = style;
+	s_glyphs.clear();
+}
+
+// The face that draws cp: the font's own, else the first fallback that has the letter.
+static FT_Face FaceFor(FontId f, uint32_t cp)
+{
+	if (cp < 0x80 || FT_Get_Char_Index(s_face[f], cp)) return s_face[f];
+	if (cp >= 0x2E80) LoadSharedFonts();   // CJK: the first such letter opens the console's fonts
+	FT_Face chain[2 + 2 + 2 * SHARED_COUNT];
+	int n = 0;
+	chain[n++] = s_face[FONT_BODY];
+	// The letters Chinese, Japanese and Korean share are drawn the way the language in use draws them, with the
+	// console's own font for it; Japanese uses its Standard font, the one the console's menus use.
+	if (s_cjk == CJK_JA) chain[n++] = s_shared[0];
+	if (s_cjk == CJK_ZH) { chain[n++] = s_shared[1]; chain[n++] = s_shared[2]; }
+	if (s_cjk == CJK_KO) { chain[n++] = s_shared[4]; chain[n++] = s_shared[0]; }
+	chain[n++] = s_face[FONT_MONO];
+	for (int i = 0; i < SHARED_COUNT; i++) chain[n++] = s_shared[i];
+	for (int i = 0; i < n; i++) if (chain[i] && FT_Get_Char_Index(chain[i], cp)) return chain[i];
+	return s_face[f];
+}
+
 int Width() { return W; }
 int Height() { return H; }
 
@@ -90,6 +144,9 @@ void Shutdown()
 	s_fbOpen = false;
 	s_glyphs.clear();
 	for (int i = 0; i < FONT_COUNT; i++) if (s_face[i]) FT_Done_Face(s_face[i]), s_face[i] = nullptr;
+	for (int i = 0; i < SHARED_COUNT; i++) if (s_shared[i]) FT_Done_Face(s_shared[i]), s_shared[i] = nullptr;
+	if (s_plOpen) plExit();
+	s_plOpen = s_sharedTried = false;
 	if (s_ft) FT_Done_FreeType(s_ft), s_ft = nullptr;
 	for (auto &d : s_fontData) { d.clear(); d.shrink_to_fit(); }
 }
@@ -181,7 +238,7 @@ static const Glyph &GetGlyph(FontId f, int size, uint32_t cp)
 	auto it = s_glyphs.find(key);
 	if (it != s_glyphs.end()) return it->second;
 	Glyph g{};
-	FT_Face face = s_face[f];
+	FT_Face face = FaceFor(f, cp);
 	FT_Set_Pixel_Sizes(face, 0, size);
 	if (!FT_Load_Char(face, cp, FT_LOAD_RENDER))
 	{
@@ -234,7 +291,22 @@ std::string Ellipsize(FontId f, int size, const std::string &s, int maxw)
 {
 	if (TextWidth(f, size, s) <= maxw) return s;
 	std::string t = s;
-	while (!t.empty() && TextWidth(f, size, t + "...") > maxw) t.pop_back();
+	while (!t.empty() && TextWidth(f, size, t + "...") > maxw)
+	{
+		while (!t.empty())   // one whole UTF-8 letter
+		{
+			uint8_t c = uint8_t(t.back());
+			t.pop_back();
+			if ((c & 0xC0) != 0x80) break;
+		}
+	}
 	return t + "...";
 }
+
+int FitSize(FontId f, int size, const std::string &s, int maxw, int minSize)
+{
+	while (size > minSize && TextWidth(f, size, s) > maxw) size -= 2;
+	return size;
 }
+}
+

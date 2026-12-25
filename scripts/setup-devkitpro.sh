@@ -16,9 +16,11 @@ if [ $# -gt 0 ]; then
 else
   $SUDO $PACMAN -S --needed --noconfirm libounce ouncevk
 fi
-# devkitA64, NRO tools and the Switch portlibs the engine links (zlib, bzip2, libpng, HarfBuzz/FreeType)
-$SUDO $PACMAN -S --needed --noconfirm devkitA64 switch-tools switch-cmake \
-  switch-zlib switch-bzip2 switch-libpng switch-freetype switch-harfbuzz
+# devkitA64, libnx, NRO tools and the Switch portlibs the engine links (zlib, bzip2, libpng, HarfBuzz/FreeType),
+# plus Mesa (EGL/OpenGL) for the original Switch build
+$SUDO $PACMAN -S --needed --noconfirm devkitA64 libnx switch-tools switch-cmake \
+  switch-zlib switch-bzip2 switch-libpng switch-freetype switch-harfbuzz \
+  switch-mesa switch-libdrm_nouveau switch-pkg-config
 # Host tools: a native C compiler for lemon, re2c, Python for zipdir.py, CMake, Ninja, git
 if [ "$PACMAN" = pacman ]; then
   $SUDO $PACMAN -S --needed --noconfirm gcc re2c python cmake ninja git

@@ -36,6 +36,10 @@ y **UZDoom**. En el menú homebrew aparece como oUnZeDoom; en la SD conserva los
   cada archivo (de qué juego es, cuántos niveles tiene, imagen de título, si es una conversión total),
   recuerda cada combinación jugada con sus propias partidas guardadas, y ofrece favoritos y opciones de
   arranque.
+- **En once idiomas**: el launcher, el menú Switch dentro del juego y la pantalla de error están en
+  español, inglés, francés, portugués de Brasil, alemán, italiano, ruso, japonés, chino simplificado,
+  coreano y neerlandés. El idioma sigue al de la consola; OPCIONES › Idioma permite elegir otro, y los
+  menús propios de UZDoom también lo siguen salvo que elijas un idioma dentro del juego.
 - **Sonido y música**: OpenAL Soft con un backend de audio nativo, MIDI con FluidSynth y el soundfont de
   UZDoom, emulación OPL/OPN, y música y sonidos en Ogg, FLAC, MP3 y WAV.
 - **Estable en consola**: un fallo de CPU o un

@@ -24,6 +24,9 @@ Thank you for keeping Doom alive and open for more than thirty years.
 - **switchbrew** and the **libnx** authors.
 - **ouncebrew**: **libounce** (libnx for Switch 2) and **OunceVK** (NVK for Switch 2).
 - The **Mesa** and **NVK** developers, whose Vulkan driver OunceVK is built on.
+- **RDoom NX** by **Renan (Æon)** and **UZDoom NX2** by **DidierSardine** (both GPLv3): fixes learned on
+  hardware and ported here, among them the Vulkan teardown order at quit (RDoom NX patch 0062), the
+  performance and stability changes, and the original Switch's Vulkan workarounds.
 
 ## Libraries and assets
 

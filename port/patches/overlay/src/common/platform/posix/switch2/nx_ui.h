@@ -32,6 +32,11 @@ void Line(int x0, int y0, int x1, int y1, int thick, Color c);
 int  Text(FontId f, int size, int x, int y, const std::string &s, Color c);   // returns width
 int  TextWidth(FontId f, int size, const std::string &s);
 std::string Ellipsize(FontId f, int size, const std::string &s, int maxw);
+// Which of the console's fonts draws the letters Chinese, Japanese and Korean share.
+enum CjkStyle { CJK_NONE, CJK_JA, CJK_ZH, CJK_KO };
+void SetCjkStyle(CjkStyle style);
+// The largest size from size down to minSize at which s fits in maxw.
+int FitSize(FontId f, int size, const std::string &s, int maxw, int minSize);
 int  Width();
 int  Height();
 }
