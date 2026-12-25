@@ -1,0 +1,52 @@
+oUnZe Quake II - credits
+
+Vulkan build (quake2/quake2.nro)
+  Yamagi Quake II Remaster - the Yamagi Quake II team and contributors, from id Software's Quake II. GPL-2.0.
+  https://github.com/yquake2/yquake2remaster (commit in pins.sh). Its Vulkan renderer comes from vkQuake2
+  (Krzysztof Kondrak), its game library merges baseq2, The Reckoning, Ground Zero and the re-release's entities.
+  Both are linked in, isolated (isolate_game.sh). yq2_sys.c and yq2_hunk.c derive from its src/backends/unix.
+  SDL 2.28 (Sam Lantinga and contributors, zlib) as devkitPro ships it for Switch, with libounze's Switch 2 patches
+  (Vulkan on the console's window, audout, input) and our six-axis gyro sensors (sdl2/apply_sdl_gyro.py).
+  NXQuake2 (fgsfds): the single-player time-out change and the if_nametoindex stub follow its Switch port.
+  Re-release features added to it (yq2/rr/, apply_rr.py, g_rr_entities.c): the game logic of target_healthbar,
+  func_eye, info_world_text, target_poi, info_landmark (with its free first landing) and the Guardian's attacks
+  (laser, blaster, heat-seeking rockets) is ported from id Software's
+  re-release game source (https://github.com/id-Software/quake2-rerelease-dll, Copyright (c) ZeniMax Media Inc.,
+  GPL-2.0) through its C port q2pro-rerelease-dll (Andrey Nazarov, GPL-2.0); the Arachnid and Shambler frame lists
+  come from its m_arachnid.h and m_shambler.h; the health bar drawing follows Q2PRO's SCR_DrawHealthBar (Andrey
+  Nazarov, GPL-2.0). Cinematics (.ogv) are decoded by FFmpeg (LGPL) through the engine's own avdecode.h; their
+  subtitles (cl_subtitles.c) are our own code.
+  The weapon and item wheels and the weapon list (yq2/wheel) follow wheel.c of the "rerelease-game" branch of Q2PRO by
+  Paril and Frank Richter (res2k), GPL-2.0; their pictures come from the player's own copy of the re-release.
+  The re-release's own game code (OPTIONS > Enemies and rules > id Software): id Software, Nightdive Studios and
+  MachineGames, https://github.com/id-Software/quake2-rerelease-dll, GPL-2.0, with {fmt} (Victor Zverovich and
+  contributors, MIT) and JsonCpp (Baptiste Lepilleur and contributors, public domain / MIT). Its adapter to Yamagi's
+  engine (yq2/rrgame/rr_bridge.cpp) and its bots (rr_bots.inl) are ours. The format of the navigation files
+  (rr_nav.inl) was documented by Paril in nav.c of Q2PRO's rerelease-game branch, and the compass (cl_rrgame.c) follows
+  its CL_AddHelpPath and SCR_DrawPOIs (GPL-2.0).
+  Zaero's game code, in builds with it: Team Evolve (1998), Yamagi's copy (https://github.com/yquake2/zaero), under
+  id's limited program source code license: not GPL, not for distribution with this program.
+
+OpenGL build (quake2-gl/quake2-gl.nro)
+  Q2PRO - Copyright (C) 2003-2025 Andrey Nazarov and contributors; based on Quake II by id Software. GPL-2.0-or-later.
+  https://github.com/q2pro/q2pro (commit in pins.sh)
+
+Game code (linked in, each one isolated, see isolate_game.sh)
+  baseq2 (original):   Q2PRO's src/game, id Software's Quake II game code. GPL-2.0-or-later.
+  xatrix, rogue:       Yamagi Quake II (https://github.com/yquake2/xatrix, /rogue), from id Software,
+                       Xatrix Entertainment and Rogue Entertainment's code. GPL-2.0.
+  re-release:          q2pro-rerelease-dll (https://github.com/q2pro/q2pro-rerelease-dll): the 2023 re-release's game
+                       code (id Software, Nightdive Studios, MachineGames; ZeniMax Media), ported to C for Q2PRO by
+                       Andrey Nazarov. GPL-2.0.
+
+Port (engines/quake2 in oUnZeDoom)
+  q2_sys.c, q2_hunk.c, q2_vid.c: derived from Q2PRO's src/unix/system.c, hunk.c and its EGL/SDL video drivers.
+  q2_snd.c, q2_input.c, q2_launcher.cpp, q2_main.cpp, isolate_game.sh, apply_q2.py: oUnZe contributors.
+  nx_hal, nx_threads, nx_ui, nx_i18n: copied from oUnZeDoom's Switch 2 platform layer (UZDoom for Switch 2
+  contributors; to move to the shared libounze library). The launcher's look, art and fonts are oUnZeDoom's.
+  isolate_game.sh is generalised from our PokeDaisy port's isolate_core.sh.
+
+Libraries
+  libounce and OunceVK (Mesa/NVK with Zink) for Switch 2; FFmpeg, libpng, libjpeg-turbo, zlib, FreeType, HarfBuzz,
+  bzip2, dav1d from devkitPro's portlibs; stb_image (Sean Barrett, public domain / MIT).
+Fonts: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code (SIL Open Font License).

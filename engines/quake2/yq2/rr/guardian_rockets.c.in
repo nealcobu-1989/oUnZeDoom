@@ -1,0 +1,386 @@
+/* RRFEAT guardian-rockets: the Guardian's heat-seeking rockets and its attack choice, as in the ReRelease
+   (m_guardian.c, Copyright (c) ZeniMax Media Inc., GPL-2.0, through q2pro-rerelease-dll). The ReRelease thinks
+   40 times a second; the rockets' turn rate is converted to this game's 10. */
+
+void rocket_touch(edict_t *ent, edict_t *other, const cplane_t *plane, const csurface_t *surf); /* g_weapon.c */
+
+static int sound_pew;
+
+static float
+heat_guardian_distance(const vec3_t a, const vec3_t b)
+{
+	vec3_t v;
+
+	VectorSubtract(a, b, v);
+	return VectorLength(v);
+}
+
+static void
+heat_guardian_get_dist_vec(edict_t *heat, edict_t *target, float dist_to_target, vec3_t vec)
+{
+	float f;
+
+	VectorCopy(target->s.origin, vec);
+	vec[2] += target->mins[2];
+
+	f = dist_to_target / 500.0f;
+	f = (f < 0 ? 0 : (f > 1 ? 1 : f)) * 0.5f;
+	VectorMA(vec, f, target->velocity, vec);
+
+	VectorSubtract(vec, heat->s.origin, vec);
+	VectorNormalize(vec);
+}
+
+static void
+heat_guardian_slerp(const vec3_t from, const vec3_t to, float t, vec3_t out)
+{
+	float dot = DotProduct(from, to);
+	float a, b;
+	int i;
+
+	if (fabsf(dot) > 0.9995f)
+	{
+		a = 1.0f - t;
+		b = t;
+	}
+	else
+	{
+		float ang = acosf(dot);
+		float sin_omega = sinf(ang);
+
+		a = sinf((1.0f - t) * ang) / sin_omega;
+		b = sinf(t * ang) / sin_omega;
+	}
+
+	for (i = 0; i < 3; i++)
+	{
+		out[i] = from[i] * a + to[i] * b;
+	}
+}
+
+void
+heat_guardian_think(edict_t *self)
+{
+	edict_t *acquire = NULL;
+	float olddot = 1;
+	float t;
+	vec3_t preferred_dir;
+
+	if (!self)
+	{
+		return;
+	}
+
+	if (self->timestamp < level.time)
+	{
+		vec3_t fwd;
+
+		AngleVectors(self->s.angles, fwd, NULL, NULL);
+
+		if (self->oldenemy)
+		{
+			self->enemy = self->oldenemy;
+			self->oldenemy = NULL;
+		}
+
+		if (self->enemy)
+		{
+			acquire = self->enemy;
+
+			if (acquire->health <= 0 || !visible(self, acquire))
+			{
+				self->enemy = acquire = NULL;
+			}
+			else
+			{
+				heat_guardian_get_dist_vec(self, acquire,
+					heat_guardian_distance(self->s.origin, acquire->s.origin), self->pos1);
+			}
+		}
+
+		if (!acquire)
+		{
+			/* acquire new target */
+			edict_t *target = NULL;
+
+			while ((target = findradius(target, self->s.origin, 1024)) != NULL)
+			{
+				vec3_t vec;
+				float dot;
+
+				if (self->owner == target || !target->client ||
+					target->health <= 0 || !visible(self, target))
+				{
+					continue;
+				}
+
+				heat_guardian_get_dist_vec(self, target,
+					heat_guardian_distance(self->s.origin, target->s.origin), vec);
+
+				dot = DotProduct(vec, fwd);
+
+				/* targets that require us to turn less are preferred */
+				if (dot >= olddot)
+				{
+					continue;
+				}
+
+				if (!acquire || dot < olddot)
+				{
+					acquire = target;
+					olddot = dot;
+					VectorCopy(vec, self->pos1);
+				}
+			}
+		}
+	}
+
+	VectorCopy(self->pos1, preferred_dir);
+
+	if (acquire)
+	{
+		if (self->enemy != acquire)
+		{
+			gi.sound(self, CHAN_WEAPON, gi.soundindex("weapons/railgr1a.wav"), 1, 0.25f, 0);
+			self->enemy = acquire;
+		}
+	}
+	else
+	{
+		self->enemy = NULL;
+	}
+
+	t = self->accel;
+
+	if (self->enemy)
+	{
+		t *= 0.85f;
+	}
+
+	/* the ReRelease turns by t every 25 ms */
+	t = 1.0f - powf(1.0f - t, FRAMETIME / 0.025f);
+
+	heat_guardian_slerp(self->movedir, preferred_dir, t, self->movedir);
+	VectorNormalize(self->movedir);
+	vectoangles(self->movedir, self->s.angles);
+
+	if (self->speed < self->yaw_speed)
+	{
+		self->speed += self->yaw_speed * FRAMETIME;
+	}
+
+	VectorScale(self->movedir, self->speed, self->velocity);
+	self->nextthink = level.time + FRAMETIME;
+}
+
+void
+guardian_heat_die(edict_t *self, edict_t *inflictor, edict_t *attacker,
+		int damage, const vec3_t point)
+{
+	BecomeExplosion1(self);
+}
+
+static void
+fire_guardian_heat(edict_t *self, const vec3_t start, const vec3_t dir, const vec3_t rest_dir,
+		int damage, int speed, float damage_radius, int radius_damage, float turn_fraction)
+{
+	edict_t *heat;
+
+	heat = G_Spawn();
+	VectorCopy(start, heat->s.origin);
+	VectorCopy(dir, heat->movedir);
+	vectoangles(dir, heat->s.angles);
+	VectorScale(dir, speed, heat->velocity);
+	heat->movetype = MOVETYPE_FLYMISSILE;
+	heat->clipmask = MASK_SHOT;
+	heat->solid = SOLID_BBOX;
+	heat->s.effects |= EF_ROCKET;
+	heat->s.modelindex = gi.modelindex("models/objects/rocket/tris.md2");
+	VectorSet(heat->rrs.scale, 1.5f, 1.5f, 1.5f);
+	heat->owner = self;
+	heat->touch = rocket_touch;
+	heat->speed = speed / 2;
+	heat->yaw_speed = speed * 2;
+	heat->accel = turn_fraction;
+	VectorCopy(rest_dir, heat->pos1);
+	VectorSet(heat->mins, -5, -5, -5);
+	VectorSet(heat->maxs, 5, 5, 5);
+	heat->health = 15;
+	heat->takedamage = DAMAGE_YES;
+	heat->die = guardian_heat_die;
+
+	heat->nextthink = level.time + 0.2f;
+	heat->think = heat_guardian_think;
+
+	heat->dmg = damage;
+	heat->radius_dmg = radius_damage;
+	heat->dmg_radius = damage_radius;
+	heat->s.sound = gi.soundindex("weapons/rockfly.wav");
+
+	if (self->enemy && visible(heat, self->enemy))
+	{
+		heat->oldenemy = self->enemy;
+		heat->timestamp = level.time + 0.6f;
+		gi.sound(heat, CHAN_WEAPON, gi.soundindex("weapons/railgr1a.wav"), 1, 0.25f, 0);
+	}
+
+	gi.linkentity(heat);
+}
+
+static void
+guardian_fire_rocket(edict_t *self, float offset)
+{
+	vec3_t forward, right, up, start, angles;
+
+	AngleVectors(self->s.angles, forward, right, up);
+	VectorMA(self->s.origin, -8, forward, start);
+	VectorMA(start, offset, right, start);
+	VectorMA(start, 50, up, start);
+
+	VectorSet(angles, 20.0f, self->s.angles[YAW] - offset, 0);
+	AngleVectors(angles, forward, NULL, NULL);
+
+	fire_guardian_heat(self, start, up, forward, 20, 250, 150, 35, 0.085f);
+	gi.sound(self, CHAN_WEAPON, sound_pew, 1.f, 0.5f, 0.0f);
+}
+
+static void
+guardian_fire_rocket_l(edict_t *self)
+{
+	guardian_fire_rocket(self, -14.0f);
+}
+
+static void
+guardian_fire_rocket_r(edict_t *self)
+{
+	guardian_fire_rocket(self, 14.0f);
+}
+
+static void
+guardian_blind_fire_check(edict_t *self)
+{
+	if (self->monsterinfo.aiflags & AI_MANUAL_STEERING)
+	{
+		vec3_t aim;
+
+		VectorSubtract(self->monsterinfo.blind_fire_target, self->s.origin, aim);
+		self->ideal_yaw = vectoyaw(aim);
+	}
+}
+
+static mframe_t guardian_frames_rocket[] = {
+	{ai_charge, 0, guardian_blind_fire_check},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, guardian_fire_rocket_l},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, guardian_fire_rocket_r},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, guardian_fire_rocket_l},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, guardian_fire_rocket_r},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL},
+	{ai_charge, 0, NULL}
+};
+
+mmove_t guardian_move_rocket = {
+	FRAME_turnl_1,
+	FRAME_turnr_11,
+	guardian_frames_rocket,
+	guardian_run
+};
+
+void
+guardian_attack(edict_t *self)
+{
+	float r;
+
+	if (!self->enemy || !self->enemy->inuse)
+	{
+		return;
+	}
+
+	if (self->monsterinfo.attack_state == AS_BLIND)
+	{
+		float chance;
+
+		/* setup shot probabilities */
+		if (self->count == 0)
+		{
+			chance = 1.0f;
+		}
+		else if (self->count <= 2)
+		{
+			chance = 0.4f;
+		}
+		else
+		{
+			chance = 0.1f;
+		}
+
+		self->monsterinfo.blind_fire_delay += 8.5f + random() * 7.0f;
+
+		/* don't shoot at the origin */
+		if (VectorCompare(self->monsterinfo.blind_fire_target, vec3_origin))
+		{
+			return;
+		}
+
+		/* shot the rockets way too soon */
+		if (self->count)
+		{
+			self->count--;
+			return;
+		}
+
+		/* don't shoot if the dice say not to */
+		if (random() > chance)
+		{
+			return;
+		}
+
+		/* turn on manual steering to signal both manual steering and blindfire
+		   (guardian_run turns it off) */
+		self->monsterinfo.aiflags |= AI_MANUAL_STEERING;
+		self->monsterinfo.currentmove = &guardian_move_rocket;
+		self->monsterinfo.attack_finished = level.time + random() * 3.0f;
+		return;
+	}
+
+	r = realrange(self, self->enemy);
+
+	if (r > RANGE_NEAR)
+	{
+		if (self->count <= 0 && random() < 0.25f)
+		{
+			self->monsterinfo.currentmove = &guardian_move_rocket;
+			self->count = 6;
+			return;
+		}
+
+		self->monsterinfo.currentmove = &guardian_move_atk2_in;
+	}
+	else if (r < 120.f)
+	{
+		self->monsterinfo.currentmove = &guardian_move_kick;
+	}
+	else
+	{
+		self->monsterinfo.currentmove = &guardian_move_atk1_in;
+	}
+
+	if (self->count)
+	{
+		self->count--;
+	}
+}

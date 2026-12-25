@@ -1,0 +1,11 @@
+Libraries linked into ounze-quake2.nro and ounze-quake2-gl.nro (FFmpeg in both), besides the engine and game code (see CREDITS.txt):
+
+Switch 2: libounce (ISC; based on libnx, ISC) and OunceVK (Mesa: NVK, Zink, EGL; MIT, see OunceVK-Mesa-license.rst).
+Switch:   libnx (ISC) and devkitPro's Mesa for Switch (MIT).
+From devkitPro's portlibs (https://github.com/devkitPro/pacman-packages has the build scripts and sources):
+  FFmpeg 7.1 (libavformat, libavcodec, libavutil, libswresample, libswscale) - LGPL-2.1-or-later, https://ffmpeg.org
+  dav1d - BSD-2-Clause, https://code.videolan.org/videolan/dav1d
+  zlib - zlib licence; libpng - libpng licence; libjpeg-turbo - IJG / BSD-3-Clause / zlib
+  FreeType - FreeType licence (FTL); HarfBuzz - MIT; bzip2 - bzip2 licence
+stb_image - public domain / MIT (Sean Barrett)
+Fonts in the launcher: Cinzel, New Rocker, Noto Sans, M PLUS 1 Code - SIL Open Font License 1.1 (OFL-*.txt)
